@@ -286,14 +286,7 @@ class CommandParser:
             raise InvalidCommandFormatError
 
 
-def command_allows_without_enable(msg: "Bot.MessageSession", module: Module, command_first_word: str) -> bool:
-    """判断当前消息命中的命令是否声明了免场景启用。
-
-    :param msg: 触发命令的消息会话，``trigger_msg`` 须已去掉前缀。
-    :param module: 命中的模块。
-    :param command_first_word: 解析后的命令首词（模块名）。
-    :return: 命中模板且该命令 ``available_without_enable`` 为真时返回 True。
-    """
+def _parsed_command_meta(msg: "Bot.MessageSession", module: Module, command_first_word: str):
     parser = CommandParser(
         module,
         msg=msg,
@@ -304,7 +297,29 @@ def command_allows_without_enable(msg: "Bot.MessageSession", module: Module, com
     try:
         parsed = parser.parse(msg.trigger_msg)
     except InvalidCommandFormatError:
-        return False
+        return None
     if not parsed or not parsed[0]:
-        return False
-    return bool(getattr(parsed[0], "available_without_enable", False))
+        return None
+    return parsed[0]
+
+
+def command_allows_without_enable(msg: "Bot.MessageSession", module: Module, command_first_word: str) -> bool:
+    """判断当前消息命中的命令是否声明了免场景启用。
+
+    :param msg: 触发命令的消息会话，``trigger_msg`` 须已去掉前缀。
+    :param module: 命中的模块。
+    :param command_first_word: 解析后的命令首词（模块名）。
+    :return: 命中模板且该命令 ``available_without_enable`` 为真时返回 True。
+    """
+    return bool(getattr(_parsed_command_meta(msg, module, command_first_word), "available_without_enable", False))
+
+
+def command_allows_parallel(msg: "Bot.MessageSession", module: Module, command_first_word: str) -> bool:
+    """判断当前消息命中的命令是否声明了不参与执行锁。
+
+    :param msg: 触发命令的消息会话，``trigger_msg`` 须已去掉前缀。
+    :param module: 命中的模块。
+    :param command_first_word: 解析后的命令首词（模块名）。
+    :return: 命中模板且该命令 ``parallel`` 为真时返回 True。
+    """
+    return bool(getattr(_parsed_command_meta(msg, module, command_first_word), "parallel", False))

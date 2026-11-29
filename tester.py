@@ -28,6 +28,8 @@ TEST_I18N_CACHE_DIR_ENV = "AKARI_BOT_I18N_CACHE_DIR"
 
 TEST_CONFIG_OVERRIDES: list[tuple[str, str, str, object]] = [
     ("config.toml", "config", "enable_petal", True),
+    # 集成测试直连生产 parser，若不关闭 ToS，同一入口里的连续命令会触发限流与临时封禁。
+    ("config.toml", "config", "enable_tos", False),
     # 通用测试进程不启动守护进程所管理的 WebSocket Hub。数据库后端
     # 作为自包含测试基座；WebSocket 的真实连接行为由专项用例显式建立 Hub 验证。
     ("jobqueue.toml", "jobqueue", "jobqueue_backend", "database"),

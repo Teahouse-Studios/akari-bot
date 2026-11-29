@@ -355,7 +355,7 @@ async def _(msg: Bot.MessageSession):
     await msg.finish(_song_chain(*Random.choice(list(song_info.items()))))
 
 
-@phi.command("update [--no-illus] {{I18N:phigros.help.update}}", required_superuser=True)
+@phi.command("update [--no-illus] {{I18N:phigros.help.update}}", required_superuser=True, parallel=True)
 async def _(msg: Bot.MessageSession, no_illus: bool = False):
     if await update_assets(not no_illus):
         await msg.finish(I18NContext("message.success"))

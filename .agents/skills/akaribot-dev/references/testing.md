@@ -117,12 +117,23 @@ async def _(msg: Bot.MessageSession, word: str):
 
 pytest 侧由 `core/tester/pytest_plugin.py` 在会话开始时建库、加载模块、语言包与录制的 HTTP 响应；全程只有一个事件循环。每个测试项开始前重建内存数据库并调用 `ModulesManager.refresh()`（模块注册表与 hook 订阅是进程级状态），结束时取消它遗留的后台任务。单个测试默认超时 `120 × min(TIME_SCALE, 5)` 秒，可用 `@pytest.mark.akari_timeout(秒)` 或环境变量 `AKARI_TEST_TIMEOUT` 覆盖，超时会取消该测试并判为失败；需要测试中途重建数据库时请求 `fresh_db` fixture。
 
-集成测试使用 `core/tester/mock/parser.py` 中的简化版 `parser()`，与生产环境有两个主要差异：
+集成测试直接调用生产 `core/builtins/parser/message.py` 的 `parser()`，会话由 `core/tester/mock/session.py` 的 `MockMessageSession` 提供。`run_test_case()` 在消息进入 parser 前把环境落成真实状态：测试发送者写入 superuser 标记，场景内一次性启用全部模块，测试配置关闭 ToS（连续命令不会触发限流），因此 `~coin` 等命令无需先 `~module enable`。
 
-1. 使用不带平台过滤参数的 `ModulesManager.return_modules_list()`，且不检查模块是否已启用，集成测试可直接发送命令而无需先 `~module enable <模块>`。
-2. `run_test_case()` 将测试发送者设为 superuser，mock 权限检查默认通过。
+需要验证平台、启用状态或权限判定时，给 `tester.integrate` / `@case` 传下列参数（不传即默认行为）：
 
-因此改动涉及 `available_for` / `exclude_from`、模块启用状态或权限判定时，需单独针对相关逻辑验证。
+| 参数 | 作用 |
+| --- | --- |
+| `platform="QQ\|Group"` | 会话改用该场景前缀（`client_name` 取首段），按 `available_for` / `exclude_from` 过滤模块 |
+| `require_enable=True` | 不再预置全部模块，按场景真实启用状态判定，未启用时走生产的开启确认流程 |
+| `superuser=False` | 发送者不写入 superuser 标记，受限命令按生产提示拒绝 |
+| `admin=False` | 场景管理员判定改为假，`required_admin` 命令被拒绝 |
+
+```python
+await tester.integrate(["~coin", "是"], ContainsAll("未开启", "硬币"), require_enable=True)
+await tester.integrate("~wiki-audit query ...", Contains("你没有使用该命令的权限"), superuser=False)
+```
+
+每条 `integrate` 之间会清掉 parser 的重复匹配指纹缓存，连续投递同形正则消息不会触发生产的循环保护。用例本身仍应断言对外可观察行为，不要依赖这些环境细节。
 
 其他环境替身位于 `core/tester/mock/`：`database`（内存库）、`loader`（模块加载）、`random`（固定随机种子）、`fixtures`（HTTP 响应回放）、`config`（配置项覆盖）。
 

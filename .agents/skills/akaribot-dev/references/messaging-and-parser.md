@@ -545,7 +545,7 @@ parser 主干只保留解析与派发，**策略行为一律挂在 `HookPoint` �
 - **推送去重**：见下面的“主动推送流程”。
 - 另有 `target_data["bots_id"]` 记录彼此的机器人账号，用于屏蔽对方发的消息——那是另一件事，别和去重混为一谈。
 
-> ⚠️ 测试环境**不走这个 `parser()`**，走的是 `core/tester/mock/parser.py` 的简化版。诊断测试与生产差异时，同时读取主技能直接链接的 `testing.md`。
+> ⚠️ 测试环境同样走这个 `parser()`，差异只在会话设置（`core/tester/mock/environment.py` 与 `run_test_case()` 预置的场景状态）。诊断测试与生产差异时，同时读取主技能直接链接的 `testing.md`。
 
 
 ---
@@ -602,6 +602,8 @@ class ExecutionLockList:
 ```
 
 也可通过 `Bot.ExecutionLockList` 访问。锁是**进程内内存**，server 进程崩溃重启后自动清空。
+
+命令声明 `parallel=True` 时不参与执行锁。长时间运行的后台命令既不阻塞同一用户的其他命令，也不会被其他正在执行的命令阻塞。但并发保护与活跃命令统计（`ExecutionLockList.count()`）不再将其覆盖。
 
 ### 12.5 TOS 限流
 

@@ -348,7 +348,7 @@ async def _(msg: Bot.MessageSession, user: str | None = None):
         await msg.finish(BImage(img))
 
 
-@chu.command("update [--no-cover]", required_superuser=True)
+@chu.command("update [--no-cover]", required_superuser=True, parallel=True)
 async def _(msg: Bot.MessageSession, no_cover: bool = False):
     if no_cover:
         actions = await total_list.update()

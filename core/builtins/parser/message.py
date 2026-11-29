@@ -8,7 +8,7 @@ from types import UnionType
 from typing import TYPE_CHECKING, Union, get_args, get_origin
 
 from core.builtins.message.internal import I18NContext
-from core.builtins.parser.command import CommandParser, command_allows_without_enable
+from core.builtins.parser.command import CommandParser, command_allows_parallel, command_allows_without_enable
 from core.builtins.parser.hooks import (
     Continue,
     Handled,
@@ -311,7 +311,7 @@ async def parser(msg: "Bot.MessageSession"):
             if isinstance(claim_outcome, Stop):
                 return
 
-            if command_first_word:
+            if command_first_word and not _command_declares_parallel(msg, modules, command_first_word):
                 if not await try_acquire_execution_lock(msg):
                     await _dispatch_stage(
                         HookPoint.COMMAND_BEFORE_EXECUTE,
@@ -364,6 +364,15 @@ async def parser(msg: "Bot.MessageSession"):
             elif getattr(msg, "_execution_state_owner", True):
                 ExecutionLockList.remove(msg, force=True)
             await _dispatch_stage(HookPoint.FINISHED, msg)
+
+
+def _command_declares_parallel(msg: "Bot.MessageSession", modules, command_first_word: str) -> bool:
+    module = modules.get(command_first_word)
+    if module is None:
+        return False
+    if not any(getattr(meta, "parallel", False) for meta in module.command_list.set):
+        return False
+    return command_allows_parallel(msg, module, command_first_word)
 
 
 def _command_available_for_current_session(msg: "Bot.MessageSession", module: Module, command_first_word: str) -> bool:
@@ -538,6 +547,8 @@ async def _execute_module(
             msg.parsed_msg = None
             for func in module.command_list.set:
                 if not func.command_template:
+                    if getattr(func, "parallel", False):
+                        ExecutionLockList.remove(msg)
                     # 显示“正在输入……”状态（如果用户启用）
                     if msg.session_info.typing_prompt_enabled:
                         await msg.start_typing()
@@ -1034,6 +1045,9 @@ async def _execute_module_command(msg: "Bot.MessageSession", module, command_fir
         command: CommandMeta = parsed_msg[0]
         msg.parsed_msg = parsed_msg[1]
         Logger.trace("Parsed message: " + str(msg.parsed_msg))
+
+        if command.parallel:
+            ExecutionLockList.remove(msg)
 
         authorize_result = await _dispatch_stage(
             HookPoint.COMMAND_BEFORE_EXECUTE,

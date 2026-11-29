@@ -29,7 +29,7 @@ description: AkariBot 项目开发指南。涵盖核心框架、消息与会话�
 | 修改 loader、component、配置、数据库或队列 | [infrastructure.md](references/infrastructure.md) | 模块加载、注册、配置模板、union 数据、双连接、JobQueue、exports、热重载 |
 | 新建或修改命令模块 | [module-development.md](references/module-development.md) | module/command/regex、权限、配置、数据库、i18n、定时任务、hook、交互等待 |
 | 新建或修改平台适配器 | [platform-adapters.md](references/platform-adapters.md) | info、Features、bot 入口、ContextManager、私信和平台能力 |
-| 编写、运行或诊断测试 | [testing.md](references/testing.md) | pytest 单测、`@func_case` / `@case` 集成测试、Expectation、mock parser、fixture、运行命令 |
+| 编写、运行或诊断测试 | [testing.md](references/testing.md) | pytest 单测、`@func_case` / `@case` 集成测试、Expectation、测试会话环境、fixture、运行命令 |
 | 依赖、格式化、分支或文字排版 | [workflow-and-style.md](references/workflow-and-style.md) | Ruff、pre-commit、依赖、分支、中文排版、导入和注释约定 |
 
 ## 组合读取建议
@@ -56,7 +56,7 @@ COVERAGE=1 CI=1 uv run python tester.py
 ## 注意事项
 
 - parser 位于 `core/builtins/parser/`，模块加载器位于 `core/loader.py`，测试框架位于 `core/tester/`。
-- 测试环境的 mock parser 默认跳过模块启用检查与平台过滤，并将发送者设为 superuser。
+- 测试环境默认将发送者设为 superuser 并预置全部模块；`tester.integrate` / `@case` 的 `platform` / `require_enable` / `superuser` / `admin` 可切到真实判定。
 - Windows 下运行含中文输出的命令时显式设置 `PYTHONIOENCODING=UTF-8`。
 - `.bot.lock` 用于单实例互斥；`pre_init()` 每次启动会清空 `cache/` 目录。
 - 修改 reference 后可运行 `uv run python .agents/skills/akaribot-dev/scripts/validate_references.py` 校验文档结构与链接。

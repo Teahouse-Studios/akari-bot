@@ -6,7 +6,6 @@ from core.tester import (
     All,
     Contains,
     ContainsAll,
-    Empty,
     Match,
     Not,
 )
@@ -194,7 +193,7 @@ async def test_module_list(tester: Tester):
 @func_case
 async def test_module_enable_disable(tester: Tester):
     """module enable/disable 命令测试"""
-    await tester.integrate("~module disable coin", Contains("已关闭"), "module disable 应提示已关闭")
+    await tester.integrate("~module disable coin", Contains("关闭模块"), "module disable 应提示已关闭")
     await tester.integrate("~module enable coin", Contains("成功"), "module enable 应提示成功")
     await tester.integrate("~module enable version", Contains("已开启"), "module enable 已启用模块应提示已开启")
     await tester.integrate("~module disable version", Contains("基础模块"), "module disable 基础模块应提示基础模块")
@@ -231,7 +230,11 @@ async def test_prefix(tester: Tester):
 @func_case
 async def test_unknown_command(tester: Tester):
     """未知命令测试"""
-    await tester.integrate("~this_command_does_notexist_xyz_12345", Empty(), "未知命令应无输出")
+    await tester.integrate(
+        "~this_command_does_notexist_xyz_12345",
+        Contains("此模块不存在"),
+        "未知命令应提示模块不存在",
+    )
 
     return tester
 

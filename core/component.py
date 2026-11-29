@@ -35,6 +35,7 @@ class Bind:
             available_for: str | list | tuple = "*",
             exclude_from: str | list | tuple = "",
             load: bool = True,
+            parallel: bool = False,
             priority: int = 1,
         ):
             """绑定模块命令。
@@ -45,11 +46,12 @@ class Bind:
             :param required_admin: 此命令是否需要场景管理员权限。
             :param required_superuser: 此命令是否仅超级用户可执行。
             :param required_base_superuser: 此命令是否仅基础超级用户可执行。
+            :param available_without_enable: 场景未启用所属模块时此命令仍可执行。
             :param available_for: 此命令支持的平台列表。
             :param exclude_from: 此命令排除的平台列表。
             :param load: 是否加载此命令。
             :param priority: 匹配优先级，数值越大优先级越高。
-            :param available_without_enable: 场景未启用所属模块时此命令仍可执行。
+            :param parallel: 此命令不参与执行锁，可与其他命令并行执行。
             """
 
             def decorator(function):
@@ -78,6 +80,7 @@ class Bind:
                         available_without_enable=available_without_enable,
                         available_for=available_for,
                         exclude_from=exclude_from,
+                        parallel=parallel,
                         load=load,
                         priority=priority,
                     ),
@@ -296,6 +299,7 @@ class Bind:
             available_for: str | list | tuple = "*",
             exclude_from: str | list | tuple = "",
             load: bool = True,
+            parallel: bool = False,
             priority: int = 1,
         ): ...
 

@@ -30,6 +30,7 @@ class CommandMeta(ModuleMeta):
     available_for: list = field(default=["*"], converter=convert_list)
     exclude_from: list = field(default=[], converter=convert_list)
     load: bool = True
+    parallel: bool = False
     priority: int = 1
 
 

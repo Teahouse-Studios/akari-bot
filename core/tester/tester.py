@@ -8,6 +8,7 @@ from typing import Any
 from core.logger import Logger
 from .expectations import Expectation
 from .mock.config import mock_config
+from .mock.environment import MockEnvironment
 from .process import run_test_case
 
 
@@ -106,6 +107,11 @@ class Tester:
         expected: Expectation | None = None,
         note: str | None = None,
         timeout: float | None = None,
+        *,
+        platform: str | None = None,
+        require_enable: bool = False,
+        superuser: bool = True,
+        admin: bool = True,
     ):
         """
         注册一个交互测试案例。
@@ -114,9 +120,19 @@ class Tester:
         :param expected: 预期输出，传入断言器，若为 None 则手动复核。
         :param note: 额外说明。
         :param timeout: 超时时间（秒），若为 None 则无超时限制。
+        :param platform: 会话使用的场景前缀（如 ``QQ|Group``）；默认沿用 ``TEST``。
+        :param require_enable: 是否按场景启用状态过滤模块；默认预置全部模块。
+        :param superuser: 测试发送者是否为超级用户。
+        :param admin: 测试发送者是否具备场景管理员身分。
         """
         Logger.trace(f"[{self.name}] expect: {input_} - {note or ''}")
 
+        environment = MockEnvironment(
+            platform=platform,
+            require_enable=require_enable,
+            superuser=superuser,
+            admin=admin,
+        )
         frame = inspect.stack()[1]
         entry_meta = {
             "type": "integration",
@@ -124,12 +140,15 @@ class Tester:
             "expected": expected,
             "note": note,
             "timeout": timeout,
+            "environment": environment,
             "file": frame.filename,
             "line": frame.lineno,
         }
         self._entries.append(entry_meta)
 
-        result = await run_test_case(input_, expected=expected, is_ci=self.is_ci, timeout=timeout)
+        result = await run_test_case(
+            input_, expected=expected, is_ci=self.is_ci, timeout=timeout, environment=environment
+        )
 
         if "timeout" in result or "exception" in result and not isinstance(expected, Expectation):
             result.update({"type": "integration", "expected": expected, "match": False, "note": note})

@@ -10,11 +10,12 @@ from core.builtins.parser.args import (
     parse_template,
     templates_to_str,
 )
-from core.builtins.parser.command import CommandParser, _split_command
-from core.builtins.parser.message import _build_command_kwargs, _resolve_parsed_value
+from core.builtins.parser.command import CommandParser, _split_command, command_allows_parallel
+from core.builtins.parser.message import _build_command_kwargs, _command_declares_parallel, _resolve_parsed_value
 from core.builtins.message.elements import MarkdownElement
 from core.builtins.bot import Bot
 from core.constants.exceptions import InvalidCommandFormatError, InvalidTemplatePattern
+from core.i18n import Locale
 from core.tester import func_case, Tester
 from core.types import Module
 from core.types.module.component_meta import CommandMeta
@@ -344,6 +345,56 @@ def _test_build_command_kwargs():
     return True
 
 
+def _make_parallel_probe_msg(trigger_msg: str):
+    session_info = SimpleNamespace(
+        locale=Locale("zh_cn"),
+        target_from="TEST",
+        sender_id="TEST|parallel-user",
+        prefixes=["~"],
+    )
+    return SimpleNamespace(session_info=session_info, trigger_msg=trigger_msg, check_super_user=lambda: False)
+
+
+def _build_parallel_probe_module(module_name: str, parallel: bool):
+    module = Module.assign(
+        module_name=module_name,
+        alias=None,
+        recommend_modules=None,
+        developers=None,
+        base=True,
+    )
+    module.command_list.add(
+        CommandMeta(function=lambda: None, command_template=parse_template(["fetch"]), parallel=parallel)
+    )
+    module.command_list.add(CommandMeta(function=lambda: None, command_template=parse_template(["run"])))
+    return module
+
+
+def _test_command_allows_parallel():
+    module = _build_parallel_probe_module("__parallel_probe", parallel=True)
+    if not command_allows_parallel(_make_parallel_probe_msg("__parallel_probe fetch"), module, "__parallel_probe"):
+        return False
+    for trigger_msg in ("__parallel_probe run", "__parallel_probe unknown", "__parallel_probe"):
+        if command_allows_parallel(_make_parallel_probe_msg(trigger_msg), module, "__parallel_probe"):
+            return False
+
+    plain = _build_parallel_probe_module("__plain_probe", parallel=False)
+    if command_allows_parallel(_make_parallel_probe_msg("__plain_probe fetch"), plain, "__plain_probe"):
+        return False
+
+    modules = {"__parallel_probe": module, "__plain_probe": plain}
+    if not _command_declares_parallel(_make_parallel_probe_msg("__parallel_probe fetch"), modules, "__parallel_probe"):
+        return False
+    if _command_declares_parallel(_make_parallel_probe_msg("__parallel_probe run"), modules, "__parallel_probe"):
+        return False
+    # 模块未声明并行命令时直接短路，不解析模板；未知模块同样不参与锁判定
+    if _command_declares_parallel(_make_parallel_probe_msg("__plain_probe fetch"), modules, "__plain_probe"):
+        return False
+    if _command_declares_parallel(_make_parallel_probe_msg("__missing fetch"), modules, "__missing"):
+        return False
+    return True
+
+
 @func_case
 async def test_parser_args(tester: Tester):
     """core.builtins.parser.args: 参数解析测试"""
@@ -365,5 +416,6 @@ async def test_parser_args(tester: Tester):
     await tester.test(_test_error_detail_markdown_format, "Markdown 错误详情代码块测试")
     await tester.test(_test_resolve_parsed_value, "命令参数取值映射测试")
     await tester.test(_test_build_command_kwargs, "命令参数构建与选项注入测试")
+    await tester.test(_test_command_allows_parallel, "命令并行声明判定测试")
 
     return tester

@@ -10,11 +10,18 @@ from core.builtins.session.internal import MessageSession, I18NContext, normaliz
 from core.builtins.utils import confirm_command
 from core.config.core import CoreConfig
 from core.constants.exceptions import SessionFinished
+from core.tester.mock.environment import MockEnvironment
 from core.utils.button import bind_callback_reply_ids
 
 
 class MockMessageSession(MessageSession):
-    def __init__(self, trigger_msg=None, parent_session=None, is_ci=False):
+    def __init__(
+        self,
+        trigger_msg=None,
+        parent_session=None,
+        is_ci=False,
+        environment: MockEnvironment | None = None,
+    ):
         if isinstance(trigger_msg, (list, tuple)):
             self._script = list(trigger_msg)
             self.trigger_msg = self._script.pop(0) if self._script else ""
@@ -29,15 +36,18 @@ class MockMessageSession(MessageSession):
         # 记录随消息下发的按钮数据，供测试断言使用；不计入 action 以免影响数量类断言。
         self.buttons = []
         self.parent_session = parent_session
+        # 等待产生的回复会话沿用发起会话的环境，平台与权限设定才不会在中途丢失。
+        self.environment = environment or getattr(parent_session, "environment", None) or MockEnvironment()
 
     async def async_init(self, msg):
+        environment = self.environment
         self.session_info = await SessionInfo.assign(
-            target_id="TEST|Console|0",
-            client_name="TEST",
-            target_from="TEST",
-            sender_id="TEST|0",
-            sender_from="TEST",
-            sender_name="TEST",
+            target_id=environment.target_id,
+            client_name=environment.client_name,
+            target_from=environment.target_from,
+            sender_id=environment.sender_id,
+            sender_from=environment.sender_from,
+            sender_name=environment.sender_name,
             messages=MessageChain.assign(msg),
         )
 
@@ -174,8 +184,10 @@ class MockMessageSession(MessageSession):
         self.action.append(f"(remove reaction {emoji})")
 
     async def check_native_permission(self, user_id=None):
-        """测试环境不提供平台成员数据，指定成员一律按无权限处理。"""
-        return user_id is None or user_id == "TEST|0"
+        """测试环境不提供平台成员数据，仅在具备管理员身分时把发话者视为管理员。"""
+        if user_id is not None and user_id != self.session_info.sender_id:
+            return False
+        return self.environment.admin
 
     async def check_bot_state(self) -> BotState:
         """Provide deterministic platform-state data to modules under the test parser."""
@@ -409,7 +421,12 @@ class MockMessageSession(MessageSession):
         await asyncio.sleep(s)
 
     async def check_permission(self):
-        return True
+        info = self.session_info
+        if info.sender_union_info is not None and info.sender_union_info.superuser:
+            return True
+        if info.sender_union_id and info.sender_union_id in (info.custom_admins or []):
+            return True
+        return await self.check_native_permission()
 
     async def call_onebot_api(self, api_name, **kwargs):
         pass

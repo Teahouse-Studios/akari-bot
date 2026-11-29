@@ -162,7 +162,8 @@ async def _test_temp_ban_shared_by_sender_union():
     entry["count"] = 0
     temp_ban_counter[first.session_info.sender_union_id] = entry
     try:
-        result = await _temp_ban_check(second)
+        with patch("modules.core.hooks.tos._enable_tos", return_value=True):
+            result = await _temp_ban_check(second)
         return isinstance(result, Stop)
     finally:
         temp_ban_counter.clear()
@@ -176,10 +177,11 @@ async def _test_rate_bucket_shared_by_sender_union():
     _buckets_same.clear()
     _buckets_all.clear()
     try:
-        for index in range(10):
-            result = await _msg_counter(first if index % 2 == 0 else second, "same-command")
-            assert result is None
-        result = await _msg_counter(second, "same-command")
+        with patch("modules.core.hooks.tos._enable_tos", return_value=True):
+            for index in range(10):
+                result = await _msg_counter(first if index % 2 == 0 else second, "same-command")
+                assert result is None
+            result = await _msg_counter(second, "same-command")
         return isinstance(result, Stop)
     finally:
         _buckets_same.clear()

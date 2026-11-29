@@ -47,7 +47,7 @@ pytest 侧：根 `conftest.py` 把 `assets/config_store/zh_cn` 铺到临时目�
 - **覆盖配置项用 `mock_config`**：`with mock_config(CoreConfig, use_emote=True):` 在进程内覆盖已声明的配置项，退出上下文即恢复。
 - 集成测试断言器（`Match` / `Contains` / `Regex` / `AnyOutput` / `All` / `Not` …）见 `core/tester/expectations.py`。
 
-集成测试使用 `core/tester/mock/parser.py` 中的简化版 `parser()`：它调用不带平台过滤的 `ModulesManager.return_modules_list()`，跳过模块启用检查，并将测试发送者设为 superuser。因此可用平台、启用状态与权限判定需单独针对相关逻辑验证。HTTP 请求由 `tests/fixtures/http/` 录制回放（`tests/capture_http_fixtures.py` 负责录制）。
+集成测试直接调用生产 `parser()`，会话与环境设定由 `core/tester/mock/session.py` 与 `core/tester/mock/environment.py` 提供：测试发送者默认写入 superuser 标记，场景内一次性启用全部模块。需要验证平台、启用状态或权限判定时，给 `tester.integrate` / `@case` 传 `platform` / `require_enable` / `superuser` / `admin`。HTTP 请求由 `tests/fixtures/http/` 录制回放（`tests/capture_http_fixtures.py` 负责录制）。
 
 #### 测试编写规范
 

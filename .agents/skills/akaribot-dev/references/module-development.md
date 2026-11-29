@@ -155,6 +155,9 @@ async def _(msg): ...
 # 场景未启用所属模块时仍可执行
 @my_mod.command("verify <token> {{I18N:my_module.help.verify}}", available_without_enable=True)
 
+# 不参与执行锁：长时间运行时不阻塞同一用户的其他命令，也不会被其他命令阻塞
+@my_mod.command("fetch <url> {{I18N:my_module.help.fetch}}", parallel=True)
+
 # 带选项描述（options_desc 的值用单花括号 {I18N:...}）
 @my_mod.command(
     "search <query> [-l <lang>] {{I18N:my_module.help.search}}",
