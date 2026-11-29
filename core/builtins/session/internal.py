@@ -542,14 +542,16 @@ class MessageSession:
         operation = PlatformAPI.unrestrict_member if wait else PlatformAPI.unrestrict_member.submit
         return await operation(self.session_info, user_id)
 
-    async def kick_member(self, user_id: str | list[str], reason: str | None = None):
+    async def kick_member(self, user_id: str | list[str], reason: str | None = None, wait: bool = False):
         """
         用于踢出成员，可能需要该场景的管理员权限。
 
         :param user_id: 用户 ID 或 ID 列表
         :param reason: 踢出原因（可选）
+        :param wait: 是否等待平台返回执行结果
         """
-        await PlatformAPI.kick_member.submit(self.session_info, user_id, reason)
+        operation = PlatformAPI.kick_member if wait else PlatformAPI.kick_member.submit
+        return await operation(self.session_info, user_id, reason)
 
     async def ban_member(self, user_id: str | list[str], reason: str | None = None):
         """

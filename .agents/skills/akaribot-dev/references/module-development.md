@@ -486,6 +486,8 @@ if remaining > 0:
 cd.reset()  # 重新计时
 ```
 
+模块自带默认冷却时用 `CoolDown.for_command(command, msg, default)`：场景管理员通过 `setup cooldown <second> -m <module>` 设置的命令级冷却会覆盖 `default`，未设置或已用 `reset` 清除时才用默认值，这样同一个数值不会在命令级策略与模块代码里各算一次。
+
 ### 7.13 使用花瓣系统
 
 ```python

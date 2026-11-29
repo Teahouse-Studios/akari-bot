@@ -612,7 +612,11 @@ class ExecutionLockList:
 
 任一桶耗尽即抛 `AbuseWarning`。后续处理同在该文件：累计警告数达到 `tos_warning_counts`（默认 5）后临时封禁 `tos_temp_ban_time` 秒（默认 300），并上报管理员。整套机制由 `enable_tos` 配置开关控制，超级用户豁免。
 
-另有一套独立的**群组手动冷却**（`cooldown_time`，存在 `TargetUnionInfo.target_data` 里），管理员豁免。
+另有一套独立的**场景冷却**，由场景管理员用 `setup cooldown` 配置，管理员豁免：
+- `target_data["cooldown_time"]`：场景全局冷却（秒），对没有单独设置冷却的命令生效，同一用户在同一场景内共享一个窗口。
+- `target_data["command_cooldowns"]`：按命令单独设置的冷却（模块规范名 → 秒），`setup cooldown <second> -m <module>` 写入；存在即覆盖全局，单独计时。`setup cooldown reset [-m <module>]` 清除设置，`setup cooldown off [-m <module>]` 关闭冷却。
+
+两条路径都在 `modules/core/hooks/policies.py` 的 `COMMAND_PREPARE` hook 里判定；模块内自带的冷却应改用 `CoolDown.for_command()` 读取同一份场景配置，避免与命令级设置脱节。
 
 ### 12.6 错字纠正
 

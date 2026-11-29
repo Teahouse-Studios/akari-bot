@@ -259,6 +259,36 @@ async def _test_push_priority_v7_migration_adds_column():
         await database_update.Tortoise.generate_schemas(safe=True)
 
 
+async def _test_captcha_reminder_stage_v8_migration_adds_column():
+    conn = database_update.Tortoise.get_connection("default")
+    table = "module_captcha_challenge"
+    # 先还原成升级前的表结构：验证码挑战表没有提醒阶段列，且带一行旧数据。
+    await conn.execute_query(f'DROP TABLE IF EXISTS "{table}";')
+    try:
+        with patch.object(database_update, "db_type", "sqlite"):
+            # 模块从未启用时这张表不存在，迁移应静默跳过。
+            await database_update.update_database_to_v8(conn)
+
+        await conn.execute_query(f"""
+            CREATE TABLE "{table}" (
+                "challenge_id" VARCHAR(64) NOT NULL PRIMARY KEY,
+                "status" VARCHAR(32) NOT NULL DEFAULT 'preparing'
+            );
+        """)
+        await conn.execute_query(f"""INSERT INTO "{table}" ("challenge_id") VALUES ('v8test');""")
+
+        with patch.object(database_update, "db_type", "sqlite"):
+            await database_update.update_database_to_v8(conn)
+            await database_update.update_database_to_v8(conn)
+
+        columns = {row["name"] for row in await conn.execute_query_dict(f'PRAGMA table_info("{table}");')}
+        rows = await conn.execute_query_dict(f'SELECT * FROM "{table}";')
+        return "reminder_stage" in columns and len(rows) == 1 and rows[0]["reminder_stage"] == 0
+    finally:
+        await conn.execute_query(f'DROP TABLE IF EXISTS "{table}";')
+        await database_update.Tortoise.generate_schemas(safe=True)
+
+
 @func_case
 async def test_database_update(tester: Tester):
     await tester.test(_test_wiki_url_rules_are_migrated_idempotently, "Wiki URL 规则幂等迁入全局名单")
@@ -282,5 +312,9 @@ async def test_database_update(tester: Tester):
     await tester.test(
         _test_push_priority_v7_migration_adds_column,
         "场景绑定 v7 补充推送优先级列并保留旧数据",
+    )
+    await tester.test(
+        _test_captcha_reminder_stage_v8_migration_adds_column,
+        "验证码挑战 v8 补充提醒阶段列并保留旧数据",
     )
     return tester

@@ -26,7 +26,7 @@ async def _(msg: Bot.MessageSession, hard: bool = False, trial: bool = False):
     if PlayState("wordle", msg).check():
         await msg.finish(I18NContext("wordle.message.occupied"))
 
-    qc = CoolDown("wordle", msg, 180)
+    qc = CoolDown.for_command("wordle", msg, 180)
     if not msg.check_super_user():
         c = qc.check()
         if c != 0:

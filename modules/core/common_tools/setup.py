@@ -7,7 +7,9 @@ from core.builtins.utils import command_prefix
 from core.component import module
 from core.config.core import CoreConfig
 from core.i18n import Locale
+from core.loader import ModulesManager
 from core.utils.button import arrange_buttons
+from core.utils.cooldown import COMMAND_COOLDOWNS_KEY
 from core.utils.timezone import format_offset, parse_offset
 
 setup = module(
@@ -44,11 +46,57 @@ async def _(msg: Bot.MessageSession):
     )
 
 
-@setup.command("cooldown <second> {{I18N:core.help.setup.cooldown}}", required_admin=True)
-async def _(msg: Bot.MessageSession, second: int):
-    second = 0 if second < 0 else second
-    await msg.session_info.target_union_info.edit_target_data("cooldown_time", second)
-    await msg.finish(I18NContext("core.message.setup.cooldown.success", time=second))
+@setup.command(
+    "cooldown [<option>] [-m <module>] {{I18N:core.help.setup.cooldown}}",
+    options_desc={"-m": "{I18N:core.help.setup.cooldown.option.m}"},
+    required_admin=True,
+)
+async def _(msg: Bot.MessageSession, option: str | None = None, module: str | None = None):
+    target_union_info = msg.session_info.target_union_info
+    action = option.lower() if option is not None else None
+    if action is None:
+        await msg.finish(I18NContext("core.message.setup.cooldown.missing"))
+
+    module_name = None
+    if module is not None:
+        module_names = ModulesManager.get_module_and_alias_first_words(module)
+        if not module_names:
+            await msg.finish(I18NContext("core.message.setup.cooldown.command.not_found", module=module))
+        module_name = module_names[0]
+
+    existing = target_union_info.target_data.get(COMMAND_COOLDOWNS_KEY)
+    overrides = dict(existing) if isinstance(existing, dict) else {}
+
+    if action == "off":
+        if module_name is None:
+            await target_union_info.edit_target_data("cooldown_time", 0)
+            await msg.finish(I18NContext("core.message.setup.cooldown.off"))
+        overrides[module_name] = 0
+        await target_union_info.edit_target_data(COMMAND_COOLDOWNS_KEY, overrides)
+        await msg.finish(I18NContext("core.message.setup.cooldown.command.disable", module=module_name))
+
+    if action == "reset":
+        if module_name is None:
+            await target_union_info.edit_target_data(COMMAND_COOLDOWNS_KEY, None)
+            await msg.finish(I18NContext("core.message.setup.cooldown.command.reset_all"))
+        overrides.pop(module_name, None)
+        await target_union_info.edit_target_data(COMMAND_COOLDOWNS_KEY, overrides or None)
+        await msg.finish(I18NContext("core.message.setup.cooldown.command.reset", module=module_name))
+
+    try:
+        second = int(action)
+    except ValueError:
+        await msg.finish(I18NContext("core.message.setup.cooldown.invalid"))
+    if second <= 0:
+        await msg.finish(I18NContext("core.message.setup.cooldown.invalid"))
+
+    if module_name is None:
+        await target_union_info.edit_target_data("cooldown_time", second)
+        await msg.finish(I18NContext("core.message.setup.cooldown.success", time=second))
+
+    overrides[module_name] = second
+    await target_union_info.edit_target_data(COMMAND_COOLDOWNS_KEY, overrides)
+    await msg.finish(I18NContext("core.message.setup.cooldown.command.success", module=module_name, time=second))
 
 
 @setup.command("invalid-module-prompt {{I18N:core.help.setup.invalid-module-prompt}}", required_admin=True)
@@ -171,6 +219,15 @@ def build_target_rows(msg: Bot.MessageSession) -> list[SettingRow]:
     prefixes = target_data.get("command_prefix") or []
     tz_offset = msg.session_info.tz_label
     cooldown = int(target_data.get("cooldown_time", 0))
+    if cooldown > 0:
+        cooldown_value = locale.t("core.message.setup.list.value.cooldown", time=cooldown)
+        cooldown_command = f"setup cooldown {cooldown}"
+    else:
+        cooldown_value = locale.t("core.message.setup.list.value.off")
+        cooldown_command = "setup cooldown off"
+    command_cooldowns = target_data.get(COMMAND_COOLDOWNS_KEY)
+    if isinstance(command_cooldowns, dict) and command_cooldowns:
+        cooldown_value += locale.t("core.message.setup.list.value.cooldown.overrides", count=len(command_cooldowns))
 
     rows = [
         SettingRow(
@@ -222,9 +279,9 @@ def build_target_rows(msg: Bot.MessageSession) -> list[SettingRow]:
         ),
         SettingRow(
             label=locale.t("core.message.setup.list.item.cooldown"),
-            value=locale.t("core.message.setup.list.value.cooldown", time=cooldown),
+            value=cooldown_value,
             action=locale.t("core.message.setup.list.action.modify"),
-            command=f"setup cooldown {cooldown}",
+            command=cooldown_command,
         ),
         _toggle_row(
             locale,

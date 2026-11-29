@@ -127,6 +127,63 @@ async def test_merged_setup_commands(tester: Tester):
 
 
 @func_case
+async def test_setup_cooldown_commands(tester: Tester):
+    """setup cooldown 的命令级冷却设置测试"""
+    await tester.integrate(
+        "~setup cooldown 30 -m wordle",
+        ContainsAll("wordle", "30"),
+        "setup cooldown -m 应单独设置指定命令的冷却时间",
+    )
+    await tester.integrate(
+        "~setup list target",
+        Contains("1 个命令单独设置"),
+        "设置面板应提示单独设置的命令数量",
+    )
+    await tester.integrate(
+        "~setup cooldown reset -m wordle",
+        Contains("跟随全局"),
+        "setup cooldown reset -m 应清除指定命令的单独冷却",
+    )
+    await tester.integrate(
+        "~setup cooldown off -m wordle",
+        Contains("已关闭 wordle 命令的冷却"),
+        "setup cooldown off -m 应关闭指定命令的冷却",
+    )
+    await tester.integrate(
+        "~setup cooldown reset",
+        Contains("已清除全部命令的单独冷却设置"),
+        "setup cooldown reset 应清除全部命令的单独冷却",
+    )
+    await tester.integrate(
+        "~setup list target",
+        Not(Contains("单独设置")),
+        "清除全部单独冷却后设置面板不应再提示单独设置",
+    )
+    await tester.integrate(
+        "~setup cooldown off",
+        Contains("已关闭"),
+        "setup cooldown off 应关闭全局冷却",
+    )
+    await tester.integrate(
+        "~setup cooldown",
+        Contains("请提供冷却时间"),
+        "setup cooldown 缺少参数时应给出提示",
+    )
+    await tester.integrate(
+        "~setup cooldown 0 -m wordle",
+        Contains("必须大于 0"),
+        "setup cooldown 不应把 0 当作特殊值",
+    )
+    await tester.integrate(
+        "~setup cooldown 30 -m no_such_module_xyz",
+        Contains("未找到"),
+        "setup cooldown -m 对不存在的模块应给出提示",
+    )
+
+    return tester
+
+
+@func_case
 async def test_module_list(tester: Tester):
     """module list 命令测试"""
     await tester.integrate("~module list", Contains("当前可用的模块有"), "module list 应显示模块列表")

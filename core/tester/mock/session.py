@@ -130,7 +130,7 @@ class MockMessageSession(MessageSession):
             self.action.append(f"(unrestrict {x})")
         return None if wait else f"mock-task-{len(self.action)}"
 
-    async def kick_member(self, user_id, reason=None):
+    async def kick_member(self, user_id, reason=None, wait=False):
         if isinstance(user_id, str):
             user_id = [user_id]
 
