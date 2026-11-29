@@ -568,7 +568,7 @@ async def _(msg: Bot.MessageSession):
     await unbind_lx_account(msg)
 
 
-@mai.command("switch {{I18N:maimai.help.switch}}", required_superuser=True)
+@mai.command("switch {{I18N:maimai.help.switch}}")
 async def _(msg: Bot.MessageSession):
     prefix = msg.session_info.prefixes[0]
     await switch_source(
