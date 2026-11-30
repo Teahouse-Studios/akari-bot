@@ -60,6 +60,49 @@ async def _test_server_notices_dead_queue_poller() -> bool:
     return False
 
 
+async def _test_server_waits_for_requested_restart() -> bool:
+    queue_started = asyncio.Event()
+    restart_waited = False
+    cleanup = AsyncMock()
+    server_run.stop_event.clear()
+
+    async def queue_poller():
+        queue_started.set()
+        await asyncio.Event().wait()
+
+    async def wait_ready():
+        await queue_started.wait()
+
+    async def cancel_queue_poller():
+        await queue_started.wait()
+        poller = next(task for task in asyncio.all_tasks() if task.get_name() == "server-queue-poller")
+        poller.cancel()
+
+    async def wait_for_restart_exit():
+        nonlocal restart_waited
+        restart_waited = True
+        server_run.stop_event.set()
+
+    try:
+        with (
+            patch.object(server_run, "build_locale_snapshot", return_value=[]),
+            patch.object(server_run, "connect_locale_snapshot"),
+            patch.object(server_run, "init_async", new=AsyncMock()),
+            patch.object(server_run, "load_prompt", new=AsyncMock()),
+            patch.object(server_run.JobQueueServer, "check_job_queue", new=queue_poller),
+            patch.object(server_run.JobQueueServer, "wait_ready", new=wait_ready),
+            patch.object(server_run.JobQueueServer, "_shutting_down", True),
+            patch.object(server_run, "_wait_for_restart_exit", new=wait_for_restart_exit),
+            patch.object(server_run, "cleanup_sessions", new=cleanup),
+        ):
+            shutdown_task = asyncio.create_task(cancel_queue_poller())
+            await server_run.main()
+            await shutdown_task
+        return restart_waited and cleanup.await_count == 1
+    finally:
+        server_run.stop_event.clear()
+
+
 async def _test_server_keeps_queue_poller_alive_for_cleanup() -> bool:
     queue_started = asyncio.Event()
     queue_stopped = asyncio.Event()
@@ -573,6 +616,7 @@ async def test_runtime_lifecycle(tester: Tester):
     """启动、队列、后台初始化与消息任务的失败／关闭路径。"""
     await tester.test(_test_server_init_failure_still_cleans_up, "Server 初始化失败仍执行清理")
     await tester.test(_test_server_notices_dead_queue_poller, "Server 检测队列轮询异常退出")
+    await tester.test(_test_server_waits_for_requested_restart, "Server 等待显式重启完成")
     await tester.test(_test_server_keeps_queue_poller_alive_for_cleanup, "Server 清理期间保留队列轮询")
     await tester.test(_test_shutdown_cancels_background_initialization, "关闭时取消后台初始化")
     await tester.test(_test_background_init_cancels_failed_sibling, "后台初始化失败时取消同组任务")
