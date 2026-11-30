@@ -15,6 +15,9 @@ from .background_tasks import stop_background_task
 from .lifecycle import BackgroundTaskLifecycle
 
 
+_restart_task: asyncio.Task | None = None
+
+
 async def cleanup_sessions():
     """清理服务器资源。"""
     # get_wait_list = SessionTaskManager.get()
@@ -68,5 +71,13 @@ async def cleanup_sessions():
 
 async def restart():
     """重启服务器。"""
+    global _restart_task
+    _restart_task = asyncio.current_task()
     await cleanup_sessions()
     os._exit(33)
+
+
+async def _wait_for_restart_exit() -> None:
+    task = _restart_task
+    if task is not None and task is not asyncio.current_task():
+        await asyncio.shield(task)
