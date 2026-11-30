@@ -201,6 +201,7 @@ async def _test_download_rejects_path_traversal_filename():
     except Exception:
         return False
 
+
 @func_case
 async def test_http(tester: Tester):
     """core.utils.http: HTTP 工具纯函数测试"""

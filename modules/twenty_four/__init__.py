@@ -181,7 +181,9 @@ async def _(msg: Bot.MessageSession):
         await msg.finish(
             [
                 I18NContext("game.message.running"),
-                ButtonFrame([ButtonRows.assign([Button(msg.session_info.locale.t("game.help.stop"), "~twenty_four stop")])]),
+                ButtonFrame(
+                    [ButtonRows.assign([Button(msg.session_info.locale.t("game.help.stop"), "~twenty_four stop")])]
+                ),
             ]
         )
 
@@ -239,12 +241,14 @@ async def _(msg: Bot.MessageSession):
                 return await answer.finish(send)
 
             play_state.disable()
-            send = [I18NContext(
-                "twenty_four.message.incorrect.result",
-                expr=expr,
-                result=result,
-                solution=solution[0] if solution else str(I18NContext("twenty_four.no_solution"))
-            )]
+            send = [
+                I18NContext(
+                    "twenty_four.message.incorrect.result",
+                    expr=expr,
+                    result=result,
+                    solution=solution[0] if solution else str(I18NContext("twenty_four.no_solution")),
+                )
+            ]
             if lost_msg := await lost_petal(msg, 1):
                 send.append(lost_msg)
             await answer.finish(send)

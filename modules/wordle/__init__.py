@@ -81,9 +81,7 @@ async def _(msg: Bot.MessageSession, hard: bool = False):
                 Logger.info(f"{word} != {board.word}, attempt {board.get_trials() - 1}")
 
                 if msg.session_info.support_image:
-                    await wait.send_message(
-                        [BImage(board_image.board_image), BImage(board_image.keyboard_image)]
-                    )
+                    await wait.send_message([BImage(board_image.board_image), BImage(board_image.keyboard_image)])
                 else:
                     await wait.send_message(board.format_board())
 
@@ -134,8 +132,7 @@ async def _(msg: Bot.MessageSession):
             [
                 I18NContext("wordle.message.stop", answer=play_state.get("answer")),
                 Url(
-                    "https://dictionary.cambridge.org/dictionary/english/"
-                    + play_state.get("answer"),
+                    "https://dictionary.cambridge.org/dictionary/english/" + play_state.get("answer"),
                     trusted=True,
                 ),
             ]

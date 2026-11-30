@@ -12,7 +12,9 @@ from core.utils.http import get_url
 
 from .gdk import get_gdk_version
 
-BETA_PREVIEW_SECTION_URL = "https://feedback.minecraft.net/hc/en-us/sections/360001185332-Beta-and-Preview-Information-and-Changelogs"
+BETA_PREVIEW_SECTION_URL = (
+    "https://feedback.minecraft.net/hc/en-us/sections/360001185332-Beta-and-Preview-Information-and-Changelogs"
+)
 RELEASE_CHANGELOG_SECTION_URL = "https://feedback.minecraft.net/hc/en-us/sections/360001186971-Release-Changelogs"
 
 
@@ -132,30 +134,16 @@ async def mcbv(msg: Bot.MessageSession):
     message = I18NContext(
         "mcv.message.mcbv",
         play_store_release=(
-            play_store_version
-            if play_store_version
-            else str(I18NContext("mcv.message.mcbv.get_failed"))
+            play_store_version if play_store_version else str(I18NContext("mcv.message.mcbv.get_failed"))
         ),
         official_release=(
-            official_release_version
-            if official_release_version
-            else str(I18NContext("mcv.message.mcbv.get_failed"))
+            official_release_version if official_release_version else str(I18NContext("mcv.message.mcbv.get_failed"))
         ),
         official_preview=(
-            official_preview_version
-            if official_preview_version
-            else str(I18NContext("mcv.message.mcbv.get_failed"))
+            official_preview_version if official_preview_version else str(I18NContext("mcv.message.mcbv.get_failed"))
         ),
-        gdk_release=(
-            gdk_release_version
-            if gdk_release_version
-            else str(I18NContext("mcv.message.mcbv.get_failed"))
-        ),
-        gdk_preview=(
-            gdk_preview_version
-            if gdk_preview_version
-            else str(I18NContext("mcv.message.mcbv.get_failed"))
-        ),
+        gdk_release=(gdk_release_version if gdk_release_version else str(I18NContext("mcv.message.mcbv.get_failed"))),
+        gdk_preview=(gdk_preview_version if gdk_preview_version else str(I18NContext("mcv.message.mcbv.get_failed"))),
     )
 
     return message

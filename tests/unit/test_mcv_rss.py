@@ -76,8 +76,7 @@ async def _test_official_bedrock_release_title():
 async def _test_gdk_auth_payload():
     payload = _build_xbl_auth_payload("access-token")
     return (
-        payload["RelyingParty"] == "http://auth.xboxlive.com"
-        and payload["Properties"]["RpsTicket"] == "t=access-token"
+        payload["RelyingParty"] == "http://auth.xboxlive.com" and payload["Properties"]["RpsTicket"] == "t=access-token"
     )
 
 
@@ -85,20 +84,24 @@ async def _test_gdk_version_parsing():
     return (
         _format_gdk_version("1.26.5203.0") == "1.26.52.3"
         and _format_gdk_version("1.26.301.0") == "1.26.3.1"
-        and _parse_gdk_filename(
-            "Microsoft.MinecraftUWP_1.26.5203.0_x64__8wekyb3d8bbwe.msixvc"
-        ) == "1.26.52.3"
+        and _parse_gdk_filename("Microsoft.MinecraftUWP_1.26.5203.0_x64__8wekyb3d8bbwe.msixvc") == "1.26.52.3"
         and _parse_gdk_filename("update-1.26.5203.0.abcdef.xsp") is None
         and _parse_gdk_filename(
             "98bd2335/1.26.5203.0.abcdef/Microsoft.MinecraftWindowsBeta_1.26.5203.0_x64__8wekyb3d8bbwe.msixvc"
-        ) == "1.26.52.3"
+        )
+        == "1.26.52.3"
         and _parse_gdk_filename("update-1.26.5203.xsp") is None
-        and _get_latest_gdk_version([
-            {"FileName": "Microsoft.MinecraftUWP_1.26.6501.0_x64__8wekyb3d8bbwe.msixvc"},
-            {"FileName": "Microsoft.MinecraftWindowsBeta_1.26.7000.70_x64__8wekyb3d8bbwe.msixvc"},
-            {"FileName": "update-1.27.0040.0.abcdef.xsp"},
-            {"RelativeUrl": "8faf62df/1.27.0040.0/Microsoft.MinecraftWindowsBeta_1.27.0040.0_x64__8wekyb3d8bbwe.msixvc"},
-        ]) == "1.26.70.0"
+        and _get_latest_gdk_version(
+            [
+                {"FileName": "Microsoft.MinecraftUWP_1.26.6501.0_x64__8wekyb3d8bbwe.msixvc"},
+                {"FileName": "Microsoft.MinecraftWindowsBeta_1.26.7000.70_x64__8wekyb3d8bbwe.msixvc"},
+                {"FileName": "update-1.27.0040.0.abcdef.xsp"},
+                {
+                    "RelativeUrl": "8faf62df/1.27.0040.0/Microsoft.MinecraftWindowsBeta_1.27.0040.0_x64__8wekyb3d8bbwe.msixvc"
+                },
+            ]
+        )
+        == "1.26.70.0"
     )
 
 

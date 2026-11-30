@@ -30,7 +30,9 @@ RELEASE_PATTERN = re.compile(r"^\d{1,2}\.\d+(\.\d+)?$")
 
 CHANGELOG_URL_PREFIX = "https://www.minecraft.net/en-us/article/minecraft"
 
-BETA_PREVIEW_SECTION_URL = "https://feedback.minecraft.net/hc/en-us/sections/360001185332-Beta-and-Preview-Information-and-Changelogs"
+BETA_PREVIEW_SECTION_URL = (
+    "https://feedback.minecraft.net/hc/en-us/sections/360001185332-Beta-and-Preview-Information-and-Changelogs"
+)
 VERSION_UPDATE_TARGET_KEYS = {
     "je": {
         "all": "mcv_rss_je_all",
@@ -98,10 +100,12 @@ def version_updates_enabled(session, edition: str, channel: str) -> bool:
             if not bool(target_data.get(edition_keys[channel], edition_defaults[channel])):
                 return False
             return any(
-                bool(target_data.get(
-                    edition_keys[f"{channel}_{platform}"],
-                    edition_defaults[f"{channel}_{platform}"],
-                ))
+                bool(
+                    target_data.get(
+                        edition_keys[f"{channel}_{platform}"],
+                        edition_defaults[f"{channel}_{platform}"],
+                    )
+                )
                 for platform in _bedrock_platforms(channel)
             )
         for base_channel in ("dev", "release"):
@@ -109,9 +113,9 @@ def version_updates_enabled(session, edition: str, channel: str) -> bool:
                 platform = channel.removeprefix(f"{base_channel}_")
                 if platform not in _bedrock_platforms(base_channel):
                     return False
-                return bool(target_data.get(
-                    edition_keys[base_channel], edition_defaults[base_channel]
-                )) and bool(target_data.get(edition_keys[channel], edition_defaults[channel]))
+                return bool(target_data.get(edition_keys[base_channel], edition_defaults[base_channel])) and bool(
+                    target_data.get(edition_keys[channel], edition_defaults[channel])
+                )
     return bool(target_data.get(edition_keys[channel], edition_defaults[channel]))
 
 
@@ -124,11 +128,7 @@ def version_channel_enabled(session, edition: str, channel: str, platform: str |
 
 
 def filter_version_sessions(session_list, edition: str, channel: str, platform: str | None = None):
-    return [
-        session
-        for session in session_list
-        if version_channel_enabled(session, edition, channel, platform)
-    ]
+    return [session for session in session_list if version_channel_enabled(session, edition, channel, platform)]
 
 
 async def post_version_update(
@@ -246,7 +246,12 @@ async def _update_version_setting(
         await msg.finish(I18NContext("mcv_rss.message.settings.invalid-channel"))
     if action not in {"on", "off", "status"}:
         await msg.finish(I18NContext("mcv_rss.message.settings.invalid-action"))
-    if platform and (edition != "be" or channel == "all" or channel not in {"dev", "release"} or platform not in _bedrock_platforms(channel)):
+    if platform and (
+        edition != "be"
+        or channel == "all"
+        or channel not in {"dev", "release"}
+        or platform not in _bedrock_platforms(channel)
+    ):
         await msg.finish(I18NContext("mcv_rss.message.settings.invalid-platform"))
 
     if platform:
@@ -256,10 +261,7 @@ async def _update_version_setting(
     else:
         enabled = version_updates_enabled(msg, edition, channel)
         target_keys = (
-            [
-                VERSION_UPDATE_TARGET_KEYS[edition][f"{channel}_{name}"]
-                for name in _bedrock_platforms(channel)
-            ]
+            [VERSION_UPDATE_TARGET_KEYS[edition][f"{channel}_{name}"] for name in _bedrock_platforms(channel)]
             if edition == "be" and channel in {"dev", "release"}
             else [VERSION_UPDATE_TARGET_KEYS[edition][channel]]
         )
@@ -357,12 +359,16 @@ async def _():
             if not startup_mute[0]:
                 await post_version_update(
                     "mcv-rss",
-                    MessageChain.assign([I18NContext(
-                        "mcv_rss.message.mcv-rss.release",
-                        version=release,
-                        record_time=FormattedTime(time_release, simple=True),
-                        posted_time=FormattedTime(datetime.now().timestamp(), simple=True),
-                    )]),
+                    MessageChain.assign(
+                        [
+                            I18NContext(
+                                "mcv_rss.message.mcv-rss.release",
+                                version=release,
+                                record_time=FormattedTime(time_release, simple=True),
+                                posted_time=FormattedTime(datetime.now().timestamp(), simple=True),
+                            )
+                        ]
+                    ),
                     "je",
                     "release",
                 )
@@ -375,11 +381,15 @@ async def _():
                     if not startup_mute[0]:
                         await post_version_update(
                             "minecraft-news",
-                            MessageChain.assign([I18NContext(
-                                "minecraft_news.message.update_log",
-                                version=release,
-                                article=article[0],
-                            )]),
+                            MessageChain.assign(
+                                [
+                                    I18NContext(
+                                        "minecraft_news.message.update_log",
+                                        version=release,
+                                        article=article[0],
+                                    )
+                                ]
+                            ),
                             "je",
                             "release",
                         )
@@ -391,12 +401,16 @@ async def _():
             if not startup_mute[0]:
                 await post_version_update(
                     "mcv-rss",
-                    MessageChain.assign([I18NContext(
-                        "mcv_rss.message.mcv-rss.snapshot",
-                        version=snapshot,
-                        record_time=FormattedTime(time_snapshot, simple=True),
-                        posted_time=FormattedTime(datetime.now().timestamp(), simple=True),
-                    )]),
+                    MessageChain.assign(
+                        [
+                            I18NContext(
+                                "mcv_rss.message.mcv-rss.snapshot",
+                                version=snapshot,
+                                record_time=FormattedTime(time_snapshot, simple=True),
+                                posted_time=FormattedTime(datetime.now().timestamp(), simple=True),
+                            )
+                        ]
+                    ),
                     "je",
                     "dev",
                 )
@@ -446,11 +460,15 @@ async def _():
                 message_key = "mcv_rss.message.mcbv-rss.preview" if channel == "dev" else "mcv_rss.message.mcbv-rss"
                 await post_version_update(
                     "mcbv-rss",
-                    MessageChain.assign([I18NContext(
-                        message_key,
-                        version=version,
-                        platform=platform,
-                    )]),
+                    MessageChain.assign(
+                        [
+                            I18NContext(
+                                message_key,
+                                version=version,
+                                platform=platform,
+                            )
+                        ]
+                    ),
                     "be",
                     channel,
                     platform,

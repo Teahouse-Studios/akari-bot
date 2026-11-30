@@ -53,9 +53,7 @@ def _decode_refresh_token(value: str | None) -> str:
         data = json.loads(value)
     except json.JSONDecodeError:
         try:
-            data = json.loads(
-                base64.b64decode(value).decode("utf-8")
-            )
+            data = json.loads(base64.b64decode(value).decode("utf-8"))
         except Exception:
             return value
 
@@ -133,10 +131,7 @@ async def complete_gdk_device_code(
             data = await post_url(
                 GDK_TOKEN_ENDPOINT,
                 data={
-                    "grant_type": (
-                        "urn:ietf:params:oauth:grant-type:"
-                        "device_code"
-                    ),
+                    "grant_type": ("urn:ietf:params:oauth:grant-type:device_code"),
                     "client_id": GDK_CLIENT_ID,
                     "device_code": device_code,
                 },
@@ -145,9 +140,7 @@ async def complete_gdk_device_code(
                 logging_err_resp=False,
             )
         except Exception:
-            Logger.exception(
-                "Failed to poll Microsoft device authorization."
-            )
+            Logger.exception("Failed to poll Microsoft device authorization.")
             return "failed"
 
         error = data.get("error")
@@ -186,9 +179,7 @@ async def complete_gdk_device_code(
             await asyncio.sleep(interval)
             continue
 
-        Logger.warning(
-            f"Microsoft GDK device authorization failed: {error}"
-        )
+        Logger.warning(f"Microsoft GDK device authorization failed: {error}")
         return "failed"
 
     return "failed"
@@ -196,24 +187,18 @@ async def complete_gdk_device_code(
 
 async def _request_xsts_token() -> dict[str, Any] | None:
     async with _gdk_auth.lock:
-        refresh_token = _decode_refresh_token(
-            MCVSecretConfig.gdk_refresh_token
-        )
+        refresh_token = _decode_refresh_token(MCVSecretConfig.gdk_refresh_token)
 
         if not refresh_token:
             _clear_gdk_xsts_cache()
             return None
 
-        refresh_token_hash = hashlib.sha256(
-            refresh_token.encode("utf-8")
-        ).hexdigest()
+        refresh_token_hash = hashlib.sha256(refresh_token.encode("utf-8")).hexdigest()
 
         if (
             _gdk_auth.xsts
-            and _gdk_auth.xsts_refresh_token_hash
-            == refresh_token_hash
-            and time.time()
-            < _gdk_auth.xsts_expires_at - 300
+            and _gdk_auth.xsts_refresh_token_hash == refresh_token_hash
+            and time.time() < _gdk_auth.xsts_expires_at - 300
         ):
             return _gdk_auth.xsts
 
@@ -241,9 +226,7 @@ async def _request_xsts_token() -> dict[str, Any] | None:
 
             if new_refresh_token:
                 refresh_token = str(new_refresh_token)
-                refresh_token_hash = hashlib.sha256(
-                    refresh_token.encode("utf-8")
-                ).hexdigest()
+                refresh_token_hash = hashlib.sha256(refresh_token.encode("utf-8")).hexdigest()
 
                 ConfigManager.edit_write(
                     "gdk_refresh_token",
@@ -255,9 +238,7 @@ async def _request_xsts_token() -> dict[str, Any] | None:
 
             xbl = await post_url(
                 "https://user.auth.xboxlive.com/user/authenticate",
-                data=json.dumps(
-                    _build_xbl_auth_payload(access_token)
-                ),
+                data=json.dumps(_build_xbl_auth_payload(access_token)),
                 headers={
                     "Content-Type": "application/json",
                     "x-xbl-contract-version": "1",
@@ -295,9 +276,7 @@ async def _request_xsts_token() -> dict[str, Any] | None:
             uhs = xsts["DisplayClaims"]["xui"][0]["uhs"]
             xsts_token = xsts["Token"]
 
-            _gdk_auth.xsts = {
-                "authorization": f"XBL3.0 x={uhs};{xsts_token}"
-            }
+            _gdk_auth.xsts = {"authorization": f"XBL3.0 x={uhs};{xsts_token}"}
             _gdk_auth.xsts_expires_at = time.time() + 3600
             _gdk_auth.xsts_refresh_token_hash = refresh_token_hash
 
@@ -314,9 +293,7 @@ async def _request_xsts_token() -> dict[str, Any] | None:
             return None
         except Exception:
             _clear_gdk_xsts_cache()
-            Logger.exception(
-                "Failed to authenticate Microsoft GDK account."
-            )
+            Logger.exception("Failed to authenticate Microsoft GDK account.")
             return None
 
 
@@ -346,10 +323,7 @@ def _format_gdk_version(version: str) -> str:
             parts[2] = str(int(third[:-2]))
             parts[3] = str(int(third[-2:]))
 
-    parts = [
-        str(int(part)) if part.isdigit() else part
-        for part in parts
-    ]
+    parts = [str(int(part)) if part.isdigit() else part for part in parts]
 
     return ".".join(parts)
 
@@ -360,11 +334,7 @@ def _parse_gdk_filename(file_name: str) -> str | None:
     if not file_name.lower().endswith(".msixvc"):
         return None
 
-    parts = [
-        part
-        for part in file_name[:-7].split("_")
-        if part
-    ]
+    parts = [part for part in file_name[:-7].split("_") if part]
 
     if len(parts) < 4:
         return None
@@ -381,9 +351,7 @@ def _get_latest_gdk_version(
         if not isinstance(package, dict):
             continue
 
-        version = _parse_gdk_filename(
-            str(package.get("FileName", "") or "")
-        )
+        version = _parse_gdk_filename(str(package.get("FileName", "") or ""))
 
         if version:
             versions.add(version)
@@ -393,10 +361,7 @@ def _get_latest_gdk_version(
 
     return max(
         versions,
-        key=lambda version: tuple(
-            int(part)
-            for part in version.split(".")
-        ),
+        key=lambda version: tuple(int(part) for part in version.split(".")),
     )
 
 
@@ -421,16 +386,12 @@ async def get_gdk_version(
     try:
         data = await get_url(
             f"https://packagespc.xboxlive.com/GetBasePackage/{content_id}",
-            headers={
-                "Authorization": auth["authorization"]
-            },
+            headers={"Authorization": auth["authorization"]},
             fmt="json",
             logging_err_resp=False,
         )
 
-        return _get_latest_gdk_version(
-            data.get("PackageFiles", [])
-        )
+        return _get_latest_gdk_version(data.get("PackageFiles", []))
 
     except Exception:
         if MCVSecretConfig.gdk_refresh_token:

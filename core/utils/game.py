@@ -84,8 +84,7 @@ class PlayState:
         disabled = cls._disable_states(channel_states)
         if disabled:
             Logger.info(
-                f"[{msg.session_info.channel_key}]: Disabled {disabled} game(s) by "
-                f"{msg.session_info.sender_union_id}."
+                f"[{msg.session_info.channel_key}]: Disabled {disabled} game(s) by {msg.session_info.sender_union_id}."
             )
         return disabled
 

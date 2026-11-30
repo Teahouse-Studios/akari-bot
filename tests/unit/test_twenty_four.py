@@ -67,8 +67,7 @@ async def _test_expression_symbols():
 async def _test_solver_keeps_python_operators():
     solutions = find_solution(TRICKY_NUMBERS)
     return bool(solutions) and all(
-        set(expr) <= set("0123456789+-*/()") and ("*" in expr or "/" in expr)
-        for expr in solutions
+        set(expr) <= set("0123456789+-*/()") and ("*" in expr or "/" in expr) for expr in solutions
     )
 
 
