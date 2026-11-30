@@ -1,6 +1,5 @@
 """twenty_four 求解器单元测试 - 表达式枚举与结果校验。"""
 
-from core.builtins.message.internal import Button, ButtonFrame, ButtonRows
 from core.tester import func_case, Tester
 from modules.twenty_four import calc, check_valid, contains_all_numbers, find_solution
 

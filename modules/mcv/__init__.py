@@ -41,7 +41,7 @@ async def _(msg: Bot.MessageSession):
 async def _(msg: Bot.MessageSession):
     if not msg.session_info.is_private:
         await msg.finish(I18NContext("mcv.message.gdk-login.private-only"))
-    logout_gdk()
+    await logout_gdk()
     await msg.finish(I18NContext("mcv.message.gdk-logout.success"))
 
 

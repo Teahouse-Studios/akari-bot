@@ -5,7 +5,7 @@
     "mcv.help.mclgv": "Get the latest version of Minecraft Legends on Mojira.",
     "mcv.help.mcv": "Get the latest version of Minecraft: Java Edition in the launcher.",
     "mcv.message.error.server": "Server error.",
-    "mcv.message.mcbv": "Latest versions in Google Play Store:\nRelease: ${play_store_release}\nLatest versions of Microsoft GDK:\nRelease: ${gdk_release}\nDevelopment: ${gdk_preview}\nNewest official update page:\nRelease: ${official_release}\nDevelopment: ${official_preview}",
+    "mcv.message.mcbv": "Latest versions in Google Play Store:\nRelease: ${play_store_release}\nLatest versions of GDK (Windows):\nRelease: ${gdk_release}\nDevelopment: ${gdk_preview}\nOfficial changelog records:\nRelease: ${official_release}\nDevelopment: ${official_preview}",
     "mcv.message.mcbv.get_failed": "Failed to fetch",
     "mcv.message.mcev": "The latest version: ${version}",
     "mcv.message.mcv": "The latest version in the current launcher:\n${launcher_ver}",

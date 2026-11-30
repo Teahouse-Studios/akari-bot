@@ -4,7 +4,7 @@ from core.builtins.bot import Bot
 from core.builtins.message.internal import Button, ButtonFrame, ButtonRows, I18NContext, Plain
 from core.component import module
 from core.utils.game import PlayState, GAME_EXPIRED
-from core.utils.petal import gained_petal, lost_petal
+from core.utils.petal import cost_petal, gained_petal, lost_petal
 from core.utils.func import is_int
 from core.utils.random import Random
 
@@ -32,18 +32,19 @@ EXPR_TRANSLATION = str.maketrans(
     }
 )
 
-def normalize_expr(expr):
+
+def normalize_expr(expr: str) -> str:
     return expr.replace("\\", "").translate(EXPR_TRANSLATION)
 
 
-def calc(expr):
+def calc(expr: str) -> int | float | None:
     try:
         return simple_eval(normalize_expr(expr))
     except Exception:
         return None
 
 
-def check_valid(expr):
+def check_valid(expr: str) -> bool:
     expr = normalize_expr(expr).replace(" ", "")
 
     operators = {"+", "-", "*", "/"}
@@ -88,7 +89,7 @@ def check_valid(expr):
     return True
 
 
-def contains_all_numbers(expr, numbers):
+def contains_all_numbers(expr: str, numbers: tuple[int, int, int, int]) -> bool:
     expr = normalize_expr(expr)
     used_numbers = [str(num) for num in numbers]
     used_count = {str(num): 0 for num in numbers}
@@ -108,10 +109,10 @@ def contains_all_numbers(expr, numbers):
                 return False
         i += 1
 
-    return bool(all(used_count[str(num)] == numbers.count(num) for num in numbers))
+    return all(used_count[str(num)] == numbers.count(num) for num in numbers)
 
 
-def find_solution(numbers):
+def find_solution(numbers: tuple[int, int, int, int]) -> list[str] | None:
     ops = {
         "+": (lambda a, b: a + b, 1),
         "-": (lambda a, b: a - b, 1),
@@ -238,7 +239,12 @@ async def _(msg: Bot.MessageSession):
                 return await answer.finish(send)
 
             play_state.disable()
-            send = [I18NContext("twenty_four.message.incorrect.result", expr=expr, result=result)]
+            send = [I18NContext(
+                "twenty_four.message.incorrect.result",
+                expr=expr,
+                result=result,
+                solution=solution[0] if solution else str(I18NContext("twenty_four.no_solution"))
+            )]
             if lost_msg := await lost_petal(msg, 1):
                 send.append(lost_msg)
             await answer.finish(send)
