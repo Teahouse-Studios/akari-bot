@@ -9,6 +9,5 @@
     "twenty_four.message.solve.prompt": "All solutions to the number combination ${numbers}:",
     "twenty_four.message.solve.no_solution": "There is no solution for the number combination ${numbers}.",
     "twenty_four.message.incorrect.have_solution": "Incorrect: A solution exists.\nOne of the solutions is: ${solution}",
-    "twenty_four.message.incorrect.invalid": "Incorrect: Invalid expression.",
-    "twenty_four.message.incorrect": "Incorrect."
+    "twenty_four.message.incorrect.invalid": "Incorrect: Invalid expression."
 }

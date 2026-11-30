@@ -60,6 +60,43 @@ class PlayState:
             playstate_dict["_session"] = None
             Logger.info(f"[{self.channel_key}]: Disabled {self.game} by {self.sender_union_id}.")
 
+    @staticmethod
+    def _disable_states(channel_states: ExpiringTempDict) -> int:
+        disabled = 0
+        for playstate_dict in list(channel_states.values()):
+            if not playstate_dict.get("_status"):
+                continue
+            session = playstate_dict.get("_session")
+            if session is not None:
+                SessionTaskManager.cancel_wait(session)
+            playstate_dict["_status"] = False
+            playstate_dict["_generation"] = None
+            playstate_dict["_session"] = None
+            disabled += 1
+        return disabled
+
+    @classmethod
+    def disable_channel_all(cls, msg: MessageSession) -> int:
+        """关闭当前消息通道内全部未完结的游戏对话。"""
+        channel_states = _ps_dict.get(msg.session_info.channel_key)
+        if not channel_states:
+            return 0
+        disabled = cls._disable_states(channel_states)
+        if disabled:
+            Logger.info(
+                f"[{msg.session_info.channel_key}]: Disabled {disabled} game(s) by "
+                f"{msg.session_info.sender_union_id}."
+            )
+        return disabled
+
+    @classmethod
+    def disable_all(cls) -> int:
+        """关闭所有消息通道内全部未完结的游戏对话。"""
+        disabled = sum(cls._disable_states(channel_states) for channel_states in list(_ps_dict.values()))
+        if disabled:
+            Logger.info(f"Disabled {disabled} game(s) globally.")
+        return disabled
+
     @contextmanager
     def running(self) -> Iterator["PlayState"]:
         """在当前调用存活期间维护游戏状态，并只清理它开启的这一局。"""

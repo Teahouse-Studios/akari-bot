@@ -1,5 +1,5 @@
 from core.builtins.bot import Bot
-from core.builtins.message.internal import I18NContext, Image as BImage, Plain, Url
+from core.builtins.message.internal import Button, ButtonFrame, ButtonRows, I18NContext, Image as BImage, Plain, Url
 from core.component import module
 from core.logger import Logger
 from core.utils.cooldown import CoolDown
@@ -20,11 +20,14 @@ wordle = module(
     options_desc={"--hard": "{I18N:wordle.help.option.hard}", "--trial": "{I18N:wordle.help.option.trial}"},
 )
 async def _(msg: Bot.MessageSession, hard: bool = False, trial: bool = False):
-    play_state = PlayState("wordle", msg)
+    play_state = PlayState(f"wordle:{msg.session_info.sender_id}", msg)
     if play_state.check():
-        await msg.finish(I18NContext("game.message.running"))
-    if PlayState("wordle", msg).check():
-        await msg.finish(I18NContext("wordle.message.occupied"))
+        await msg.finish(
+            [
+                I18NContext("game.message.running"),
+                ButtonFrame([ButtonRows.assign([Button(msg.session_info.locale.t("game.help.stop"), "~wordle stop")])]),
+            ]
+        )
 
     qc = CoolDown.for_command("wordle", msg, 180)
     if not msg.check_super_user():
@@ -103,7 +106,7 @@ async def _(msg: Bot.MessageSession, hard: bool = False, trial: bool = False):
 
 @wordle.command("stop {{I18N:game.help.stop}}")
 async def _(msg: Bot.MessageSession):
-    play_state = PlayState("wordle", msg)
+    play_state = PlayState(f"wordle:{msg.session_info.sender_id}", msg)
     if play_state.check():
         play_state.disable()
         CoolDown("wordle", msg, 180).reset()

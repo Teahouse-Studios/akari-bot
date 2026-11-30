@@ -392,6 +392,8 @@
     "core.message.module.reload.not_found": "失败：模块“${module}”不存在。",
     "core.message.module.reload.success": "成功重载模块：\n${module}",
     "core.message.module.reload.with": "以及该模块下的 ${reload_count} 个文件。",
+    "core.message.module.stop": "已停止所有未完成的模块对话。",
+    "core.message.module.stop.none": "没有未完成的模块对话。",
     "core.message.module.unload.base": "失败：模块“${module}”为基础模块，无法卸载。",
     "core.message.module.unload.not_found": "失败：该模块不存在。",
     "core.message.module.unload.success": "成功卸载模块：${module}",
@@ -569,5 +571,6 @@
     "core.message.url-audit.list.table.header.source": "来源",
     "core.message.url-audit.list.table.header.type": "类型",
     "core.message.url-audit.list.table.type.exact": "精确 URL",
-    "core.message.url-audit.list.table.type.regex": "正则表达式"
+    "core.message.url-audit.list.table.type.regex": "正则表达式",
+    "core.message.module.unsupported_rss": "该环境不支持 RSS 推送。"
 }

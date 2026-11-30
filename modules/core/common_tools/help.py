@@ -451,9 +451,8 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
 
             if not module_._db_load:
                 await msg.finish(I18NContext("parser.module.unloaded", module=help_name))
-            # 会话缺少推送能力时订阅扩展模块无法启用，展示其帮助会误导用户
-            if module_.unsupported_reason(msg.session_info) == "rss":
-                await msg.finish(I18NContext("core.message.help.not_found"))
+            unsupported_reason = module_.unsupported_reason(msg.session_info)
+            unsupported_rss = unsupported_reason == "rss"
             # 仅在模块确实含有管理员条目时才查询平台权限，普通模块的帮助不额外付出一次接口调用
             is_admin = is_superuser or (module_has_admin_entries(module_) and await check_context_admin(msg))
             if (
@@ -490,7 +489,7 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
                 module_.required_base_superuser and not is_base_superuser
             ):
                 pass
-            elif module_.unsupported_reason(msg.session_info):
+            elif module_.unsupported_reason(msg.session_info) and not unsupported_rss:
                 pass
             else:
                 if regex_list:
@@ -562,6 +561,8 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
                         detail.append(I18NContext("core.help.regex.disable_tip", prefixes=regex_disable_prefixes[0]))
                     if devs_msg:
                         detail.append(Plain(devs_msg))
+                    if unsupported_rss:
+                        detail.append(I18NContext("core.message.module.unsupported_rss"))
                     if wiki_msg:
                         detail.append(wiki_msg)
                     await msg.finish(detail)
@@ -571,7 +572,7 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
                     module_.required_base_superuser and not is_base_superuser
                 ):
                     pass
-                elif module_.unsupported_reason(msg.session_info):
+                elif module_.unsupported_reason(msg.session_info) and not unsupported_rss:
                     pass
                 elif any(
                     (module_.alias, module_.desc, module_.developers, help_.return_formatted_help_doc(), regex_list)
@@ -605,6 +606,8 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
                         cb: list[ImageElement] = cb64imglst(images, bot_img=True)
 
                         msgchain = MessageChain.assign(cb)
+                        if unsupported_rss:
+                            msgchain.append(I18NContext("core.message.module.unsupported_rss"))
                         if wiki_msg:
                             msgchain.append(wiki_msg)
                         await msg.finish(msgchain)
@@ -616,6 +619,8 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
                 else:
                     await msg.finish(I18NContext("core.help.info.none"))
 
+            if unsupported_rss:
+                mdocs.append(I18NContext("core.message.module.unsupported_rss"))
             doc_msg = mdocs + [devs_msg, wiki_msg]
             if doc_msg:
                 await msg.finish(doc_msg)

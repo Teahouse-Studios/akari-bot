@@ -145,6 +145,9 @@ async def _module_route(ctx: "Bot.ParserHookContext"):
     msg = ctx.msg
     module_name = ctx.command_first_word or ctx.module_name or module.module_name
 
+    if module.unsupported_reason(msg.session_info) == "rss":
+        return ctx.Stop(message=I18NContext("core.message.module.unsupported_rss"))
+
     if not module.command_list.set:
         if module.unsupported_reason(msg.session_info) or not module.desc:
             if not module.desc:

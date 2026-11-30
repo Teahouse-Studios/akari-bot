@@ -1,16 +1,22 @@
 {
-    "mcv.help.mcbv": "Get the latest version of Minecraft: Bedrock Edition on Mojira.",
+    "mcv.help.mcbv": "Get the latest version of Minecraft: Bedrock Edition on platforms.",
     "mcv.help.mcdv": "Get the latest version of Minecraft Dungeons on Mojira.",
     "mcv.help.mcev": "Get the latest version of Minecraft: Education Edition in Windows Edition.",
     "mcv.help.mclgv": "Get the latest version of Minecraft Legends on Mojira.",
     "mcv.help.mcv": "Get the latest version of Minecraft: Java Edition in the launcher.",
     "mcv.message.error.server": "Server error.",
+    "mcv.message.mcbv": "Latest versions in Google Play Store:\nRelease: ${play_store_release}\nLatest versions of Microsoft GDK:\nRelease: ${gdk_release}\nDevelopment: ${gdk_preview}\nNewest official update page:\nRelease: ${official_release}\nDevelopment: ${official_preview}",
     "mcv.message.mcbv.get_failed": "Failed to fetch",
-    "mcv.message.mcbv.ms_store": "The latest version in Microsoft Store currently: ",
-    "mcv.message.mcbv.play_store": "The latest version in Google Play Store currently: ",
     "mcv.message.mcev": "The latest version: ${version}",
     "mcv.message.mcv": "The latest version in the current launcher:\n${launcher_ver}",
     "mcv.message.mcv.jira.failed": "Failed to get Mojira information.",
     "mcv.message.mcv.launcher": "The latest release: ${release}\nRelease time: ${release_time}\nThe latest snapshot: ${snapshot}\nRelease time: ${snapshot_time}",
-    "mcv.message.mcv.launcher.failed": "Failed to get manifest.json."
+    "mcv.message.mcv.launcher.failed": "Failed to get manifest.json.",
+    "mcv.help.gdk-login": "Sign in to configure the Microsoft account used by the GDK version listener.",
+    "mcv.message.gdk-login.pending": "Open ${url} and enter code ${code} to complete Microsoft sign-in.\nThe code expires in ${expires} seconds.",
+    "mcv.message.gdk-login.success": "GDK Microsoft sign-in succeeded. The refresh token has been stored securely.",
+    "mcv.message.gdk-login.failed": "GDK Microsoft sign-in failed or expired.",
+    "mcv.message.gdk-login.private-only": "For security, GDK sign-in can only be started in a private chat.",
+    "mcv.help.gdk-logout": "Sign out the configured GDK Microsoft account.",
+    "mcv.message.gdk-logout.success": "The GDK Microsoft account has been signed out and the stored refresh token has been cleared."
 }

@@ -6,7 +6,7 @@ import time
 from tenacity import retry, stop_after_attempt
 
 from core.builtins.bot import Bot
-from core.builtins.message.internal import Image, I18NContext
+from core.builtins.message.internal import Button, ButtonFrame, ButtonRows, Image, I18NContext
 from core.component import module
 from core.utils.game import PlayState, GAME_EXPIRED
 from core.logger import Logger
@@ -215,19 +215,19 @@ ccode = module(
 )
 
 
-@ccode.command("{{I18N:chemical_code.help}}")
+@ccode.command("{{I18N:chemical_code.help}}", parallel=True)
 async def _(msg: Bot.MessageSession):
     await chemical_code(msg)
 
 
-@ccode.command("captcha {{I18N:chemical_code.help.captcha}}")
+@ccode.command("captcha {{I18N:chemical_code.help.captcha}}", parallel=True)
 async def _(msg: Bot.MessageSession):
     await chemical_code(msg, captcha_mode=True)
 
 
-@ccode.command("stop {{I18N:game.help.stop}}")
+@ccode.command("stop {{I18N:game.help.stop}}", parallel=True)
 async def _(msg: Bot.MessageSession):
-    play_state = PlayState("chemical_code", msg)
+    play_state = PlayState(f"chemical_code:{msg.session_info.sender_id}", msg)
     if play_state.check():
         play_state.disable()
         await msg.finish(
@@ -238,7 +238,7 @@ async def _(msg: Bot.MessageSession):
         await msg.finish(I18NContext("game.message.stop.none"))
 
 
-@ccode.command("<pcid> {{I18N:chemical_code.help.pcid}}")
+@ccode.command("<pcid> {{I18N:chemical_code.help.pcid}}", parallel=True)
 async def _(msg: Bot.MessageSession, pcid: int):
     if int(pcid) < 0:
         await msg.finish(I18NContext("chemical_code.message.pcid.invalid"))
@@ -253,9 +253,16 @@ async def chemical_code(msg: Bot.MessageSession, id: int | None = None, random_m
     from rdkit import Chem
     from rdkit.Chem import AllChem, Draw
 
-    play_state = PlayState("chemical_code", msg)
+    play_state = PlayState(f"chemical_code:{msg.session_info.sender_id}", msg)
     if play_state.check():
-        await msg.finish(I18NContext("game.message.running"))
+        await msg.finish(
+            [
+                I18NContext("game.message.running"),
+                ButtonFrame(
+                    [ButtonRows.assign([Button(msg.session_info.locale.t("game.help.stop"), "~chemical_code stop")])]
+                ),
+            ]
+        )
     with play_state.running():
         try:
             csr = await search_pubchem(id)

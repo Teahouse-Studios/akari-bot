@@ -3,11 +3,13 @@ from copy import deepcopy
 from core.builtins.bot import Bot
 from core.builtins.message.internal import I18NContext, Plain
 from core.builtins.parser.command import CommandParser
+from core.builtins.session.tasks import SessionTaskManager
 from core.component import module
 from core.constants.exceptions import InvalidHelpDocTypeError
 from core.database.models import ModuleStatus
 from core.loader import ModulesManager
 from core.logger import Logger
+from core.utils.game import PlayState
 from modules.core.common_tools.help import check_context_admin, modules_list_help
 
 # 模块受限成因到提示文案的映射，键取自 Module.unsupported_reason() 的返回值。
@@ -52,6 +54,19 @@ m = module(
     },
     doc=True,
 )
+
+
+@m.command("stop [global] {{I18N:core.help.module.stop}}", required_admin=True)
+async def _(msg: Bot.MessageSession):
+    if msg.parsed_msg.get("global", False):
+        if not msg.check_super_user():
+            await msg.finish(I18NContext("parser.superuser.permission.denied"))
+        count = PlayState.disable_all()
+        count += SessionTaskManager.cancel_all()
+    else:
+        count = PlayState.disable_channel_all(msg)
+        count += await SessionTaskManager.cancel_channel_all(msg)
+    await msg.finish(I18NContext("core.message.module.stop" if count else "core.message.module.stop.none"))
 
 
 @m.command(

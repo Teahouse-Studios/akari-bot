@@ -384,6 +384,8 @@
     "core.message.module.reload.not_found": "失敗：模組「${module}」不存在。",
     "core.message.module.reload.success": "成功重載模組：\n${module}",
     "core.message.module.reload.with": "以及此模組下的 ${reload_count} 個檔案。",
+    "core.message.module.stop": "已停止所有未完成的模組對話。",
+    "core.message.module.stop.none": "沒有未完成的模組對話。 ",
     "core.message.module.unload.base": "失敗：「${module}」為基礎模組，無法移除。",
     "core.message.module.unload.not_found": "失敗：此模組不存在。",
     "core.message.module.unload.success": "成功移除模組：${module}",
@@ -559,5 +561,6 @@
     "core.message.setup.timeoffset.reset": "已將{TERM:target}時區恢復為預設值。",
     "core.message.setup.timezone.invalid": "無效的時區偏移量。",
     "core.message.setup.timezone.reset": "已恢復跟隨{TERM:target}時區。",
-    "core.message.setup.timezone.success": "已將使用者顯示時區設定為 UTC${offset}。"
+    "core.message.setup.timezone.success": "已將使用者顯示時區設定為 UTC${offset}。",
+    "core.message.module.unsupported_rss": "該環境不支援 RSS 推送。"
 }

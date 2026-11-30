@@ -2,7 +2,7 @@ import asyncio
 import re
 
 from core.builtins.bot import Bot
-from core.builtins.message.internal import I18NContext
+from core.builtins.message.internal import I18NContext, Plain
 from core.component import module
 from core.types import Param
 from core.utils.dirty_check import check
@@ -38,7 +38,7 @@ async def _(
         if result:
             checked = await check(result.split("\n"), session=msg)
             content = "\n".join(x["content"] for x in checked)
-            await msg.send_message(content.strip())
+            await msg.send_message(Plain(content.strip()))
             sent = True
 
     if not sent:
