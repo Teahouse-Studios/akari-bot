@@ -389,7 +389,7 @@ requires-dist = [
     { name = "python-whois", specifier = ">=0.9.0,<1.0.0" },
     { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=312,<313" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "qq-botpy-sdk", specifier = "==2.3.0" },
+    { name = "qq-botpy-sdk", specifier = "==2.4.0" },
     { name = "qrcode", specifier = ">=8.2,<9.0.0" },
     { name = "rapidfuzz", specifier = ">=3.14.5" },
     { name = "rdkit", specifier = ">=2026.3.1,<2026.4.0" },
@@ -3656,7 +3656,7 @@ wheels = [
 
 [[package]]
 name = "qq-botpy-sdk"
-version = "2.3.0"
+version = "2.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "apscheduler" },
@@ -3665,9 +3665,9 @@ dependencies = [
     { name = "httpx-ws" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/7a/19/9aef7717b2e37b2bf523eded67ded0467bc42751bf37ec6bd0904084345b/qq_botpy_sdk-2.3.0.tar.gz", hash = "sha256:4fb934ebcfa7d01fed04a15b2f4c6d07b5ab6b8dd3968e1022820cb6bcc4585c", size = 167514, upload-time = "2026-11-12T01:00:24.328Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/58/bb/fe120c61590a7b001a92d82ec9dc523034f44fe233f2663adb5d1aa8b4a0/qq_botpy_sdk-2.4.0.tar.gz", hash = "sha256:9a03ef7debc063686e89999875bcac4c033afc5ba0013f2ed7813c24c9f94463", size = 167852, upload-time = "2026-11-19T02:41:42.162Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a2/49/3c42f8250fc3f76723c9fa8ca3afbe945d15d22ace178e9c016ff3a4a673/qq_botpy_sdk-2.3.0-py3-none-any.whl", hash = "sha256:6002e49a2d94fd5c174e850807bb4d6eb0b0c2815e2d94fe672e5c40e3d3ebd3", size = 197374, upload-time = "2026-11-12T01:00:22.643Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/8a/75e1503b00786c4e8e18065039d7b6f468eaa52ff2d43cd9b7f6a75b8880/qq_botpy_sdk-2.4.0-py3-none-any.whl", hash = "sha256:e29c63717ede2cf50a264806aeeed5c6984a93def3634a0c859c44151bbf0db6", size = 197685, upload-time = "2026-11-19T02:41:40.54Z" },
 ]
 
 [[package]]
