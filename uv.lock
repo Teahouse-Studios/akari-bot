@@ -369,7 +369,7 @@ requires-dist = [
     { name = "loguru", specifier = ">=0.7.0,<1.0.0" },
     { name = "matplotlib", specifier = ">=3.6.3,<4.0.0" },
     { name = "matrix-nio", specifier = ">=0.25.0,<1.0.0" },
-    { name = "mcstatus", specifier = ">=14.1.0,<14.2.0" },
+    { name = "mcstatus", specifier = ">=14.2.0,<14.3.0" },
     { name = "milky-python-sdk", specifier = ">=0.4.2" },
     { name = "numpy", specifier = "<2.5.6" },
     { name = "openai", specifier = ">=3.6.0,<3.7.0" },
@@ -2427,15 +2427,15 @@ wheels = [
 
 [[package]]
 name = "mcstatus"
-version = "14.1.0"
+version = "14.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asyncio-dgram" },
     { name = "dnspython" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/0f/b4a17255d8b56562c6c2a328e459c291898699a01cc0cc9fca5388906512/mcstatus-14.1.0.tar.gz", hash = "sha256:4f9bd17ecf29b3bad9af8811b33126e996e197526d1d72554dc4f1f7e86a2fb0", size = 163658, upload-time = "2026-08-16T18:00:57.145Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/78/9b/c68055043bb276cff7926b13930a10927c7c988e15f2170f909bbfafa8b1/mcstatus-14.2.0.tar.gz", hash = "sha256:ab1a3145dc6b22b8051ea087a87e5b26cf91abfb8e1808539a2526bbfaaa0167", size = 171164, upload-time = "2026-09-02T19:45:29.095Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/85/458839dc394bb4bc1219e0bcdfa0b3872e487fbcca9a0702766ec97c753d/mcstatus-14.1.0-py3-none-any.whl", hash = "sha256:4a7872c0e21fc470b9125ab9a9b076ad08365ae310de6d61623af5171657e30a", size = 61991, upload-time = "2026-08-16T18:00:55.908Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/1e/0a6c2c1ed0329f37def02f9fca58fe3b862381d887b730d8c350edd05024/mcstatus-14.2.0-py3-none-any.whl", hash = "sha256:6099f9d6ae5c68eb5230cd3063b0888ea1ba4e9ae17189bf4c0f919c1ff673d1", size = 62094, upload-time = "2026-09-02T19:45:27.385Z" },
 ]
 
 [[package]]
