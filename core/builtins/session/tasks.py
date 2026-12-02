@@ -366,6 +366,63 @@ class SessionTaskManager:
         return True
 
     @classmethod
+    def cancel_all(cls) -> int:
+        """取消全部未完成的等待任务。"""
+        cancelled = 0
+        for target, target_tasks in list(cls._task_list.items()):
+            for sender, sender_tasks in list(target_tasks.items()):
+                for waiting_session, task_info in list(sender_tasks.items()):
+                    if not task_info.get("active"):
+                        sender_tasks.pop(waiting_session, None)
+                        continue
+                    task_info["active"] = False
+                    task_info["reply_ready"].set()
+                    task_info["flag"].set()
+                    sender_tasks.pop(waiting_session, None)
+                    cancelled += 1
+                if not sender_tasks:
+                    target_tasks.pop(sender, None)
+            if not target_tasks:
+                cls._task_list.pop(target, None)
+        return cancelled
+
+    @classmethod
+    async def cancel_channel_all(cls, session: "MessageSession") -> int:
+        """取消当前消息通道内全部未完成的等待任务。"""
+        from core.database.models import TargetUnionBind, union_mutation
+
+        target_ids = {session.session_info.target_id}
+        async with union_mutation():
+            target_bind = await TargetUnionBind.get_or_none(target_id=session.session_info.target_id)
+            if target_bind:
+                channel_targets = await TargetUnionBind.filter(
+                    union_id=target_bind.union_id,
+                    channel_id=target_bind.channel_id,
+                ).values_list("target_id", flat=True)
+                target_ids.update(channel_targets)
+
+        cancelled = 0
+        for target_id in target_ids:
+            target_tasks = cls._task_list.get(target_id)
+            if not target_tasks:
+                continue
+            for sender, sender_tasks in list(target_tasks.items()):
+                for waiting_session, task_info in list(sender_tasks.items()):
+                    if not task_info.get("active"):
+                        sender_tasks.pop(waiting_session, None)
+                        continue
+                    task_info["active"] = False
+                    task_info["reply_ready"].set()
+                    task_info["flag"].set()
+                    sender_tasks.pop(waiting_session, None)
+                    cancelled += 1
+                if not sender_tasks:
+                    target_tasks.pop(sender, None)
+            if not target_tasks:
+                cls._task_list.pop(target_id, None)
+        return cancelled
+
+    @classmethod
     def cancel_wait(cls, session: "MessageSession") -> int:
         """取消该会话登记的全部等待任务，令 ``wait_*`` 立即以取消结束。
 

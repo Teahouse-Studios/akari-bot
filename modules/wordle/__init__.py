@@ -1,5 +1,5 @@
 from core.builtins.bot import Bot
-from core.builtins.message.internal import I18NContext, Image as BImage, Plain, Url
+from core.builtins.message.internal import Button, ButtonFrame, ButtonRows, I18NContext, Image as BImage, Plain, Url
 from core.component import module
 from core.logger import Logger
 from core.utils.cooldown import CoolDown
@@ -16,15 +16,20 @@ wordle = module(
 
 
 @wordle.command(
-    "[--hard] [--trial] {{I18N:wordle.help}}",
-    options_desc={"--hard": "{I18N:wordle.help.option.hard}", "--trial": "{I18N:wordle.help.option.trial}"},
+    "[--hard] {{I18N:wordle.help}}",
+    options_desc={"--hard": "{I18N:wordle.help.option.hard}"},
 )
-async def _(msg: Bot.MessageSession, hard: bool = False, trial: bool = False):
-    play_state = PlayState("wordle", msg)
+async def _(msg: Bot.MessageSession, hard: bool = False):
+    play_state = PlayState(f"wordle:{msg.session_info.sender_id}", msg)
     if play_state.check():
-        await msg.finish(I18NContext("game.message.running"))
-    if PlayState("wordle", msg).check():
-        await msg.finish(I18NContext("wordle.message.occupied"))
+        await msg.finish(
+            [
+                I18NContext("game.message.running"),
+                ButtonFrame(
+                    [ButtonRows.assign([Button(msg.session_info.locale.t("game.button.stop"), "~wordle stop")])]
+                ),
+            ]
+        )
 
     qc = CoolDown.for_command("wordle", msg, 180)
     if not msg.check_super_user():
@@ -39,40 +44,44 @@ async def _(msg: Bot.MessageSession, hard: bool = False, trial: bool = False):
     with play_state.running():
         play_state.update(answer=board.word)
         Logger.info(f"Answer: {board.word}")
+
         start_msg = []
         if msg.session_info.support_image:
             start_msg.append(BImage(board_image.board_image))
             start_msg.append(BImage(board_image.keyboard_image))
+
         start_msg.append(I18NContext("wordle.message.start"))
         if hard:
             start_msg.append(I18NContext("wordle.message.start.hard"))
-        if trial:
-            start_msg.append(I18NContext("wordle.message.start.trial"))
+
         await msg.send_message(start_msg)
         reply_target = msg
 
         while board.get_trials() <= 6 and play_state.check() and not board.is_game_over():
-            if trial:
-                wait = await msg.wait_next_message(timeout=GAME_EXPIRED)
-            else:
-                wait = await msg.wait_anyone(timeout=GAME_EXPIRED)
+            wait = await msg.wait_next_message(timeout=GAME_EXPIRED)
             reply_target = wait
+
             word = wait.as_display(text_only=True).strip().lower()
             if len(word) != 5 or not (word.isalpha() and word.isascii()):
                 continue
+
             if not board.verify_word(word):
                 await wait.send_message(I18NContext("wordle.message.not_a_word"))
                 continue
+
             if not board.add_word(word, last_word):
                 await wait.send_message(I18NContext("wordle.message.hard.not_matched"))
                 continue
+
             if hard:
                 last_word = word
+
             board_image.update_board()
             board_image.update_keyboard()
 
             if not board.is_game_over() and board.get_trials() <= 6:
                 Logger.info(f"{word} != {board.word}, attempt {board.get_trials() - 1}")
+
                 if msg.session_info.support_image:
                     await wait.send_message([BImage(board_image.board_image), BImage(board_image.keyboard_image)])
                 else:
@@ -80,37 +89,55 @@ async def _(msg: Bot.MessageSession, hard: bool = False, trial: bool = False):
 
         if board.is_game_over():
             play_state.disable()
+
             attempt = board.get_trials() - 1
             g_msg = [
                 I18NContext("wordle.message.finish", answer=board.word),
-                Url("https://dictionary.cambridge.org/dictionary/english/" + board.word, trusted=True),
+                Url(
+                    "https://dictionary.cambridge.org/dictionary/english/" + board.word,
+                    trusted=True,
+                ),
             ]
+
             if board.board[-1] == board.word:
                 g_msg = [I18NContext("wordle.message.finish.success", attempt=attempt)]
-                if trial:
-                    petal = 2 if attempt <= 3 else 1
-                    petal += 1 if hard else 0
-                    if reward := await gained_petal(reply_target, petal):
-                        g_msg.append(reward)
+
+                petal = 2 if attempt <= 3 else 1
+                petal += 1 if hard else 0
+
+                if reward := await gained_petal(reply_target, petal):
+                    g_msg.append(reward)
+
             qc.reset()
+
             if msg.session_info.support_image:
                 await reply_target.send_message(
-                    [BImage(board_image.board_image), BImage(board_image.keyboard_image)] + g_msg, quote=False
+                    [BImage(board_image.board_image), BImage(board_image.keyboard_image)] + g_msg,
+                    quote=False,
                 )
             else:
-                await reply_target.send_message([Plain(board.format_board())] + g_msg, quote=False)
+                await reply_target.send_message(
+                    [Plain(board.format_board())] + g_msg,
+                    quote=False,
+                )
 
 
 @wordle.command("stop {{I18N:game.help.stop}}")
 async def _(msg: Bot.MessageSession):
-    play_state = PlayState("wordle", msg)
+    play_state = PlayState(f"wordle:{msg.session_info.sender_id}", msg)
+
     if play_state.check():
         play_state.disable()
         CoolDown("wordle", msg, 180).reset()
+
         await msg.finish(
             [
                 I18NContext("wordle.message.stop", answer=play_state.get("answer")),
-                Url("https://dictionary.cambridge.org/dictionary/english/" + play_state.get("answer"), trusted=True),
+                Url(
+                    "https://dictionary.cambridge.org/dictionary/english/" + play_state.get("answer"),
+                    trusted=True,
+                ),
             ]
         )
+
     await msg.finish(I18NContext("game.message.stop.none"))

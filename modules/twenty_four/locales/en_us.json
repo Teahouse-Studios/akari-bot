@@ -10,5 +10,6 @@
     "twenty_four.message.solve.no_solution": "There is no solution for the number combination ${numbers}.",
     "twenty_four.message.incorrect.have_solution": "Incorrect: A solution exists.\nOne of the solutions is: ${solution}",
     "twenty_four.message.incorrect.invalid": "Incorrect: Invalid expression.",
-    "twenty_four.message.incorrect": "Incorrect."
+    "twenty_four.message.incorrect.result": "Incorrect: ${expr} = ${result}\nOne correct solution is: ${solution}",
+    "twenty_four.message.stop": "Stopped. One correct solution is: ${solution}"
 }

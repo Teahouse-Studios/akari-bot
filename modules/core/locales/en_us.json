@@ -384,6 +384,8 @@
     "core.message.module.reload.not_found": "Failed: Module \"${module}\" does not exist.",
     "core.message.module.reload.success": "Successfully reloaded module(s):\n${module}",
     "core.message.module.reload.with": "And ${reload_count} file(s) under these module(s).",
+    "core.message.module.stop": "Stopped all unfinished module conversations.",
+    "core.message.module.stop.none": "There are no unfinished module conversations.",
     "core.message.module.unload.base": "Failed: \"${module}\" is a base module, thus cannot be unloaded.",
     "core.message.module.unload.not_found": "Failed: This module does not exist.",
     "core.message.module.unload.success": "Successfully unloaded module: ${module}",
