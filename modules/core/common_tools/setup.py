@@ -41,15 +41,12 @@ async def _(msg: Bot.MessageSession, status: Choice(bool)):
 
 
 @setup.command(
-    "cooldown [<option>] [-m <module>] {{I18N:core.help.setup.cooldown}}",
+    "cooldown <cd> [-m <module>] {{I18N:core.help.setup.cooldown}}",
     options_desc={"-m": "{I18N:core.help.setup.cooldown.option.m}"},
     required_admin=True,
 )
-async def _(msg: Bot.MessageSession, option: str | None = None, module: str | None = None):
+async def _(msg: Bot.MessageSession, cd: str, module: str | None = None):
     target_union_info = msg.session_info.target_union_info
-    action = option.lower() if option is not None else None
-    if action is None:
-        await msg.finish(I18NContext("core.message.setup.cooldown.missing"))
 
     module_name = None
     if module is not None:
@@ -61,7 +58,7 @@ async def _(msg: Bot.MessageSession, option: str | None = None, module: str | No
     existing = target_union_info.target_data.get(COMMAND_COOLDOWNS_KEY)
     overrides = dict(existing) if isinstance(existing, dict) else {}
 
-    if action == "off":
+    if cd in ("0", "off"):
         if module_name is None:
             await target_union_info.edit_target_data("cooldown_time", 0)
             await msg.finish(I18NContext("core.message.setup.cooldown.off"))
@@ -69,7 +66,7 @@ async def _(msg: Bot.MessageSession, option: str | None = None, module: str | No
         await target_union_info.edit_target_data(COMMAND_COOLDOWNS_KEY, overrides)
         await msg.finish(I18NContext("core.message.setup.cooldown.command.disable", module=module_name))
 
-    if action == "reset":
+    if cd == "reset":
         if module_name is None:
             await target_union_info.edit_target_data(COMMAND_COOLDOWNS_KEY, None)
             await msg.finish(I18NContext("core.message.setup.cooldown.command.reset_all"))
@@ -78,7 +75,7 @@ async def _(msg: Bot.MessageSession, option: str | None = None, module: str | No
         await msg.finish(I18NContext("core.message.setup.cooldown.command.reset", module=module_name))
 
     try:
-        second = int(action)
+        second = int(cd)
     except ValueError:
         await msg.finish(I18NContext("core.message.setup.cooldown.invalid"))
     if second <= 0:
