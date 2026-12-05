@@ -166,7 +166,7 @@
     "message.button.yes": "⭕️ 예",
     "message.cancelled": "취소됨",
     "message.collapse": "…앞의 ${amount}개 항목만 표시합니다.",
-    "message.colon": ": ",
+    "message.colon": "${name}: ${value}",
     "message.confirmed": "확인됨",
     "message.cooldown": "${time}초 후에 이 명령어을 다시 사용할 수 있습니다.",
     "message.cooldown.manual": "이 {TERM:target}에서는 ${time}초가 지나야 이 명령어을 다시 사용할 수 있도록 설정되어 있습니다.",

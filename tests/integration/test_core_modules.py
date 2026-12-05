@@ -115,8 +115,8 @@ async def test_merged_setup_commands(tester: Tester):
         All(Contains("用户设置"), Contains("输入提示"), Not(Contains("场景设置"))),
         "setup list sender 应只列出用户设置",
     )
-    await tester.integrate("~setup dark", Contains("已开启深色模式"), "setup dark 应开启深色模式")
-    await tester.integrate("~setup dark", Contains("已关闭深色模式"), "setup dark 应关闭深色模式")
+    await tester.integrate("~setup dark true", Contains("已开启深色模式"), "setup dark true 应开启深色模式")
+    await tester.integrate("~setup dark false", Contains("已关闭深色模式"), "setup dark false 应关闭深色模式")
     await tester.integrate("~setup timeoffset +5:30", Contains("UTC+5:30"), "场景时区应支持半小时偏移")
     await tester.integrate("~setup timeoffset reset", Contains("默认"), "场景时区应能恢复默认")
     await tester.integrate("~setup timezone +3", Contains("UTC+3"), "用户显示时区应能单独设置")

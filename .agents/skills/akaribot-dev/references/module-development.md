@@ -133,6 +133,13 @@ async def _(msg, query: str):
     lang = msg.parsed_msg.get("-l", {}).get("<lang>")
     # parsed_msg = {"<query>": "...", "-l": {"<lang>": "..."}}
 
+# 必选其一（字面量按大小写不敏感匹配，按模板顺序注入 Choice 形参）
+from core.types import Choice
+
+@my_mod.command("mode (compact|full) [true|false]")
+async def _(msg, target: Choice(str), enabled: Choice(bool) = None):
+    ...
+
 # 变长参数
 @my_mod.command("choice <items> ...")
 async def _(msg):
@@ -182,12 +189,15 @@ async def _(msg: Bot.MessageSession, bid: str, get_detail=False):
 | 参数注解为 `Bot.MessageSession` | 收到 `msg` |
 | 参数名 `foo` | 先找 `parsed_msg["<foo>"]`，再找 `parsed_msg["foo"]` |
 | 注解为 `int` / `float` / `bool` | 自动转换；转换失败抛 `InvalidCommandFormatError` |
+| 注解为 `Choice(类型)` | 按模板顺序接收选择组命中的字面量；本次没有命中时用函数默认值，无默认值则传 `None` |
 | 找不到对应值 | 用函数默认值；没默认值就传 `None` |
 | 注解为 `Param("<名字>", 类型)` | 显式指定要取哪个 key（参数名和模板名不一致时用） |
 
 > ⚠️ **`MessageSession` 参数必须注解成 `Bot.MessageSession`**。框架是按 `param_obj.annotation == bot.MessageSession` 判定的，直接 `from core.builtins.session.internal import MessageSession` 再拿它当注解**不生效**——日志里会打 `has no Bot.MessageSession parameter, did you forgot to add it?`，运行时行为也会错乱。源码里的原话就是“Remember: MessageSession IS NOT Bot.MessageSession”。
 >
-> 另：注入只在 `parsed_msg` 非空时发生。裸 `@my_mod.command()`（无模板）的函数只能有一个参数。
+> 另：裸 `@my_mod.command()`（无模板）的函数只能有一个参数；带模板的命令即使本次没有解析出参数，其余形参也会按默认值或 `None` 注入。
+>
+> `Choice` 按模板顺序消费选择组，命中值由 `Choice(类型)` 决定转换（`bool` 接受 `true/false`、`on/off` 等常见真假字面量）；省略可选选择组时使用形参默认值（无默认值则传 `None`）。
 
 `Param` 用法（`core/types/command/__init__.py`）：
 

@@ -128,6 +128,9 @@ class MessageSession:
 
     parsed_msg: dict = field(factory=dict)
 
+    # 本次解析命中的选择组字面量，按模板中的出现顺序排列，供参数注入使用
+    parsed_choices: list[str] = field(factory=list, repr=False, eq=False)
+
     # 别名改写前用户实际输入的命令首词。模块别名可能把白名单命令并入其它模块
     # （如 merge 现为 bind 的别名），退役策略解析后仍需据此判断放行与否。
     command_original_word: str = field(default="", repr=False, eq=False)

@@ -34,8 +34,8 @@
     "dice.message.error.value.too_long": "The number of items in the dice expression exceeds the limit.",
     "dice.message.output": "Your result: ",
     "dice.message.output.too_long": "${length} items have been omitted",
-    "dice.message.rule.disable": "The check rule has been changed to forward.",
-    "dice.message.rule.enable": "The check rule has been changed to reverse.",
+    "dice.message.rule.forward": "The check rule has been changed to forward.",
+    "dice.message.rule.reverse": "The check rule has been changed to reverse.",
     "dice.message.set.clear": "Successfully cleared the default sides.",
     "dice.message.set.success": "Successfully set the default sides to ${sides}.",
     "dice.message.too_long": "Output is too long…"

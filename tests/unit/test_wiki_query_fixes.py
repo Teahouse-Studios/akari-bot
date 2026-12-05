@@ -26,8 +26,6 @@ from modules.wiki.search import search_pages
 from modules.wiki.utils.media import file_preview
 from modules.wiki.utils.wikilib import InvalidWikiError, PageInfo, WikiAPIError, WikiInfo, WikiLib, WikiStatus
 from modules.wiki.wiki import (
-    WIKI_MESSAGE_STYLE_CARD,
-    WIKI_MESSAGE_STYLE_TEXT,
     _build_section_callback,
     query_pages,
 )
@@ -379,16 +377,16 @@ async def _test_url_render_modes():
 async def _test_card_style_query_output():
     target = SimpleNamespace(api_link=API, interwikis={}, headers={}, prefix=None)
     for style, client_name, support_card, allowed, description, talk_page, expected_card in (
-        (WIKI_MESSAGE_STYLE_CARD, "QQBot", True, True, "Card summary", False, True),
-        (WIKI_MESSAGE_STYLE_TEXT, "QQBot", True, True, "Card summary", False, False),
+        ("card", "QQBot", True, True, "Card summary", False, True),
+        ("text", "QQBot", True, True, "Card summary", False, False),
         ("invalid", "QQBot", True, True, "Card summary", False, False),
-        (WIKI_MESSAGE_STYLE_CARD, "TEST", False, True, "Card summary", False, False),
-        (WIKI_MESSAGE_STYLE_CARD, "QQBot", False, True, "Card summary", False, False),
-        (WIKI_MESSAGE_STYLE_CARD, "QQBot", True, False, "Card summary", False, False),
-        (WIKI_MESSAGE_STYLE_CARD, "QQBot", True, True, None, False, False),
-        (WIKI_MESSAGE_STYLE_CARD, "QQBot", True, True, "", False, False),
-        (WIKI_MESSAGE_STYLE_CARD, "QQBot", True, True, " \n\t", False, False),
-        (WIKI_MESSAGE_STYLE_CARD, "QQBot", True, True, "Card summary", True, False),
+        ("card", "TEST", False, True, "Card summary", False, False),
+        ("card", "QQBot", False, True, "Card summary", False, False),
+        ("card", "QQBot", True, False, "Card summary", False, False),
+        ("card", "QQBot", True, True, None, False, False),
+        ("card", "QQBot", True, True, "", False, False),
+        ("card", "QQBot", True, True, " \n\t", False, False),
+        ("card", "QQBot", True, True, "Card summary", True, False),
     ):
         session = _session(style=style, client_name=client_name)
         session.session_info.support_card = support_card
@@ -434,7 +432,7 @@ async def _test_card_style_query_output():
                 assert description in sent[0].to_str()
             assert any(isinstance(item, URLElement) and item.original_url == page.link for item in sent[0])
 
-    session = _session(style=WIKI_MESSAGE_STYLE_CARD, client_name="QQBot")
+    session = _session(style="card", client_name="QQBot")
     session.session_info.support_card = True
     page = PageInfo(
         info=_info(),
@@ -473,7 +471,7 @@ async def _test_card_style_query_output():
 async def _test_card_page_images():
     target = SimpleNamespace(api_link=API, interwikis={}, headers={}, prefix=None)
     for image_state in ("thumbnail", "missing", "unsupported", "error", "revision", "diff"):
-        session = _session(style=WIKI_MESSAGE_STYLE_CARD, client_name="QQBot")
+        session = _session(style="card", client_name="QQBot")
         session.session_info.support_card = True
         info = WikiInfo(
             api="https://target.org/api.php",

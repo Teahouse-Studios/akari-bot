@@ -12,6 +12,7 @@ from core.constants.path import assets_path
 from core.database.models import SenderUnionInfo, TargetUnionInfo, union_mutation
 from core.logger import Logger
 from core.scheduler import IntervalTrigger
+from core.types import Choice
 from core.utils.button import arrange_buttons
 from core.utils.random import SecureRandom
 from modules.captcha.database.models import CaptchaChallenge, CaptchaTrust
@@ -26,7 +27,6 @@ from modules.captcha.service import (
     get_origin_session,
     kick_challenge_member,
     kick_enabled,
-    kick_enabled_from,
     new_token,
     notify_origin,
     process_pending_challenges,
@@ -372,15 +372,13 @@ async def token(msg: Bot.MessageSession, token: str, answer: int | None = None):
 
 
 @captcha.command(
-    "kick {{I18N:captcha.help.kick}}",
+    "kick (true|false) {{I18N:captcha.help.kick}}",
     required_admin=True,
     available_for="QQBot|Group",
 )
-async def kick(msg: Bot.MessageSession):
-    target = msg.session_info.target_union_info
-    enabled = kick_enabled_from(target.target_data)
-    await target.edit_target_data(CAPTCHA_KICK_KEY, not enabled)
-    await msg.finish(I18NContext("captcha.message.kick.disable" if enabled else "captcha.message.kick.enable"))
+async def kick(msg: Bot.MessageSession, status: Choice(bool)):
+    await msg.session_info.target_union_info.edit_target_data(CAPTCHA_KICK_KEY, status)
+    await msg.finish(I18NContext("captcha.message.kick.enable" if status else "captcha.message.kick.disable"))
 
 
 @captcha.command(

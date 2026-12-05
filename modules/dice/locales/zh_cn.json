@@ -34,8 +34,8 @@
     "dice.message.error.value.too_long": "骰子表达式项数超过限制。",
     "dice.message.output": "你掷得的结果是：",
     "dice.message.output.too_long": "数量过大，已省略 ${length} 条数据",
-    "dice.message.rule.disable": "判定规则已更改为正向。",
-    "dice.message.rule.enable": "判定规则已更改为反向。",
+    "dice.message.rule.forward": "判定规则已更改为正向。",
+    "dice.message.rule.reverse": "判定规则已更改为反向。",
     "dice.message.set.clear": "成功清除骰子默认面数。",
     "dice.message.set.success": "成功设置骰子默认面数为 ${sides}。",
     "dice.message.too_long": "输出过长……"

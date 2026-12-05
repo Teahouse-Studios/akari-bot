@@ -17,8 +17,6 @@ from .utils.screenshot_image import generate_screenshot
 from .utils.media import file_preview
 from .utils.wikilib import WikiLib, PageInfo
 from .wiki import (
-    WIKI_RENDER_MODE_AUTO,
-    WIKI_RENDER_MODE_BUTTON,
     _WikiMessageTracker,
     _build_forum_callback,
     _build_render_preview_callback,
@@ -175,7 +173,7 @@ async def _parse_wiki_urls(msg: Bot.MessageSession):
                     await query_pages(msg, qq, start_wiki_api=q[qq].api, use_prefix=False, inline_mode=True)
                     continue
                 try:
-                    get_page = await _read_url_page(wiki_, qq, msg, check_render=render_mode == WIKI_RENDER_MODE_BUTTON)
+                    get_page = await _read_url_page(wiki_, qq, msg, check_render=render_mode == "button")
                 except Exception:
                     Logger.exception("Failed to query Wiki URL: ")
                     continue
@@ -197,8 +195,8 @@ async def _parse_wiki_urls(msg: Bot.MessageSession):
                                 quote=False,
                             )
                         continue
-                    if render_mode != WIKI_RENDER_MODE_AUTO:
-                        if render_mode == WIKI_RENDER_MODE_BUTTON and Bot.Info.web_render_status:
+                    if render_mode != "auto":
+                        if render_mode == "button" and Bot.Info.web_render_status:
                             await _send_url_preview(msg, get_page, headers)
                         continue
                     if msg.session_info.support_image:

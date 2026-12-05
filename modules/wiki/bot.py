@@ -6,6 +6,7 @@ from core.component import module
 from core.logger import Logger
 from core.queue.contracts import ServerAPI
 from core.scheduler import DateTrigger, IntervalTrigger
+from core.types import Choice
 from core.utils.timezone import core_now
 from .database.models import WikiBotAccountList
 from .utils.bot import BotAccount, LoginFailed
@@ -49,15 +50,12 @@ async def _(msg: Bot.MessageSession, apilink: str):
         await msg.finish(I18NContext("message.failed"))
 
 
-@wb.command("toggle")
-async def _(msg: Bot.MessageSession):
-    use_bot_account = msg.session_info.target_union_info.target_data.get("use_bot_account")
-    if use_bot_account:
-        await msg.session_info.target_union_info.edit_target_data("use_bot_account", False)
-        await msg.finish(I18NContext("wiki.message.wiki-bot.toggle.disable"))
-    else:
-        await msg.session_info.target_union_info.edit_target_data("use_bot_account", True)
-        await msg.finish(I18NContext("wiki.message.wiki-bot.toggle.enable"))
+@wb.command("toggle (true|false)")
+async def _(msg: Bot.MessageSession, status: Choice(bool)):
+    await msg.session_info.target_union_info.edit_target_data("use_bot_account", status)
+    await msg.finish(
+        I18NContext("wiki.message.wiki-bot.toggle.enable" if status else "wiki.message.wiki-bot.toggle.disable")
+    )
 
 
 @wb.hook("login_wiki_bots")

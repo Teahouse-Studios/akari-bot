@@ -221,8 +221,8 @@ def _test_markdown_row_follows_capability() -> bool:
     if not row:
         Logger.error("A platform that declares support_markdown_toggle should offer the markdown row")
         return False
-    if row.command != "setup markdown":
-        Logger.error(f"The markdown row should point at setup markdown, got {row.command!r}")
+    if row.command != "setup markdown false":
+        Logger.error(f"The markdown row should point at setup markdown false, got {row.command!r}")
         return False
     if row.value != "已开启" or row.action != "关闭":
         Logger.error(f"An unset preference means markdown is on, got {row.value} / {row.action}")
@@ -232,11 +232,11 @@ def _test_markdown_row_follows_capability() -> bool:
 
 def _test_theme_row_follows_setting() -> bool:
     row = _row_by_label(build_sender_rows(_make_msg()), "深色模式")
-    if not row or row.value != "已关闭" or row.action != "开启" or row.command != "setup dark":
+    if not row or row.value != "已关闭" or row.action != "开启" or row.command != "setup dark true":
         Logger.error(f"An unset dark mode switch should read 已关闭 and offer 开启, got {row}")
         return False
     row = _row_by_label(build_sender_rows(_make_msg(sender_data={"dark_mode": True})), "深色模式")
-    if not row or row.value != "已开启" or row.action != "关闭":
+    if not row or row.value != "已开启" or row.action != "关闭" or row.command != "setup dark false":
         Logger.error(f"An enabled dark mode switch should offer to turn it off, got {row}")
         return False
     return True
@@ -244,7 +244,7 @@ def _test_theme_row_follows_setting() -> bool:
 
 def _test_invalid_prompt_row() -> bool:
     on = _row_by_label(build_target_rows(_make_msg()), "“模块不存在”提示")
-    if not on or on.command != "setup invalid-module-prompt":
+    if not on or on.command != "setup invalid-module-prompt false":
         Logger.error(f"The target panel should carry the invalid-module switch, got {on}")
         return False
     if on.value != "已开启":
@@ -261,10 +261,15 @@ def _test_emote_row_follows_setting() -> bool:
     with patch.object(CoreConfig, "use_emote", True):
         enabled = _row_by_label(build_target_rows(_make_msg()), "使用表情")
         disabled = _row_by_label(build_target_rows(_make_msg(target_data={"use_emote": False})), "使用表情")
-    if not enabled or enabled.value != "已开启" or enabled.command != "setup emote":
+    if not enabled or enabled.value != "已开启" or enabled.command != "setup emote false":
         Logger.error(f"An unset emote switch should be enabled, got {enabled}")
         return False
-    if not disabled or disabled.value != "已关闭" or disabled.action != "开启":
+    if (
+        not disabled
+        or disabled.value != "已关闭"
+        or disabled.action != "开启"
+        or disabled.command != "setup emote true"
+    ):
         Logger.error(f"A disabled emote switch should offer to enable, got {disabled}")
         return False
     return True

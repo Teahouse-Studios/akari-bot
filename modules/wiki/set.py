@@ -3,6 +3,7 @@ import orjson
 from core.builtins.bot import Bot
 from core.builtins.message.chain import MessageChain
 from core.builtins.message.internal import ActionText, I18NContext, Image, Plain, Url
+from core.types import Choice
 from core.utils.url_audit import evaluate_url_policy
 from modules.wiki.config import WikiConfig
 from core.utils.image_table import image_table_render, ImageTable
@@ -10,43 +11,26 @@ from . import wiki
 from .database.models import WikiTargetInfo
 from .utils.wikilib import WikiLib
 from .wiki import (
-    WIKI_MESSAGE_STYLE_CARD,
     WIKI_MESSAGE_STYLE_KEY,
-    WIKI_MESSAGE_STYLE_TEXT,
-    WIKI_RENDER_MODE_AUTO,
-    WIKI_RENDER_MODE_BUTTON,
     WIKI_RENDER_MODE_KEY,
-    WIKI_RENDER_MODE_OFF,
 )
 
 wiki_allowlist_url = WikiConfig.wiki_allowlist_url
 
 
-@wiki.command("render <mode> {{I18N:wiki.help.render}}", required_admin=True)
-async def _(msg: Bot.MessageSession, mode: str):
-    mode = mode.lower()
-    aliases = {
-        "button": WIKI_RENDER_MODE_BUTTON,
-        "auto": WIKI_RENDER_MODE_AUTO,
-        "off": WIKI_RENDER_MODE_OFF,
-    }
-    mode = aliases.get(mode)
-    if mode is None:
-        await msg.finish(I18NContext("wiki.message.render.invalid"))
+@wiki.command("render (button|auto|off) {{I18N:wiki.help.render}}", required_admin=True)
+async def _(msg: Bot.MessageSession, mode: Choice(str)):
     if await msg.session_info.target_union_info.edit_target_data(WIKI_RENDER_MODE_KEY, mode):
         await msg.finish(I18NContext(f"wiki.message.render.{mode}"))
     await msg.finish(I18NContext("message.failed"))
 
 
 @wiki.command(
-    "style <mode> {{I18N:wiki.help.style}}",
+    "style (text|card) {{I18N:wiki.help.style}}",
     required_admin=True,
     available_for=["QQBot|Group", "QQBot|C2C"],
 )
-async def _(msg: Bot.MessageSession, mode: str):
-    mode = mode.casefold()
-    if mode not in {WIKI_MESSAGE_STYLE_TEXT, WIKI_MESSAGE_STYLE_CARD}:
-        await msg.finish(I18NContext("wiki.message.style.invalid"))
+async def _(msg: Bot.MessageSession, mode: Choice(str)):
     if await msg.session_info.target_union_info.edit_target_data(WIKI_MESSAGE_STYLE_KEY, mode):
         await msg.finish(I18NContext(f"wiki.message.style.{mode}"))
     await msg.finish(I18NContext("message.failed"))
@@ -278,13 +262,8 @@ async def _(msg: Bot.MessageSession):
     await msg.finish(I18NContext("message.failed"))
 
 
-@wiki.command("redlink {{I18N:wiki.help.redlink}}", required_admin=True)
-async def _(msg: Bot.MessageSession):
-    redlink_state = msg.session_info.target_union_info.target_data.get("wiki_redlink")
-
-    if redlink_state:
-        await msg.session_info.target_union_info.edit_target_data("wiki_redlink", False)
-        await msg.finish(I18NContext("wiki.message.redlink.disable"))
-    else:
-        await msg.session_info.target_union_info.edit_target_data("wiki_redlink", True)
-        await msg.finish(I18NContext("wiki.message.redlink.enable"))
+@wiki.command("redlink (true|false) {{I18N:wiki.help.redlink}}", required_admin=True)
+async def _(msg: Bot.MessageSession, status: Choice(bool)):
+    target = msg.session_info.target_union_info
+    await target.edit_target_data("wiki_redlink", status)
+    await msg.finish(I18NContext("wiki.message.redlink.enable" if status else "wiki.message.redlink.disable"))

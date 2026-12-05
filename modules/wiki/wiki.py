@@ -80,12 +80,7 @@ wiki = module(
 )
 
 WIKI_RENDER_MODE_KEY = "wiki_render_mode"
-WIKI_RENDER_MODE_BUTTON = "button"
-WIKI_RENDER_MODE_AUTO = "auto"
-WIKI_RENDER_MODE_OFF = "off"
 WIKI_MESSAGE_STYLE_KEY = "wiki_message_style"
-WIKI_MESSAGE_STYLE_TEXT = "text"
-WIKI_MESSAGE_STYLE_CARD = "card"
 
 
 class _WikiMessageTracker:
@@ -118,15 +113,15 @@ class _WikiMessageTracker:
 
 def _wiki_render_mode(session: Bot.MessageSession | QueryInfo) -> str:
     if not isinstance(session, MessageSession):
-        return WIKI_RENDER_MODE_AUTO
+        return "auto"
     target_union = session.session_info.target_union_info
     configured = (target_union.target_data or {}).get(WIKI_RENDER_MODE_KEY) if target_union else None
-    if _wiki_message_style(session) == WIKI_MESSAGE_STYLE_CARD and configured != WIKI_RENDER_MODE_OFF:
-        return WIKI_RENDER_MODE_AUTO
-    if configured not in {WIKI_RENDER_MODE_BUTTON, WIKI_RENDER_MODE_AUTO, WIKI_RENDER_MODE_OFF}:
-        return WIKI_RENDER_MODE_BUTTON if session.session_info.support_button else WIKI_RENDER_MODE_AUTO
-    if configured == WIKI_RENDER_MODE_BUTTON and not session.session_info.support_button:
-        return WIKI_RENDER_MODE_AUTO
+    if _wiki_message_style(session) == "card" and configured != "off":
+        return "auto"
+    if configured not in {"button", "auto", "off"}:
+        return "button" if session.session_info.support_button else "auto"
+    if configured == "button" and not session.session_info.support_button:
+        return "auto"
     return configured
 
 
@@ -136,11 +131,11 @@ def _wiki_message_style(session: Bot.MessageSession | QueryInfo) -> str:
         or session.session_info.client_name != "QQBot"
         or not session.session_info.support_card
     ):
-        return WIKI_MESSAGE_STYLE_TEXT
+        return "text"
     target_union = session.session_info.target_union_info
     configured = (target_union.target_data or {}).get(WIKI_MESSAGE_STYLE_KEY) if target_union else None
-    if configured not in {WIKI_MESSAGE_STYLE_TEXT, WIKI_MESSAGE_STYLE_CARD}:
-        return WIKI_MESSAGE_STYLE_TEXT
+    if configured not in {"text", "card"}:
+        return "text"
     return configured
 
 
@@ -223,7 +218,7 @@ def _build_template_preview_callback(invocation, tracker, *, source=None, invoca
                 task.cancel()
             result = I18NContext("wiki.message.template_preview.expired")
         elif (
-            _wiki_render_mode(session) == WIKI_RENDER_MODE_OFF
+            _wiki_render_mode(session) == "off"
             or not Bot.Info.web_render_status
             or not evaluate_url_policy(invocation.api).allowed
         ):
@@ -783,8 +778,8 @@ async def _query_pages_impl(
         interwiki_list = {}
         headers = session.headers
         prefix = session.prefix
-        render_mode = WIKI_RENDER_MODE_AUTO
-        message_style = WIKI_MESSAGE_STYLE_TEXT
+        render_mode = "auto"
+        message_style = "text"
     else:
         raise TypeError("Session must be Bot.MessageSession or QueryInfo.")
 
@@ -920,7 +915,7 @@ async def _query_pages_impl(
                             lang=lang,
                             _explicit=1 if iw_prefix else 0,
                             session=session if isinstance(session, Bot.MessageSession) else None,
-                            check_render=render_mode == WIKI_RENDER_MODE_BUTTON,
+                            check_render=render_mode == "button",
                         )
                     )
                 )
@@ -933,7 +928,7 @@ async def _query_pages_impl(
                             lang=lang,
                             _explicit=1 if iw_prefix else 0,
                             session=session if isinstance(session, Bot.MessageSession) else None,
-                            check_render=render_mode == WIKI_RENDER_MODE_BUTTON,
+                            check_render=render_mode == "button",
                         )
                     )
                 )
@@ -957,10 +952,10 @@ async def _query_pages_impl(
                     template
                     and preview_enabled
                     and isinstance(session, Bot.MessageSession)
-                    and (session.session_info.support_button or message_style == WIKI_MESSAGE_STYLE_CARD)
+                    and (session.session_info.support_button or message_style == "card")
                     and session.session_info.support_image
                     and Bot.Info.web_render_status
-                    and render_mode != WIKI_RENDER_MODE_OFF
+                    and render_mode != "off"
                     and result_index < len(ready_for_query_pages)
                 ):
                     source = current_task.get("invocations", {}).get(ready_for_query_pages[result_index])
@@ -995,7 +990,7 @@ async def _query_pages_impl(
                         or r.is_disambiguation
                         or r.is_forum_topic
                     )
-                    card_mode = message_style == WIKI_MESSAGE_STYLE_CARD and render_allowed and bool(r.link)
+                    card_mode = message_style == "card" and render_allowed and bool(r.link)
                     card_description = None
                     if display_before_title and display_before_title != display_title:
                         if r.before_page_property == "template" and r.page_property == "page":
@@ -1020,7 +1015,7 @@ async def _query_pages_impl(
                         and render_allowed
                         and not r.invalid_section
                         and Bot.Info.web_render_status
-                        and render_mode != WIKI_RENDER_MODE_OFF
+                        and render_mode != "off"
                     ):
                         section_item = {
                             "link": r.link,
@@ -1030,7 +1025,7 @@ async def _query_pages_impl(
                             "section": r.selected_section,
                             "is_allowed": render_allowed,
                         }
-                        if render_mode == WIKI_RENDER_MODE_BUTTON:
+                        if render_mode == "button":
                             if (
                                 getattr(r, "renderable", False)
                                 and isinstance(session, Bot.MessageSession)
@@ -1082,7 +1077,7 @@ async def _query_pages_impl(
                         plain_slice.append(I18NContext("wiki.message.flies"))
                         plain_slice.append(Url(r.file, trusted=True if r.info.is_allowed else None))
                     else:
-                        if r.link and not r.selected_section and render_mode != WIKI_RENDER_MODE_OFF:
+                        if r.link and not r.selected_section and render_mode != "off":
                             infobox_item = {
                                 "link": r.link,
                                 "url": r.info.realurl,
@@ -1092,7 +1087,7 @@ async def _query_pages_impl(
                                 "content_mode": content_mode,
                                 "diff_data": r.diff_data,
                             }
-                            if render_mode == WIKI_RENDER_MODE_BUTTON:
+                            if render_mode == "button":
                                 if (
                                     getattr(r, "renderable", False)
                                     and isinstance(session, Bot.MessageSession)
@@ -1115,7 +1110,7 @@ async def _query_pages_impl(
                                 )
                     if plain_slice:
                         msg_list.extend(plain_slice)
-                    if Bot.Info.web_render_status and render_mode != WIKI_RENDER_MODE_OFF:
+                    if Bot.Info.web_render_status and render_mode != "off":
                         if (
                             r.invalid_section
                             and (
@@ -1356,7 +1351,7 @@ async def _query_pages_impl(
             and len(preview_invocations) == preview_page_count
             and len({item.api for item in preview_invocations}) == 1
         )
-        automatic_template_preview = preview_ready and message_style == WIKI_MESSAGE_STYLE_CARD
+        automatic_template_preview = preview_ready and message_style == "card"
         if preview_ready:
             render_infobox_list.clear()
             render_section_list.clear()
@@ -1389,7 +1384,7 @@ async def _query_pages_impl(
                 invocations=preview_invocations,
                 preload_session=session,
             )
-        elif render_mode == WIKI_RENDER_MODE_BUTTON and session.session_info.support_button and has_message_content:
+        elif render_mode == "button" and session.session_info.support_button and has_message_content:
             render_buttons = []
             if render_button_items:
                 render_buttons.append(

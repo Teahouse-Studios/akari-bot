@@ -166,7 +166,7 @@
     "message.button.yes": "✔️ 是",
     "message.cancelled": "已取消",
     "message.collapse": "……僅顯示前 ${amount} 條內容。",
-    "message.colon": "：",
+    "message.colon": "${name}：${value}",
     "message.confirmed": "已確認",
     "message.cooldown": "等待 ${time} 秒後才能再次使用此指令。",
     "message.cooldown.manual": "此{TERM:target}已設定等待 ${time} 秒後才能再次使用指令。",

@@ -10,7 +10,7 @@ from core.exports import exports
 from core.i18n import Locale
 from core.logger import Logger
 from core.types import Module
-from .args import parse_argv, Template, templates_to_str, ArgumentPattern, DescPattern, CommandToken
+from .args import parse_argv, Template, templates_to_str, ArgumentPattern, ChoicePattern, DescPattern, CommandToken
 
 if TYPE_CHECKING:
     from core.builtins.bot import Bot
@@ -137,9 +137,10 @@ class CommandParser:
             if match.command_template:
                 for m in match.command_template:
                     command_templates[m] = {"priority": match.priority, "meta": match}
-                    if not any(isinstance(arg, ArgumentPattern) for arg in m.args) and not command_templates.get(
-                        "", False
-                    ):
+                    if not any(
+                        isinstance(arg, ArgumentPattern) or (isinstance(arg, ChoicePattern) and not arg.optional)
+                        for arg in m.args
+                    ) and not command_templates.get("", False):
                         command_templates[""] = {"priority": match.priority, "meta": match}
             else:
                 command_templates[""] = {"priority": match.priority, "meta": match}
@@ -252,6 +253,9 @@ class CommandParser:
         # 替换中文引号为英文引号（兼容中文输入法）
         command = _CN_QUOTE_PATTERN.sub('"', command)
 
+        if self.msg is not None:
+            self.msg.parsed_choices = []
+
         # 按空白符号分割命令，支持引号分组，并原样保留引号、反斜杠等字面字符
         split_command = _split_command(command)
 
@@ -274,6 +278,9 @@ class CommandParser:
 
                 # split_command[1:] 是除去命令名之外的所有参数
                 base_match = parse_argv(split_command[1:], self._filtered_args)
+
+                if self.msg is not None:
+                    self.msg.parsed_choices = base_match.choices
 
                 return (
                     self.args[base_match.original_template]["meta"],

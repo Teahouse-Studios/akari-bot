@@ -34,10 +34,10 @@ from core.exports import exports
 from core.loader import ModulesManager
 from core.logger import Logger
 from core.module_runtime import ModuleRuntimeManager
-from core.types import Module, Param
+from core.types import Choice, Module, Param
 from core.types.module.component_meta import CommandMeta
 from core.utils.container import ExpiringTempDict
-from core.utils.func import normalize_space
+from core.utils.func import convert_bool, is_float, is_int, normalize_space
 
 if TYPE_CHECKING:
     from core.builtins.bot import Bot
@@ -960,12 +960,29 @@ def _resolve_parsed_value(param_name: str, parsed_msg: dict):
     return False, None
 
 
+def _coerce_choice_value(value: str, annotation):
+    annotation = _unwrap_optional(annotation)
+    if annotation is bool:
+        return convert_bool(value)
+    if annotation is int:
+        if not is_int(value):
+            raise InvalidCommandFormatError
+        return int(value)
+    if annotation is float:
+        if not is_float(value):
+            raise InvalidCommandFormatError
+        return float(value)
+    return value
+
+
 def _build_command_kwargs(command, msg: "Bot.MessageSession", bot) -> dict:
     kwargs = {}
     func_params = _get_cached_signature(command.function).parameters
 
-    if len(func_params) > 1 and msg.parsed_msg:
-        parsed_msg_ = msg.parsed_msg
+    if len(func_params) > 1:
+        parsed_msg_ = msg.parsed_msg or {}
+        # 声明为 Choice 的形参按模板顺序接收选择组命中的字面量
+        pending_choices = list(getattr(msg, "parsed_choices", None) or [])
         no_message_session = True
 
         for param_name, param_obj in func_params.items():
@@ -988,6 +1005,15 @@ def _build_command_kwargs(command, msg: "Bot.MessageSession", bot) -> dict:
                         kwargs[param_name] = param_obj.default
                     else:
                         kwargs[param_name] = None
+                continue
+
+            if isinstance(param_obj.annotation, Choice):
+                if pending_choices:
+                    kwargs[param_name] = _coerce_choice_value(pending_choices.pop(0), param_obj.annotation.type)
+                elif param_obj.default is not inspect.Parameter.empty:
+                    kwargs[param_name] = param_obj.default
+                else:
+                    kwargs[param_name] = None
                 continue
 
             found, value = _resolve_parsed_value(param_name, parsed_msg_)

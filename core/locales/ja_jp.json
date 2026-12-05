@@ -166,7 +166,7 @@
     "message.button.yes": "⭕️ はい",
     "message.cancelled": "キャンセル",
     "message.collapse": "…… ${amount} 個の項目のみを表示します。",
-    "message.colon": "：",
+    "message.colon": "${name}：${value}",
     "message.confirmed": "確認済み",
     "message.cooldown": "このコマンドを再度使用する前に ${time} 秒待ってください。",
     "message.cooldown.manual": "この{TERM:target}は、コマンドを再度使用する前に ${time} 秒待つように設定されています。",

@@ -10,4 +10,12 @@ class Param:
         return f"{self.name}: {self.type}"
 
 
-__all__ = ["Param"]
+class Choice:
+    def __init__(self, type_: Any = None):
+        self.type = type_
+
+    def __repr__(self):
+        return f"Choice({self.type})"
+
+
+__all__ = ["Choice", "Param"]

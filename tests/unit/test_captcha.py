@@ -1288,7 +1288,7 @@ async def _age_challenge(challenge: CaptchaChallenge, seconds: float):
     )
 
 
-async def _test_kick_command_toggles_target_setting():
+async def _test_kick_command_sets_target_setting():
     target_id = "QQBot|Group|captcha_kick_toggle"
     sender_id = "QQBot|captcha_kick_toggle_user"
     group_session = await SessionInfo.assign(
@@ -1309,9 +1309,9 @@ async def _test_kick_command_toggles_target_setting():
 
     states = []
     with patch.object(MessageSession, "finish", new=finish):
-        for _ in range(2):
+        for status in (True, False):
             try:
-                await process_kick(msg)
+                await process_kick(msg, status=status)
             except SessionFinished:
                 pass
             await target.refresh_from_db()
@@ -1809,7 +1809,7 @@ async def test_captcha(tester: Tester):
         "token 解禁期间场景解绑后信任写入新 Union",
     )
     await tester.test(_test_kick_command_registered_under_captcha, "kick 命令注册为群管理开关")
-    await tester.test(_test_kick_command_toggles_target_setting, "kick 命令切换场景移出设置")
+    await tester.test(_test_kick_command_sets_target_setting, "kick 命令按参数设置场景移出设置")
     await tester.test(_test_kick_challenge_member_follows_target_setting, "验证失败移出成员遵循场景设置")
     await tester.test(_test_wrong_answer_kicks_member_after_prompt_in_group, "群内验证失败时提示一条并在提示后移出")
     await tester.test(_test_wrong_answer_sends_single_message_without_kick, "未开启移出时群内只提示一条")

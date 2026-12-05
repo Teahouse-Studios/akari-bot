@@ -286,9 +286,9 @@ def strip_command_arguments(command: str) -> str:
     kept = []
     depth = 0
     for char in command:
-        if char in "<[":
+        if char in "<[(":
             depth += 1
-        elif char in ">]":
+        elif char in ">])":
             depth = max(0, depth - 1)
         elif depth == 0:
             kept.append(char)

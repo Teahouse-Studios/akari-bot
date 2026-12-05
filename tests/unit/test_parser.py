@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 from core.builtins.parser.args import (
     ArgumentPattern,
+    ChoicePattern,
     DescPattern,
     OptionalPattern,
-    split_multi_arguments,
     parse_template,
     templates_to_str,
 )
@@ -17,28 +17,80 @@ from core.builtins.bot import Bot
 from core.constants.exceptions import InvalidCommandFormatError, InvalidTemplatePattern
 from core.i18n import Locale
 from core.tester import func_case, Tester
-from core.types import Module
+from core.types import Choice, Module
 from core.types.module.component_meta import CommandMeta
 
 
-def _test_split_multi_arguments():
-    try:
-        result = split_multi_arguments(["hello(world|earth)"])
-        if set(result) != {"helloworld", "helloearth"}:
-            return False
-
-        result = split_multi_arguments(["a(b|c)d(e|f)"])
-        expected = {"abde", "abdf", "acde", "acdf"}
-        if set(result) != expected:
-            return False
-
-        result = split_multi_arguments(["hello"])
-        if result != ["hello"]:
-            return False
-
-        return True
-    except Exception:
+def _test_parse_template_choice():
+    required = parse_template(["set (user|group) <target>"])
+    optional = parse_template(["mode [on|off]"])
+    if len(required) != 1 or len(optional) != 1:
         return False
+    required_choice = [arg for arg in required[0].args if isinstance(arg, ChoicePattern)]
+    optional_choice = [arg for arg in optional[0].args if isinstance(arg, ChoicePattern)]
+    return (
+        len(required_choice) == 1
+        and required_choice[0].options == ["user", "group"]
+        and not required_choice[0].optional
+        and len(optional_choice) == 1
+        and optional_choice[0].options == ["on", "off"]
+        and optional_choice[0].optional
+    )
+
+
+def _test_parse_template_rejects_broken_choice():
+    for template in ("set (user|)", "set (|group)", "set (user|group", "set user|group", "set ()"):
+        try:
+            parse_template([template])
+        except InvalidTemplatePattern:
+            continue
+        return False
+    return True
+
+
+def _build_choice_parser():
+    module = Module.assign(module_name="parser-test", alias=None, recommend_modules=None, developers=None)
+    module.command_list.add(
+        CommandMeta(command_template=parse_template(["set (user|group) <target>", "mode [on|off]"]))
+    )
+    return CommandParser(module, ["~"], module_name=module.module_name)
+
+
+def _test_command_parser_required_choice():
+    parser = _build_choice_parser()
+    parsed = parser.parse("parser-test set group alice")[1]
+    try:
+        parser.parse("parser-test set player alice")
+    except InvalidCommandFormatError:
+        rejected = True
+    else:
+        rejected = False
+    return parsed["group"] is True and parsed["<target>"] == "alice" and rejected
+
+
+def _test_command_parser_optional_choice():
+    parser = _build_choice_parser()
+    chosen = parser.parse("parser-test mode off")[1]
+    omitted = parser.parse("parser-test mode")[1]
+    return chosen["off"] is True and "on" not in chosen and "on" not in omitted and "off" not in omitted
+
+
+def _test_command_parser_optional_choice_only_template():
+    module = Module.assign(module_name="parser-test", alias=None, recommend_modules=None, developers=None)
+    module.command_list.add(CommandMeta(command_template=parse_template(["[true|false] {{I18N:core.help.mute}}"])))
+    parser = CommandParser(module, ["~"], module_name=module.module_name)
+    query = parser.parse("parser-test")
+    enabled = parser.parse("parser-test true")[1]
+    disabled = parser.parse("parser-test false")[1]
+    return (
+        query is not None
+        and query[0] is not None
+        and query[1] is None
+        and enabled["true"] is True
+        and "false" not in enabled
+        and disabled["false"] is True
+        and "true" not in disabled
+    )
 
 
 def _test_parse_template_optional():
@@ -107,6 +159,13 @@ def _test_templates_to_str_with_desc():
         return True
     except Exception:
         return False
+
+
+def _test_templates_to_str_choice():
+    return templates_to_str(parse_template(["set (user|group) <target>", "mode [on|off]"])) == [
+        "set (user|group) <target>",
+        "mode [on|off]",
+    ]
 
 
 def _test_default_command_help_doc():
@@ -317,8 +376,16 @@ def _test_build_command_kwargs():
     async def single(msg: FakeBot.MessageSession):
         pass
 
+    async def toggle(msg: FakeBot.MessageSession, v: Choice(bool) = None):
+        pass
+
+    async def switch(msg: FakeBot.MessageSession, source: Choice(str) = None):
+        pass
+
     command_meta = SimpleNamespace(function=command)
     single_meta = SimpleNamespace(function=single)
+    toggle_meta = SimpleNamespace(function=toggle)
+    switch_meta = SimpleNamespace(function=switch)
 
     provided = SimpleNamespace(parsed_msg={"-b": True, "--foo": {"<bar>": "baz"}, "-p": {"<page>": "3"}})
     if _build_command_kwargs(command_meta, provided, FakeBot) != {
@@ -340,6 +407,21 @@ def _test_build_command_kwargs():
 
     single_msg = SimpleNamespace(parsed_msg={"-b": True})
     if _build_command_kwargs(single_meta, single_msg, FakeBot) != {"msg": single_msg}:
+        return False
+
+    enabled_choice = SimpleNamespace(parsed_msg={"true": True}, parsed_choices=["true"])
+    if _build_command_kwargs(toggle_meta, enabled_choice, FakeBot)["v"] is not True:
+        return False
+    disabled_choice = SimpleNamespace(parsed_msg={"false": True}, parsed_choices=["false"])
+    if _build_command_kwargs(toggle_meta, disabled_choice, FakeBot)["v"] is not False:
+        return False
+    omitted_choice = SimpleNamespace(parsed_msg={"toggle": True}, parsed_choices=[])
+    if _build_command_kwargs(toggle_meta, omitted_choice, FakeBot)["v"] is not None:
+        return False
+    if _build_command_kwargs(toggle_meta, SimpleNamespace(parsed_msg=None), FakeBot)["v"] is not None:
+        return False
+    switch_choice = SimpleNamespace(parsed_msg={}, parsed_choices=["lx"])
+    if _build_command_kwargs(switch_meta, switch_choice, FakeBot)["source"] != "lx":
         return False
 
     return True
@@ -398,12 +480,17 @@ def _test_command_allows_parallel():
 @func_case
 async def test_parser_args(tester: Tester):
     """core.builtins.parser.args: 参数解析测试"""
-    await tester.test(_test_split_multi_arguments, "split_multi_arguments 测试")
+    await tester.test(_test_parse_template_choice, "parse_template 选择组测试")
+    await tester.test(_test_parse_template_rejects_broken_choice, "parse_template 拒绝损坏的选择组")
     await tester.test(_test_parse_template_optional, "parse_template 可选参数测试")
     await tester.test(_test_parse_template_rejects_multi_character_short_option, "parse_template 拒绝多字符短选项")
     await tester.test(_test_parse_template_description, "parse_template 描述测试")
     await tester.test(_test_parse_template_variadic, "parse_template 可变长参数测试")
     await tester.test(_test_templates_to_str_with_desc, "templates_to_str 带描述测试")
+    await tester.test(_test_templates_to_str_choice, "templates_to_str 选择组测试")
+    await tester.test(_test_command_parser_required_choice, "命令必选其一解析测试")
+    await tester.test(_test_command_parser_optional_choice, "命令可选其一解析测试")
+    await tester.test(_test_command_parser_optional_choice_only_template, "仅含可选选择的裸命令解析测试")
     await tester.test(_test_default_command_help_doc, "无文档模块默认命令帮助测试")
     await tester.test(_test_split_command_quotes, "命令分词引号测试")
     await tester.test(_test_split_command_option_quotes, "命令分词选项内联值引号测试")

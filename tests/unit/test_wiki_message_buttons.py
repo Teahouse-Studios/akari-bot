@@ -6,7 +6,9 @@ from unittest.mock import AsyncMock, patch
 from core.builtins.bot import Bot
 from core.builtins.message.chain import MessageChain
 from core.builtins.message.elements import ButtonFrameElement, CardElement, I18NContextElement, ImageElement, URLElement
+from core.builtins.parser.args import ChoicePattern, parse_argv
 from core.builtins.parser.command import CommandParser
+from core.builtins.parser.message import _build_command_kwargs
 from core.builtins.session.features import Features
 from core.builtins.session.info import SessionInfo
 from core.builtins.session.internal import MessageSession
@@ -257,12 +259,11 @@ async def _test_style_command_persists_and_rejects_invalid_modes():
         for mode, expected, message_key in [
             ("CARD", "card", "wiki.message.style.card"),
             ("text", "text", "wiki.message.style.text"),
-            ("plain", "text", "wiki.message.style.invalid"),
-            ("invalid", "text", "wiki.message.style.invalid"),
         ]:
             command, args = parser.parse(f"wiki style {mode}")
+            session.parsed_msg = args
             try:
-                await command.function(session, args["<mode>"])
+                await command.function(**_build_command_kwargs(command, session, Bot))
             except SessionFinished:
                 pass
             saved = await TargetUnionInfo.get(union_id=session.session_info.target_union_id)
@@ -271,6 +272,18 @@ async def _test_style_command_persists_and_rejects_invalid_modes():
             if expected == "card":
                 text = sent[-1].as_sendable(session.session_info).to_str()
                 assert "不支持按钮" in text and "auto" in text
+
+        style_meta = next(
+            meta
+            for meta in module.command_list.set
+            if any(any(isinstance(arg, ChoicePattern) for arg in template.args) for template in meta.command_template)
+        )
+        try:
+            parse_argv(["style", "plain"], style_meta.command_template)
+            rejected = False
+        except InvalidCommandFormatError:
+            rejected = True
+        assert rejected
     return True
 
 
@@ -296,11 +309,11 @@ async def _test_style_command_visibility_matches_card_support():
             )
         )
         parser = CommandParser(module, ["~"], module_name="wiki", msg=session, is_superuser=False, is_admin=is_admin)
-        assert ("~wiki style <mode>" in parser.return_formatted_help_doc()) == (available and is_admin)
+        assert ("~wiki style (text|card)" in parser.return_formatted_help_doc()) == (available and is_admin)
         parser = CommandParser(module, ["~"], module_name="wiki", msg=session, include_restricted=True)
         try:
             _, args = parser.parse("wiki style card")
-            matched = args.get("<mode>") == "card"
+            matched = args.get("card") is True
         except InvalidCommandFormatError:
             matched = False
         assert matched == available

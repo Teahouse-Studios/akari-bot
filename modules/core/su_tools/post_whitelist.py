@@ -2,14 +2,15 @@ from core.builtins.bot import Bot
 from core.builtins.message.internal import I18NContext
 from core.component import module
 from core.database.models import TargetUnionInfo
+from core.types import Choice
 
 post_whitelist = module(
     "post-whitelist", alias="post_whitelist", required_superuser=True, base=True, doc=True, available_for="QQ"
 )
 
 
-@post_whitelist.command("<group_id> {{I18N:core.help.post-whitelist}}")
-async def _(msg: Bot.MessageSession, group_id: str):
+@post_whitelist.command("<group_id> (true|false) {{I18N:core.help.post-whitelist}}")
+async def _(msg: Bot.MessageSession, group_id: str, status: Choice(bool)):
     if not group_id.startswith("QQ|Group|"):
         await msg.finish(I18NContext("message.id.invalid.target", target="QQ|Group"))
     target_union_info = await TargetUnionInfo.get_by_target_id(group_id, create=False)
@@ -18,7 +19,5 @@ async def _(msg: Bot.MessageSession, group_id: str):
             await msg.finish()
         target_union_info = await TargetUnionInfo.resolve_union(group_id)
 
-    k = "in_post_whitelist"
-    v = not target_union_info.target_data.get(k, False)
-    await target_union_info.edit_target_data(k, v)
-    await msg.finish(I18NContext("core.message.set.option.edit.success", k=k, v=v))
+    await target_union_info.edit_target_data("in_post_whitelist", status)
+    await msg.finish(I18NContext("core.message.set.option.edit.success", k="in_post_whitelist", v=status))

@@ -87,14 +87,14 @@ async def is_bound(msg: Bot.MessageSession, game: str, source: str) -> bool:
     return lxns_bind_usable(bind_info.refresh_token)
 
 
-async def switch_source(msg: Bot.MessageSession, game: str, bind_hints: dict[str, str]) -> None:
-    """切换该用户在该游戏上的数据源。
+async def switch_source(msg: Bot.MessageSession, game: str, target: str, bind_hints: dict[str, str]) -> None:
+    """查询或切换该用户在该游戏上的数据源。
 
     :param msg: 消息会话。
     :param game: 游戏标识。
+    :param target: 目标数据源。
     :param bind_hints: 各数据源对应的绑定命令，用于未绑定时的提示。
     """
-    target = toggle_source(pick_source(msg, game))
     if not await is_bound(msg, game, target):
         await msg.finish(
             I18NContext(

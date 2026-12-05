@@ -166,7 +166,7 @@
     "message.button.yes": "✔️ Yes",
     "message.cancelled": "Cancelled",
     "message.collapse": "… show only the first ${amount} items.",
-    "message.colon": ": ",
+    "message.colon": "${name}: ${value}",
     "message.confirmed": "Confirmed",
     "message.cooldown": "You need to wait ${time} second(s) before executing this command again.",
     "message.cooldown.manual": "This {TERM:target} has been set to wait ${time} second(s) before executing the commands again.",

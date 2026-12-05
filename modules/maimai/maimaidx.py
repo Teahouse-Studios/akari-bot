@@ -3,7 +3,7 @@ from core.builtins.message.internal import Image as BImage
 from core.component import module
 from core.logger import Logger
 from core.scheduler import CronTrigger
-from core.types import Param
+from core.types import Choice, Param
 from core.utils.func import is_int
 from core.utils.image import msgchain2image
 from .libraries.maimaidx_apidata import get_alias, get_info, search_by_alias, update_alias, update_cover
@@ -568,12 +568,14 @@ async def _(msg: Bot.MessageSession):
     await unbind_lx_account(msg)
 
 
-@mai.command("switch {{I18N:maimai.help.switch}}")
-async def _(msg: Bot.MessageSession):
+@mai.command("switch (df|lx) {{I18N:maimai.help.switch}}")
+async def _(msg: Bot.MessageSession, source: Choice(str)):
     prefix = msg.session_info.prefixes[0]
+    target = SOURCE_LXNS if source == "lx" else SOURCE_DIVING_FISH
     await switch_source(
         msg,
         GAME_MAIMAI,
+        target,
         {
             SOURCE_DIVING_FISH: f"{prefix}maimai bind df",
             SOURCE_LXNS: f"{prefix}maimai bind lx",

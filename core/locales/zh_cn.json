@@ -178,7 +178,7 @@
     "message.button.yes": "✔️ 是",
     "message.cancelled": "已取消",
     "message.collapse": "……仅显示前 ${amount} 条内容。",
-    "message.colon": "：",
+    "message.colon": "${name}：${value}",
     "message.confirmed": "已确认",
     "message.cooldown": "等待 ${time} 秒后才能再次使用此命令。",
     "message.cooldown.manual": "此{TERM:target}已设置等待 ${time} 秒后才能再次使用命令。",

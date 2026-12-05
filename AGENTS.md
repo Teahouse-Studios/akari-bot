@@ -82,7 +82,7 @@ pytest 侧：根 `conftest.py` 把 `assets/config_store/zh_cn` 铺到临时目�
 
 `core/component.py` 的 `module()` 返回 `Bind.Module`，其上挂 `.command()` / `.regex()` / `.schedule()` / `.hook()` / `.handle()` / `.config()` 装饰器。`core/loader.py` 的 `ModulesManager` 用 `pkgutil` 扫 `modules/`，导入时 `__init__.py` 里的 `module()` 调用完成注册，之后从数据库恢复启用状态。支持 `reload_module()` 热重载。
 
-命令模板语法：`<必需参数>`、`[-flag <可选参数>]`、`...`（变长）、`{{I18N:key}}`（帮助描述）。参数落在 `msg.parsed_msg` 字典里。
+命令模板语法：`<必需参数>`、`[-flag <可选参数>]`、`(a|b)`（必选其一）、`[a|b]`（可选其一）、`...`（变长）、`{{I18N:key}}`（帮助描述）。参数落在 `msg.parsed_msg` 字典里。选择组可另按模板顺序注入声明为 `Choice(类型)` 的形参。
 
 ### 循环导入的规避
 

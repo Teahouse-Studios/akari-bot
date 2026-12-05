@@ -1183,9 +1183,7 @@ class EmbedElement(BaseElement):
             for f in self.fields if isinstance(self.fields, list) else [self.fields] if self.fields else []:
                 if session_info:
                     text_lst.append(
-                        f"{session_info.locale.t_str(f.name)}{session_info.locale.t('message.colon')}{
-                            session_info.locale.t_str(f.value)
-                        }"
+                        f"{session_info.locale.t('message.colon', name=session_info.locale.t_str(f.name), value=session_info.locale.t_str(f.value))}"
                     )
                 else:
                     text_lst.append(f"{f.name}: {f.value}")
