@@ -550,6 +550,35 @@
     "title": "[甘]スイートマジック",
     "type": "DX"
   },
+  "110207": {
+    "artist": "アルル(CV 園崎未恵)「ぷよぷよ」",
+    "bpm": 145,
+    "charts": [
+      {
+        "notes": [
+          478,
+          119,
+          18,
+          20,
+          8
+        ]
+      }
+    ],
+    "comment": "つなげたりして消すぷよ（令和最新版）",
+    "id": "110207",
+    "level": [
+      "12+?"
+    ],
+    "referrals_num": {
+      "mode": "normal",
+      "player": [
+        1
+      ]
+    },
+    "release_ver_code": "maimai でらっくす CiRCLE",
+    "title": "[蛸]時空を超えて久しぶり！",
+    "type": "DX"
+  },
   "110227": {
     "artist": "t+pazolite",
     "bpm": 256,
@@ -1473,6 +1502,35 @@
     "title": "[蔵]Aegleseeker",
     "type": "DX"
   },
+  "111545": {
+    "artist": "カルロス袴田 feat. 日南めい, 古川由彩",
+    "bpm": 155,
+    "charts": [
+      {
+        "notes": [
+          444,
+          10,
+          8,
+          0,
+          278
+        ]
+      }
+    ],
+    "comment": "いい感じに同時押しするといい感じになる！",
+    "id": "111545",
+    "level": [
+      "12+?"
+    ],
+    "referrals_num": {
+      "mode": "normal",
+      "player": [
+        1
+      ]
+    },
+    "release_ver_code": "maimai でらっくす CiRCLE",
+    "title": "[餡]隠密あんみつDX",
+    "type": "DX"
+  },
   "111557": {
     "artist": "HIMEHINA",
     "bpm": 195,
@@ -1655,6 +1713,74 @@
     },
     "release_ver_code": "maimai でらっくす PRiSM PLUS",
     "title": "[耐]星界ちゃんと可不ちゃんのおつかい合騒曲",
+    "type": "DX"
+  },
+  "111670": {
+    "artist": "なみぐる feat.ちょこ 桃寝ちのい",
+    "bpm": 160,
+    "charts": [
+      {
+        "notes": [
+          577,
+          66,
+          73,
+          17,
+          110
+        ]
+      },
+      {
+        "notes": [
+          581,
+          62,
+          75,
+          23,
+          83
+        ]
+      }
+    ],
+    "comment": "のじゃロリックがはじまるぞ",
+    "id": "111670",
+    "level": [
+      "13?"
+    ],
+    "referrals_num": {
+      "mode": "buddy_normal",
+      "player": [
+        1,
+        1
+      ]
+    },
+    "release_ver_code": "maimai でらっくす CiRCLE",
+    "title": "[奏]のじゃロリック",
+    "type": "DX"
+  },
+  "111697": {
+    "artist": "DECO*27",
+    "bpm": 173,
+    "charts": [
+      {
+        "notes": [
+          956,
+          19,
+          120,
+          32,
+          68
+        ]
+      }
+    ],
+    "comment": "～音取りほぼMAXバージョン～",
+    "id": "111697",
+    "level": [
+      "13+?"
+    ],
+    "referrals_num": {
+      "mode": "normal",
+      "player": [
+        1
+      ]
+    },
+    "release_ver_code": "maimai でらっくす CiRCLE",
+    "title": "[音]ラビットホール",
     "type": "DX"
   },
   "111714": {
@@ -1898,6 +2024,35 @@
     },
     "release_ver_code": "maimai でらっくす PRiSM PLUS",
     "title": "[騒]ありきたりな恋の歌",
+    "type": "DX"
+  },
+  "111908": {
+    "artist": "こっちのけんと",
+    "bpm": 220,
+    "charts": [
+      {
+        "notes": [
+          438,
+          44,
+          64,
+          65,
+          61
+        ]
+      }
+    ],
+    "comment": "命はひとつ，LIFE/1",
+    "id": "111908",
+    "level": [
+      "13?"
+    ],
+    "referrals_num": {
+      "mode": "normal",
+      "player": [
+        1
+      ]
+    },
+    "release_ver_code": "maimai でらっくす CiRCLE",
+    "title": "[耐]死ぬな！",
     "type": "DX"
   },
   "120227": {
