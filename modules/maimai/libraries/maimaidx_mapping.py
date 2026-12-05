@@ -268,6 +268,7 @@ versions = [
     "maimai でらっくす BUDDiES",
     "maimai でらっくす PRiSM",
     "maimai でらっくす PRiSM PLUS",
+    "maimai でらっくす CiRCLE",
 ]
 
 sd_plate_mapping = {
@@ -299,6 +300,7 @@ dx_plate_mapping = {
     "宴": "maimai でらっくす BUDDiES",
     "鏡": "maimai でらっくす PRiSM",
     "彩": "maimai でらっくす PRiSM PLUS",
+    "丸": "maimai でらっくす CiRCLE",
 }
 
 plate_mapping = sd_plate_mapping | dx_plate_mapping
