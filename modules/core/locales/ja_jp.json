@@ -106,7 +106,7 @@
     "core.help.set.target.module.enable": "{TERM:target}のモジュールを有効にします。",
     "core.help.set.target.module.list": "{TERM:target}で有効になっているモジュールを表示します。",
     "core.help.setup.check": "コマンドのスペル チェックを有効にするかどうかを切り替えます。",
-    "core.help.setup.cooldown": "{TERM:target}内のコマンドのクールダウン時間を設定します。",
+    "core.help.setup.cooldown": "{TERM:target}内のコマンドのクールダウン時間を設定します。「default」を使用するとデフォルト設定に戻り、「off」を使用するとモジュールの内蔵クールダウン機能を無効にしてきます。",
     "core.help.setup.desc": "ボットの動作を設定します。",
     "core.help.setup.emote": "{TERM:target}でエモートを使用するかどうかを切り替えます。",
     "core.help.setup.invalid-module-prompt": "モジュールが存在しない場合に通知を表示するかどうかを切り替えます。",
@@ -559,5 +559,14 @@
     "core.message.setup.timeoffset.reset": "{TERM:target}のタイムゾーンがデフォルト値に戻されました。",
     "core.message.setup.timezone.invalid": "無効なタイムゾーン オフセットです。",
     "core.message.setup.timezone.reset": "タイムゾーンは{TERM:target}に従うように復元されました。",
-    "core.message.setup.timezone.success": "ユーザー表示のタイムゾーンは UTC${offset} に設定されました。"
+    "core.message.setup.timezone.success": "ユーザー表示のタイムゾーンは UTC${offset} に設定されました。",
+    "core.help.setup.cooldown.option.m": "指定されたモジュール。",
+    "core.message.setup.cooldown.command.disable": "モジュール「${module}」のコマンドのクールダウン時間は無効化されました。",
+    "core.message.setup.cooldown.command.not_found": "モジュール「${module}」が見つかりません。",
+    "core.message.setup.cooldown.command.reset": "モジュール「${module}」のコマンドのクールダウン時間がリセットされました。",
+    "core.message.setup.cooldown.command.reset_all": "すべでのモジュールのコマンドのクールダウン時間がリセットされました。",
+    "core.message.setup.cooldown.command.success": "モジュール「${module}」のコマンドのクールダウン時間が ${time} 秒に設定されました。",
+    "core.message.setup.cooldown.invalid": "コマンドのクールダウン時間は 0 より大きい値設定する必要があります。クールダウンを無効化にするには、「off」を使用してください。",
+    "core.message.setup.cooldown.off": "{TERM:target}内のコマンド クールダウン機能が無効になりました。",
+    "core.message.setup.list.value.cooldown.overrides": "（他の ${count} 個モジュールは別に設定されています）"
 }
