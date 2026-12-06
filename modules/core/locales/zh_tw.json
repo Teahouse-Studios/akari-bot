@@ -562,11 +562,11 @@
     "core.message.setup.timezone.success": "已將使用者顯示時區設定為 UTC${offset}。",
     "core.message.setup.cooldown.command.disable": "已停用模組 ${module} 的指令冷卻時間。",
     "core.message.setup.cooldown.command.not_found": "未找到模組 ${module}。",
-    "core.message.setup.cooldown.command.reset": "已清除模組 ${module} 的獨立指令冷卻時間。",
-    "core.message.setup.cooldown.command.reset_all": "已清除所有模組的獨立指令冷卻時間。",
+    "core.message.setup.cooldown.command.reset": "已重設模組 ${module} 的獨立指令冷卻時間。",
+    "core.message.setup.cooldown.command.reset_all": "已重設所有模組的指令冷卻時間。",
     "core.message.setup.cooldown.command.success": "已將模組 ${module} 的指令冷卻時間設定為 ${time} 秒。",
-    "core.message.setup.cooldown.invalid": "指令冷卻時間必須大於 0 秒，若想停用指令冷卻請使用「off」。",
+    "core.message.setup.cooldown.invalid": "指令冷卻時間必須大於 0，若想停用指令冷卻請使用「off」。",
     "core.message.setup.cooldown.off": "已停用{TERM:target}內的指令冷卻。",
-    "core.message.setup.list.value.cooldown.overrides": "（另有 ${count} 個指令單獨設定）",
+    "core.message.setup.list.value.cooldown.overrides": "（另有 ${count} 個模組被單獨設定）",
     "core.help.setup.cooldown.option.m": "单独指定的模組。"
 }
