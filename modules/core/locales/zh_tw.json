@@ -106,7 +106,7 @@
     "core.help.set.target.module.enable": "啟用{TERM:target}中的模組。",
     "core.help.set.target.module.list": "檢視{TERM:target}中已啟用的模組。",
     "core.help.setup.check": "切換是否啟用指令拼字檢查。",
-    "core.help.setup.cooldown": "設定{TERM:target}內指令冷卻時間。",
+    "core.help.setup.cooldown": "設定{TERM:target}內指令冷卻時間，使用「reset」恢復預設值，使用「off」停用模組內設冷卻。",
     "core.help.setup.desc": "設定機器人行動。",
     "core.help.setup.emote": "切換{TERM:target}內是否使用表情。",
     "core.help.setup.invalid-module-prompt": "切換是否提示模組不存在。",
@@ -559,5 +559,14 @@
     "core.message.setup.timeoffset.reset": "已將{TERM:target}時區恢復為預設值。",
     "core.message.setup.timezone.invalid": "無效的時區偏移量。",
     "core.message.setup.timezone.reset": "已恢復跟隨{TERM:target}時區。",
-    "core.message.setup.timezone.success": "已將使用者顯示時區設定為 UTC${offset}。"
+    "core.message.setup.timezone.success": "已將使用者顯示時區設定為 UTC${offset}。",
+    "core.message.setup.cooldown.command.disable": "已停用模組 ${module} 的指令冷卻時間。",
+    "core.message.setup.cooldown.command.not_found": "未找到模組 ${module}。",
+    "core.message.setup.cooldown.command.reset": "已清除模組 ${module} 的獨立指令冷卻時間。",
+    "core.message.setup.cooldown.command.reset_all": "已清除所有模組的獨立指令冷卻時間。",
+    "core.message.setup.cooldown.command.success": "已將模組 ${module} 的指令冷卻時間設定為 ${time} 秒。",
+    "core.message.setup.cooldown.invalid": "指令冷卻時間必須大於 0 秒，若想停用指令冷卻請使用「off」。",
+    "core.message.setup.cooldown.off": "已停用{TERM:target}內的指令冷卻。",
+    "core.message.setup.list.value.cooldown.overrides": "（另有 ${count} 個指令單獨設定）",
+    "core.help.setup.cooldown.option.m": "单独指定的模組。"
 }
