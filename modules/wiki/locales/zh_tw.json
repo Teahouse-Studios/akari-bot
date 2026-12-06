@@ -202,5 +202,6 @@
     "wiki.message.diff.heading": "版本差異",
     "wiki.message.diff.revision": "版本 ${revision}",
     "wiki.message.diff.summary": "${title}：版本 ${old} -> ${new}",
-    "wiki.message.diff.empty": "這兩個版本之間沒有內容差異。"
+    "wiki.message.diff.empty": "這兩個版本之間沒有內容差異。",
+    "wiki.message.too_many_redirects": "重新導向的次數過多，無法解析。"
 }
