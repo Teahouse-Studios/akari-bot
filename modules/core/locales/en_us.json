@@ -106,7 +106,7 @@
     "core.help.set.target.module.enable": "Enable the modules in the {TERM:target}.",
     "core.help.set.target.module.list": "View the modules that are enabled in the {TERM:target}.",
     "core.help.setup.check": "Set up whether to enable command typo checking.",
-    "core.help.setup.cooldown": "Set up the command cooldown time within the {TERM:target}.",
+    "core.help.setup.cooldown": "Set up the command cooldown time within the {TERM:target}. Use \"reset\" to restore defaults. Use \"off\" to override and disable modules cooldown.",
     "core.help.setup.desc": "Set up bot actions.",
     "core.help.setup.emote": "Toggle whether to use emotes in the {TERM:target}.",
     "core.help.setup.invalid-module-prompt": "Toggle whether to show a notification if the module does not exist.",
@@ -559,5 +559,14 @@
     "core.message.setup.timeoffset.reset": "The {TERM:target} timezone has been restored to the default value.",
     "core.message.setup.timezone.invalid": "Invalid timezone offset.",
     "core.message.setup.timezone.reset": "The timezone has been restored to follow {TERM:target}.",
-    "core.message.setup.timezone.success": "The user display timezone has been set to UTC${offset}."
+    "core.message.setup.timezone.success": "The user display timezone has been set to UTC${offset}.",
+    "core.help.setup.cooldown.option.m": "Designated module.",
+    "core.message.setup.cooldown.command.disable": "The command cooldown for module \"${module}\" has been disabled.",
+    "core.message.setup.cooldown.command.not_found": "Module \"${module}\" not found.",
+    "core.message.setup.cooldown.command.reset_all": "The cooldown times for all modules have been reset.",
+    "core.message.setup.cooldown.command.success": "The command cooldown for module \"${module}\" has been set to ${time} second(s).",
+    "core.message.setup.cooldown.invalid": "The command cooldown must be greater than 0. To disable the cooldown, use \"off\".",
+    "core.message.setup.cooldown.off": "Command cooldown within the {TERM:target} have been disabled.",
+    "core.message.setup.cooldown.command.reset": "The command cooldown for module \"${module}\" has been reset.",
+    "core.message.setup.list.value.cooldown.overrides": "( There are also ${count} module(s) set up separately)"
 }
