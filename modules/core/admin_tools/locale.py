@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 import orjson
 from akari_bot_i18n.i18n import build_locale_snapshot
 
@@ -11,9 +13,37 @@ from core.utils.http import get_url
 from core.constants.path import cache_path
 from modules.core.common_tools.setup import setup
 
-WEBLATE_LANGUAGES_API = "https://hosted.weblate.org/api/projects/akaribot/languages/"
-TRANSLATION_PROGRESS_THRESHOLD = 95.0
+WEBLATE_PATH_MARKERS = frozenset({"engage", "projects", "translate"})
+# 自定义域名的 Weblate 实例通常以 engage / translate 路由暴露项目页面。
+WEBLATE_CUSTOM_HOST_MARKERS = frozenset({"engage", "translate"})
+TRANSLATION_PROGRESS_THRESHOLD = 90.0
 WEBLATE_LANGUAGES_CACHE = cache_path / "weblate_languages.json"
+
+
+def get_weblate_api_url(locale_url: str | None) -> str | None:
+    """从本地化项目网址推导 Weblate 语言进度接口地址，非 Weblate 网址返回 None。"""
+    if not locale_url:
+        return None
+    try:
+        parsed = urlsplit(locale_url.strip())
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    segments = [segment for segment in parsed.path.split("/") if segment]
+    marker_index = next(
+        (index for index, segment in enumerate(segments[:-1]) if segment in WEBLATE_PATH_MARKERS),
+        None,
+    )
+    if marker_index is None:
+        return None
+    is_weblate = "weblate" in parsed.netloc.lower() or "weblate" in parsed.path.lower()
+    if not is_weblate and segments[0] not in WEBLATE_CUSTOM_HOST_MARKERS:
+        return None
+    project = segments[marker_index + 1]
+    base_path = "/".join(segments[:marker_index])
+    prefix = f"{base_path}/" if base_path else ""
+    return f"{parsed.scheme}://{parsed.netloc}/{prefix}api/projects/{project}/languages/"
 
 
 def build_locale_list(msg: Bot.MessageSession) -> list:
@@ -50,28 +80,39 @@ def build_locale_overview(msg: Bot.MessageSession, locale_url: str | None) -> li
     return res
 
 
-async def get_weblate_languages() -> list | None:
-    if WEBLATE_LANGUAGES_CACHE.is_file():
-        try:
-            languages = orjson.loads(WEBLATE_LANGUAGES_CACHE.read_bytes())
-        except Exception:
-            languages = None
-        if isinstance(languages, list):
-            return languages
-        # 缓存损坏时移除，避免后续反复命中坏文件。
-        try:
-            WEBLATE_LANGUAGES_CACHE.unlink(missing_ok=True)
-        except OSError:
-            pass
+def _read_cached_languages(api_url: str) -> list | None:
+    if not WEBLATE_LANGUAGES_CACHE.is_file():
+        return None
     try:
-        languages = await get_url(WEBLATE_LANGUAGES_API, fmt="json", timeout=5, logging_err_resp=False)
+        cached = orjson.loads(WEBLATE_LANGUAGES_CACHE.read_bytes())
+    except Exception:
+        cached = None
+    if isinstance(cached, dict) and cached.get("api") == api_url and isinstance(cached.get("languages"), list):
+        return cached["languages"]
+    # 缓存与当前接口不匹配或已损坏时移除，避免后续反复命中失效文件。
+    try:
+        WEBLATE_LANGUAGES_CACHE.unlink(missing_ok=True)
+    except OSError:
+        pass
+    return None
+
+
+async def get_weblate_languages() -> list | None:
+    api_url = get_weblate_api_url(CoreConfig.locale_url)
+    if not api_url:
+        return None
+    languages = _read_cached_languages(api_url)
+    if languages is not None:
+        return languages
+    try:
+        languages = await get_url(api_url, fmt="json", timeout=5, logging_err_resp=False)
     except Exception:
         return None
     if not isinstance(languages, list):
         return None
     try:
         WEBLATE_LANGUAGES_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        WEBLATE_LANGUAGES_CACHE.write_bytes(orjson.dumps(languages))
+        WEBLATE_LANGUAGES_CACHE.write_bytes(orjson.dumps({"api": api_url, "languages": languages}))
     except OSError:
         pass
     return languages

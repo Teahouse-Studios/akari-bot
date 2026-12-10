@@ -4,9 +4,15 @@ from types import SimpleNamespace
 
 from core.builtins.message.chain import MessageChain
 from core.builtins.message.elements import ActionTextElement, I18NContextElement, PlainElement, URLElement
+from core.config.core import CoreConfig
 from core.i18n import Locale, get_available_locales
-from core.tester import func_case, Tester
-from modules.core.admin_tools.locale import build_locale_list, build_locale_overview
+from core.tester import func_case, Tester, mock_config
+from modules.core.admin_tools.locale import (
+    build_locale_list,
+    build_locale_overview,
+    build_translation_notice,
+    get_weblate_api_url,
+)
 
 
 def _msg(support_action_text: bool = True):
@@ -67,9 +73,49 @@ def _test_locale_contribute_uses_url_element():
     )
 
 
+def _test_weblate_api_url_derivation():
+    cases = (
+        ("https://hosted.weblate.org/engage/akaribot", "https://hosted.weblate.org/api/projects/akaribot/languages/"),
+        (
+            "https://hosted.weblate.org/projects/akaribot/",
+            "https://hosted.weblate.org/api/projects/akaribot/languages/",
+        ),
+        (
+            "https://weblate.example.com/translate/foo/bar/zh_Hans/",
+            "https://weblate.example.com/api/projects/foo/languages/",
+        ),
+        (
+            "https://example.com/weblate/projects/foo/",
+            "https://example.com/weblate/api/projects/foo/languages/",
+        ),
+        (
+            "https://translate.example.com/engage/foo/",
+            "https://translate.example.com/api/projects/foo/languages/",
+        ),
+        ("https://crowdin.com/project/akari-bot", None),
+        ("https://hosted.weblate.org/", None),
+        ("https://example.com/projects/foo/", None),
+        ("http://[::1", None),
+        ("", None),
+        (None, None),
+    )
+    for locale_url, expected in cases:
+        actual = get_weblate_api_url(locale_url)
+        if actual != expected:
+            return False
+    return True
+
+
+async def _test_translation_notice_disabled_for_non_weblate():
+    with mock_config(CoreConfig, locale_url="https://crowdin.com/project/akari-bot"):
+        return await build_translation_notice("ja_jp") is None
+
+
 @func_case
 async def test_locale_action_text(tester: Tester):
     await tester.test(_test_locale_list_action_texts, "语言列表 ActionText 测试")
     await tester.test(_test_locale_list_plain_fallback, "语言列表纯文本降级测试")
     await tester.test(_test_locale_contribute_uses_url_element, "协助翻译链接 Url 元素测试")
+    await tester.test(_test_weblate_api_url_derivation, "Weblate 接口地址推导测试")
+    await tester.test(_test_translation_notice_disabled_for_non_weblate, "非 Weblate 网址停用翻译进度测试")
     return tester
