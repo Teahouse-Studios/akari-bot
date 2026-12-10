@@ -90,7 +90,11 @@ async def tool_function_calls(
             if fn_name == "execute_python_code":
                 result = await execute_python_code(args["code"])
             elif fn_name == "fetch_webpage":
-                result = await fetch_webpage(args["url"])
+                result = await fetch_webpage(
+                    args["url"],
+                    args.get("start_index", 0),
+                    args.get("max_length", DEFAULT_LENGTH),
+                )
             elif fn_name == "search_images":
                 result = await search_images(args["query"], args.get("search_results", 5))
             elif fn_name == "search_web":
