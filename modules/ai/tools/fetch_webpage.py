@@ -188,4 +188,4 @@ async def fetch_webpage(url: str, start_index: int = 0, max_length: int = DEFAUL
         return FETCH_FAILED_MESSAGE
 
 
-__all__ = ["fetch_webpage", "fetch_webpage_desc", DEFAULT_LENGTH]
+__all__ = ["fetch_webpage", "fetch_webpage_desc", "DEFAULT_LENGTH"]
