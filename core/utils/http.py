@@ -169,7 +169,9 @@ async def request_url(
                     if logging_err_resp:
                         Logger.error(resp.text)
                     error_fmt = f"{str(resp.status_code)}[KE:Image,path=https://http.cat/{str(resp.status_code)}.jpg]"
-                    if 500 <= resp.status_code < 600:
+                    if resp.status_code == 429 or 500 <= resp.status_code < 600:
+                        raise ExternalException(error_fmt)
+                    if re.match(r"^(429|5\d{2})", error_fmt):
                         raise ExternalException(error_fmt)
                     raise ValueError(error_fmt)
                 if fmt:
@@ -185,6 +187,8 @@ async def request_url(
             except Exception as e:
                 if logging_err_resp:
                     Logger.error(f"Error while requesting {url}: {e}")
+                if re.match(r"^(429|5\d{2})", str(e)):
+                    raise ExternalException(e)
                 raise e
 
     return await _request()
