@@ -11,6 +11,7 @@ class ToolContext:
     superuser: bool = False
     images: list[str] = field(default_factory=list)
     prompt_engineer: ImagePromptEngineer | None = None
+    image_tool_used: bool = False
     cost: Decimal = field(default_factory=lambda: Decimal("0"))
 
     def prompt_usage(self) -> tuple[int, int, int, int]:

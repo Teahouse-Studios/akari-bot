@@ -278,10 +278,62 @@ async def _test_tool_dispatch_passes_context_and_splits_images():
     return True
 
 
+def _session_info() -> SimpleNamespace:
+    return SimpleNamespace(
+        locale=Locale("zh_cn"),
+        display_tz=timezone.utc,
+        display_tz_label="+0",
+        sender_union_info=SimpleNamespace(sender_data={}),
+        support_markdown=False,
+        support_markdown_extension=False,
+        support_image=False,
+        require_check_dirty_words=False,
+        superuser=False,
+    )
+
+
+async def _test_only_one_image_tool_call_per_turn():
+    from modules.ai import tools
+
+    generated = orjson.dumps({"returns": ["[KE:image,path=/cache/generated.png]"]}).decode()
+    context = ToolContext()
+    tool_calls = [
+        SimpleNamespace(id="call_1", name="generate_image", arguments={"prompt": "a cat"}),
+        SimpleNamespace(id="call_2", name="edit_image", arguments={"prompt": "make it blue"}),
+    ]
+    generate_mock = AsyncMock(return_value=generated)
+    edit_mock = AsyncMock(return_value=generated)
+    with (
+        patch.object(tools, "generate_image", generate_mock),
+        patch.object(tools, "edit_image", edit_mock),
+    ):
+        messages = await tools.tool_function_calls(tool_calls, [], context=context)
+
+    assert context.image_tool_used is True
+    assert generate_mock.await_count == 1
+    assert edit_mock.await_count == 0
+    assert [message["tool_call_id"] for message in messages] == ["call_1", "call_2"]
+    assert messages[1]["content"] == tools.IMAGE_TOOL_LIMIT_MESSAGE
+
+    used_context = ToolContext(image_tool_used=True)
+    generate_mock = AsyncMock(return_value=generated)
+    edit_mock = AsyncMock(return_value=generated)
+    with (
+        patch.object(tools, "generate_image", generate_mock),
+        patch.object(tools, "edit_image", edit_mock),
+    ):
+        messages = await tools.tool_function_calls(tool_calls, [], context=used_context)
+
+    assert generate_mock.await_count == 0
+    assert edit_mock.await_count == 0
+    assert [message["content"] for message in messages] == [tools.IMAGE_TOOL_LIMIT_MESSAGE] * 2
+    return True
+
+
 async def _test_ask_llm_returns_accumulated_image_cost():
     endpoint = SimpleNamespace(calls=0)
 
-    async def create(messages, tool_choice=None):
+    async def create(messages, tool_choice=None, tools=None):
         endpoint.calls += 1
         if endpoint.calls == 1:
             return SimpleNamespace(
@@ -314,25 +366,67 @@ async def _test_ask_llm_returns_accumulated_image_cost():
         messages.append({"role": "tool", "tool_call_id": "call_1", "content": "ok"})
         return messages
 
-    session_info = SimpleNamespace(
-        locale=Locale("zh_cn"),
-        display_tz=timezone.utc,
-        display_tz_label="+0",
-        sender_union_info=SimpleNamespace(sender_data={}),
-        support_markdown=False,
-        support_markdown_extension=False,
-        support_image=False,
-        require_check_dirty_words=False,
-        superuser=False,
-    )
     with (
         patch.object(llm, "build_endpoint", lambda *args, **kwargs: endpoint),
         patch.object(llm, "tool_function_calls", fake_tool_calls),
         patch.object(llm, "check", AsyncMock(side_effect=lambda response, session=None: [{"content": response}])),
     ):
-        result = await llm.ask_llm(SimpleNamespace(session_info=session_info), "draw a cat", "m", "u", "k")
+        result = await llm.ask_llm(SimpleNamespace(session_info=_session_info()), "draw a cat", "m", "u", "k")
 
     assert result[6] == Decimal("9")
+    return True
+
+
+async def _test_ask_llm_hides_image_tools_after_use():
+    endpoint = SimpleNamespace(calls=0, received_tools=[])
+    fake_tools = [
+        {"type": "function", "function": {"name": name}} for name in ("generate_image", "edit_image", "search_web")
+    ]
+
+    async def create(messages, tool_choice=None, tools=None):
+        endpoint.calls += 1
+        endpoint.received_tools.append({tool["function"]["name"] for tool in tools})
+        if endpoint.calls == 1:
+            return SimpleNamespace(
+                text="",
+                tool_calls=[SimpleNamespace(id="call_1", name="generate_image", arguments={"prompt": "cat"})],
+                input_tokens=1,
+                output_tokens=2,
+                cache_read_tokens=0,
+                cache_write_tokens=0,
+                assistant_message={
+                    "role": "assistant",
+                    "content": "",
+                    "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "generate_image"}}],
+                },
+            )
+        return SimpleNamespace(
+            text="done",
+            tool_calls=[],
+            input_tokens=3,
+            output_tokens=4,
+            cache_read_tokens=0,
+            cache_write_tokens=0,
+            assistant_message={"role": "assistant", "content": "done"},
+        )
+
+    endpoint.create = create
+
+    async def fake_tool_calls(tool_calls, messages, context=None):
+        context.image_tool_used = True
+        messages.append({"role": "tool", "tool_call_id": "call_1", "content": "ok"})
+        return messages
+
+    with (
+        patch.object(llm, "TOOLS", fake_tools),
+        patch.object(llm, "build_endpoint", lambda *args, **kwargs: endpoint),
+        patch.object(llm, "tool_function_calls", fake_tool_calls),
+        patch.object(llm, "check", AsyncMock(side_effect=lambda response, session=None: [{"content": response}])),
+    ):
+        await llm.ask_llm(SimpleNamespace(session_info=_session_info()), "draw a cat", "m", "u", "k")
+
+    assert endpoint.received_tools[0] == {"generate_image", "edit_image", "search_web"}
+    assert endpoint.received_tools[1] == {"search_web"}
     return True
 
 
@@ -351,5 +445,7 @@ async def test_ai_image_generation(tester: Tester):
     await tester.test(_test_prompt_engineer_uses_current_endpoint_and_counts_usage, "提示工程复用当前端点")
     await tester.test(_test_extra_cost_is_converted_to_petals, "图片成本按比率折算并入总扣费")
     await tester.test(_test_tool_dispatch_passes_context_and_splits_images, "工具分发传入上下文并拆分图片")
+    await tester.test(_test_only_one_image_tool_call_per_turn, "每轮仅允许一次生图或改图工具调用")
     await tester.test(_test_ask_llm_returns_accumulated_image_cost, "ask_llm 回传图片成本")
+    await tester.test(_test_ask_llm_hides_image_tools_after_use, "用过后隐藏生图与改图工具")
     return tester

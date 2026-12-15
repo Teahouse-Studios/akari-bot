@@ -14,7 +14,7 @@ from core.logger import Logger
 from .config import AiConfig
 from .formatting import parse_markdown, generate_code_snippet, generate_latex, generate_md_table, format_refs
 from .setting import INSTRUCTIONS, PERSONA
-from .tools import create_tool_context, tool_function_calls
+from .tools import IMAGE_TOOL_NAMES, TOOLS, create_tool_context, tool_function_calls
 from .endpoints import build_endpoint, RETRYABLE_EXCEPTIONS
 
 max_iterations = AiConfig.llm_max_calling_iteration
@@ -111,9 +111,10 @@ async def ask_llm(
     )
 
     iterations = 0
+    available_tools = TOOLS
     while iterations <= max_iterations:
         try:
-            result = await client.create(messages, tool_choice=tool_choice)
+            result = await client.create(messages, tool_choice=tool_choice, tools=available_tools)
         except RETRYABLE_EXCEPTIONS as e:
             raise ExternalException(e)
         except Exception as e:
@@ -131,6 +132,9 @@ async def ask_llm(
         if result.tool_calls:
             iterations += 1
             messages = await tool_function_calls(result.tool_calls, messages, context=tool_context)
+            if tool_context.image_tool_used:
+                # 本轮已用过生图工具，后续迭代不再提供生图与改图工具。
+                available_tools = [tool for tool in TOOLS if tool["function"]["name"] not in IMAGE_TOOL_NAMES]
             if iterations == max_iterations:
                 Logger.warning("LLM tool calling reached maximum iterations.")
                 messages.append(

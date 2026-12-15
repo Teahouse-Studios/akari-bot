@@ -7,9 +7,9 @@ from modules.ai.tools import TOOLS
 from . import base
 
 
-def _responses_tools() -> list[dict]:
+def _responses_tools(available_tools: list[dict] | None = None) -> list[dict]:
     tools = []
-    for tool in TOOLS:
+    for tool in TOOLS if available_tools is None else available_tools:
         fn = tool["function"]
         tools.append(
             {
@@ -72,14 +72,16 @@ class OpenAIResponsesEndpoint:
         self.tools = _responses_tools()
         self.generation = generation or {}
 
-    async def create(self, messages: list[dict], tool_choice: str) -> base.ParsedResult:
+    async def create(
+        self, messages: list[dict], tool_choice: str, tools: list[dict] | None = None
+    ) -> base.ParsedResult:
         instructions, items = _messages_to_responses(messages)
         kwargs = {
             "model": self.model_name,
             "instructions": instructions,
             "input": items,
             "tool_choice": tool_choice,
-            "tools": self.tools,
+            "tools": self.tools if tools is None else _responses_tools(tools),
             "max_output_tokens": base.max_tokens,
             "timeout": base.timeout,
             "parallel_tool_calls": True,

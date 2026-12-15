@@ -7,9 +7,9 @@ from modules.ai.tools import TOOLS
 from . import base
 
 
-def _anthropic_tools() -> list[dict]:
+def _anthropic_tools(available_tools: list[dict] | None = None) -> list[dict]:
     tools = []
-    for tool in TOOLS:
+    for tool in TOOLS if available_tools is None else available_tools:
         fn = tool["function"]
         tools.append(
             {
@@ -105,14 +105,16 @@ class AnthropicEndpoint:
         self.tools = _anthropic_tools()
         self.generation = generation or {}
 
-    async def create(self, messages: list[dict], tool_choice: str) -> base.ParsedResult:
+    async def create(
+        self, messages: list[dict], tool_choice: str, tools: list[dict] | None = None
+    ) -> base.ParsedResult:
         system, anthropic_messages = _messages_to_anthropic(messages)
         # anthropic 的 tool_choice 需为 {"type": "auto"/"none"/"any"/"tool"} 结构，而非字符串。
         kwargs = {
             "model": self.model_name,
             "max_tokens": base.max_tokens,
             "messages": anthropic_messages,
-            "tools": self.tools,
+            "tools": self.tools if tools is None else _anthropic_tools(tools),
             "tool_choice": {"type": tool_choice},
             "timeout": base.timeout,
         }

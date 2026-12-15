@@ -18,14 +18,16 @@ class OpenAICompletionsEndpoint:
         self.model_name = model_name
         self.generation = generation or {}
 
-    async def create(self, messages: list[dict], tool_choice: str) -> base.ParsedResult:
+    async def create(
+        self, messages: list[dict], tool_choice: str, tools: list[dict] | None = None
+    ) -> base.ParsedResult:
         effort = base._resolve_reasoning_effort(self.generation)
         reasoning_state = base._reasoning_state(effort)
         kwargs = {
             "model": self.model_name,
             "messages": _strip_internal_keys(messages),
             "tool_choice": tool_choice,
-            "tools": TOOLS,
+            "tools": TOOLS if tools is None else tools,
             "max_completion_tokens": base.max_tokens,
             "frequency_penalty": base.frequency_penalty,
             "presence_penalty": base.presence_penalty,

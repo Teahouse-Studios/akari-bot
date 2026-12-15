@@ -11,6 +11,7 @@ from ..setting import get_image_cost, image_api
 from .context import ToolContext
 
 IMAGE_TIMEOUT = 120
+IMAGE_TOOL_NAMES = frozenset({"generate_image", "edit_image"})
 
 
 if image_api:
@@ -261,6 +262,7 @@ async def edit_image(
 
 
 __all__ = [
+    "IMAGE_TOOL_NAMES",
     "edit_image",
     "edit_image_desc",
     "generate_image",

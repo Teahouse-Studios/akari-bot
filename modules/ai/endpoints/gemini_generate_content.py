@@ -11,14 +11,14 @@ from modules.ai.tools import TOOLS
 from . import base
 
 
-def _generate_content_tools() -> list[types.Tool]:
+def _generate_content_tools(available_tools: list[dict] | None = None) -> list[types.Tool]:
     declarations = [
         types.FunctionDeclaration(
             name=tool["function"]["name"],
             description=tool["function"]["description"],
             parameters=tool["function"]["parameters"],
         )
-        for tool in TOOLS
+        for tool in (TOOLS if available_tools is None else available_tools)
     ]
     return [types.Tool(function_declarations=declarations)] if declarations else []
 
@@ -181,13 +181,15 @@ class GeminiGenerateContentEndpoint:
         self.generation = generation or {}
         self.client = base.create_gemini_client(api_url, api_key)
 
-    def _config(self, system_instruction: str, tool_choice: str) -> types.GenerateContentConfig:
+    def _config(
+        self, system_instruction: str, tool_choice: str, tools: list[dict] | None = None
+    ) -> types.GenerateContentConfig:
         config = types.GenerateContentConfig(
             system_instruction=system_instruction or None,
             max_output_tokens=base.max_tokens,
             frequency_penalty=base.frequency_penalty,
             presence_penalty=base.presence_penalty,
-            tools=self.tools,
+            tools=self.tools if tools is None else _generate_content_tools(tools),
             tool_config=_tool_config(tool_choice),
         )
         temperature_value = base._resolve_temperature(self.generation)
@@ -206,18 +208,24 @@ class GeminiGenerateContentEndpoint:
         return config
 
     async def _call(
-        self, system_instruction: str, contents: list[types.Content], tool_choice: str
+        self,
+        system_instruction: str,
+        contents: list[types.Content],
+        tool_choice: str,
+        tools: list[dict] | None = None,
     ) -> types.GenerateContentResponse:
         return await self.client.aio.models.generate_content(
             model=self.model_name,
             contents=contents,
-            config=self._config(system_instruction, tool_choice),
+            config=self._config(system_instruction, tool_choice, tools),
         )
 
-    async def create(self, messages: list[dict], tool_choice: str) -> base.ParsedResult:
+    async def create(
+        self, messages: list[dict], tool_choice: str, tools: list[dict] | None = None
+    ) -> base.ParsedResult:
         system_instruction, contents, has_signatures = _messages_to_generate_content(messages, self.model_name)
         try:
-            response = await self._call(system_instruction, contents, tool_choice)
+            response = await self._call(system_instruction, contents, tool_choice, tools)
         except Exception as exc:
             if not has_signatures or not base._is_signature_error(exc):
                 raise base.gemini_error(
@@ -228,7 +236,7 @@ class GeminiGenerateContentEndpoint:
                 messages, self.model_name, replay_parts=False
             )
             try:
-                response = await self._call(system_instruction, contents, tool_choice)
+                response = await self._call(system_instruction, contents, tool_choice, tools)
             except Exception as retry_exc:
                 raise base.gemini_error(
                     retry_exc, base.GeminiGenerateContentError, base.GeminiGenerateContentRateLimitError

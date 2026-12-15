@@ -6,7 +6,7 @@ from modules.ai.tools import TOOLS
 from . import base
 
 
-def _gemini_tools() -> list[dict]:
+def _gemini_tools(available_tools: list[dict] | None = None) -> list[dict]:
     return [
         {
             "type": "function",
@@ -14,7 +14,7 @@ def _gemini_tools() -> list[dict]:
             "description": tool["function"]["description"],
             "parameters": tool["function"]["parameters"],
         }
-        for tool in TOOLS
+        for tool in (TOOLS if available_tools is None else available_tools)
     ]
 
 
@@ -157,27 +157,31 @@ class GeminiInteractionsEndpoint:
             config["thinking_level"] = thinking_level
         return config
 
-    async def _call(self, system_instruction: str, steps: list[dict], tool_choice: str):
+    async def _call(
+        self, system_instruction: str, steps: list[dict], tool_choice: str, tools: list[dict] | None = None
+    ):
         return await self.client.aio.interactions.create(
             model=self.model_name,
             input=steps,
             store=False,
             system_instruction=system_instruction or None,
-            tools=self.tools,
+            tools=self.tools if tools is None else _gemini_tools(tools),
             generation_config=self._generation_config(tool_choice),
         )
 
-    async def create(self, messages: list[dict], tool_choice: str) -> base.ParsedResult:
+    async def create(
+        self, messages: list[dict], tool_choice: str, tools: list[dict] | None = None
+    ) -> base.ParsedResult:
         system_instruction, steps, has_signatures = _messages_to_interactions(messages, self.model_name)
         try:
-            interaction = await self._call(system_instruction, steps, tool_choice)
+            interaction = await self._call(system_instruction, steps, tool_choice, tools)
         except Exception as exc:
             if not has_signatures or not base._is_signature_error(exc):
                 raise base.gemini_error(exc, base.GeminiInteractionError, base.GeminiInteractionRateLimitError) from exc
             # 服务端判定签名失效时，改用不含 thought 步骤的上下文重试一次。
             system_instruction, steps, _ = _messages_to_interactions(messages, self.model_name, replay_signatures=False)
             try:
-                interaction = await self._call(system_instruction, steps, tool_choice)
+                interaction = await self._call(system_instruction, steps, tool_choice, tools)
             except Exception as retry_exc:
                 raise base.gemini_error(
                     retry_exc, base.GeminiInteractionError, base.GeminiInteractionRateLimitError
