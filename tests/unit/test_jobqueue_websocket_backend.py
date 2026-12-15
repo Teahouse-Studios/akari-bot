@@ -22,21 +22,57 @@ from core.tester import func_case, Tester, mock_config
 from core.tester.timing import TIME_SCALE
 
 
+# 每次連線都會新建 httpx 用戶端（含 SSLContext），慢機器上單次握手可達秒級，
+# 固定秒數在 CI 或覆蓋率模式下會踩線，統一按 TIME_SCALE 伸縮。
+_WS_TIMEOUT_SECONDS = 3 * TIME_SCALE
+_WS_WAIT_SECONDS = 10 * TIME_SCALE
+# 用例不驗心跳，拉長間隔避免 keepalive ping 逾時干擾。
+_WS_HEARTBEAT_SECONDS = 30
+
+
+async def _wait_until(predicate, timeout: float, message: str) -> None:
+    deadline = asyncio.get_running_loop().time() + timeout
+    while not predicate():
+        if asyncio.get_running_loop().time() >= deadline:
+            raise AssertionError(message)
+        await asyncio.sleep(0.001)
+
+
+async def _wait_control_plane_idle(
+    hub: WebSocketHub,
+    peers: list[type[JobQueueBase]],
+    timeout: float,
+) -> None:
+    """等待其它 Peer 的 ready/welcome 握手與處理任務收尾，避免與用例投遞競爭出站槽位。"""
+    deadline = asyncio.get_running_loop().time() + timeout
+    while True:
+        async with hub._lock:
+            pending = {"deliveries": len(hub.deliveries)}
+        pending["commands"] = sum(len(peer.backend.connection.commands) for peer in peers)
+        pending["handlers"] = sum(len(peer._process_tasks) for peer in peers)
+        if not any(pending.values()):
+            return
+        if asyncio.get_running_loop().time() >= deadline:
+            raise AssertionError(f"WebSocket 控制面未在 {timeout:.1f} 秒內靜默：{pending}")
+        await asyncio.sleep(0.001)
+
+
 @asynccontextmanager
 async def _websocket_peers(
     count: int = 2,
     *,
     token: str = "test-token",
     queue_size: int = 1000,
+    hub_queue_size: int | None = None,
     max_message_bytes: int = 1048576,
 ):
     hub_settings = WebSocketSettings(
         url="ws://127.0.0.1:0/jobqueue",
         token=token,
-        queue_size=queue_size,
+        queue_size=queue_size if hub_queue_size is None else hub_queue_size,
         max_message_bytes=max_message_bytes,
-        command_timeout=1,
-        heartbeat_seconds=1,
+        command_timeout=_WS_TIMEOUT_SECONDS,
+        heartbeat_seconds=_WS_HEARTBEAT_SECONDS,
     )
     hub = WebSocketHub(hub_settings)
     await hub.start()
@@ -48,8 +84,8 @@ async def _websocket_peers(
             token=token,
             queue_size=queue_size,
             max_message_bytes=max_message_bytes,
-            command_timeout=1,
-            heartbeat_seconds=1,
+            command_timeout=_WS_TIMEOUT_SECONDS,
+            heartbeat_seconds=_WS_HEARTBEAT_SECONDS,
         )
         for index in range(count):
 
@@ -66,19 +102,10 @@ async def _websocket_peers(
             )
             peers.append(WebSocketPeer)
         pollers = [asyncio.create_task(peer.check_job_queue()) for peer in peers]
-        await asyncio.gather(*(peer.wait_ready(timeout=2) for peer in peers))
+        await asyncio.gather(*(peer.wait_ready(timeout=_WS_WAIT_SECONDS) for peer in peers))
         # wait_ready 只保证各 Peer 已注册；ready/welcome 握手仍可能在其它 Peer 的
-        # 处理任务或 Hub 出站队列中。测试开始前等待控制面静默，避免 queue_size=1
-        # 的背压用例与启动握手竞争同一个命令槽位。
-        async with asyncio.timeout(2):
-            while True:
-                async with hub._lock:
-                    deliveries_pending = bool(hub.deliveries)
-                commands_pending = any(peer.backend.connection.commands for peer in peers)
-                handlers_pending = any(peer._process_tasks for peer in peers)
-                if not deliveries_pending and not commands_pending and not handlers_pending:
-                    break
-                await asyncio.sleep(0.001)
+        # 处理任务或 Hub 出站队列中，测试开始前等待控制面静默。
+        await _wait_control_plane_idle(hub, peers, _WS_WAIT_SECONDS)
         yield hub, peers
     finally:
         for peer in peers:
@@ -108,8 +135,10 @@ async def _test_websocket_roundtrip_nested_callback_and_bound_identity():
         async def source(context: SignalContext, payload):
             return context.source_peer_id
 
-        result = await caller.call(receiver.name, "websocket.outer", 8, timeout=1)
-        report = await caller.gather_signal("websocket.source", None, PeerSelector.peer(receiver.name), timeout=1)
+        result = await caller.call(receiver.name, "websocket.outer", 8, timeout=_WS_TIMEOUT_SECONDS)
+        report = await caller.gather_signal(
+            "websocket.source", None, PeerSelector.peer(receiver.name), timeout=_WS_TIMEOUT_SECONDS
+        )
         return result == 9 and report.results[receiver.name][0] == caller.name
 
 
@@ -133,9 +162,12 @@ async def _test_websocket_signal_fanout_and_service_anycast():
             "websocket.invalidate",
             {"version": 1},
             PeerSelector.service("websocket-workers"),
-            timeout=1,
+            timeout=_WS_TIMEOUT_SECONDS,
         )
-        routed = {await controller.call("websocket-workers", "websocket.worker", None, timeout=1) for _ in range(4)}
+        routed = {
+            await controller.call("websocket-workers", "websocket.worker", None, timeout=_WS_TIMEOUT_SECONDS)
+            for _ in range(4)
+        }
         return (
             received == {worker_a.name: 1, worker_b.name: 1}
             and not report.errors
@@ -154,11 +186,11 @@ async def _test_websocket_disconnect_wakes_outstanding_call():
             started.set()
             await asyncio.Event().wait()
 
-        call = asyncio.create_task(caller.call(receiver.name, "websocket.hang", None, timeout=2))
-        await asyncio.wait_for(started.wait(), 1)
+        call = asyncio.create_task(caller.call(receiver.name, "websocket.hang", None, timeout=_WS_TIMEOUT_SECONDS))
+        await asyncio.wait_for(started.wait(), _WS_TIMEOUT_SECONDS)
         await receiver.backend.close()
         try:
-            await asyncio.wait_for(call, 1)
+            await asyncio.wait_for(call, _WS_TIMEOUT_SECONDS)
             return False
         except RpcUnavailableError:
             return not caller._pending
@@ -245,35 +277,51 @@ async def _test_websocket_authentication_and_remote_token_requirement():
         await hub.close()
 
 
-async def _test_websocket_limits_duplicate_identity_and_backpressure():
-    async with _websocket_peers(queue_size=1) as (hub, peers):
+async def _test_websocket_duplicate_identity_rejected():
+    async with _websocket_peers() as (hub, peers):
         caller, receiver = peers
+
+        @receiver.register("websocket.echo")
+        async def echo(payload):
+            return payload
+
         duplicate = WebSocketJobQueueBackend(receiver.backend.settings)
         try:
-            await duplicate.start(receiver.identity)
-            return False
-        except Exception:
-            if duplicate.ready:
+            try:
+                await duplicate.start(receiver.identity)
+                return False
+            except Exception:
+                pass
+            if duplicate.ready or hub.connections.get(receiver.name) is None:
                 return False
         finally:
             await duplicate.close()
+        return await caller.call(receiver.name, "websocket.echo", 3, timeout=_WS_TIMEOUT_SECONDS) == 3
 
-        target_connection = hub.connections[receiver.name]
-        while not target_connection.outbound.empty():
-            await asyncio.sleep(0.001)
-        target_connection.sender_task.cancel()
-        await asyncio.gather(target_connection.sender_task, return_exceptions=True)
 
-        accepted = await caller.emit_signal("websocket.backpressure", None, PeerSelector.peer(receiver.name), timeout=1)
-        rejected = await caller.emit_signal("websocket.backpressure", None, PeerSelector.peer(receiver.name), timeout=1)
-        result = (
-            receiver.name in accepted.deliveries
-            and receiver.name in rejected.errors
-            and "backpressure" in rejected.errors[receiver.name].lower()
-        )
-        target_connection.sender_task = asyncio.create_task(hub._sender(target_connection))
-        await asyncio.sleep(0.01)
-        return result
+async def _test_websocket_outbound_backpressure():
+    async with _websocket_peers(hub_queue_size=1) as (hub, peers):
+        caller, receiver = peers
+        connection = hub.connections[receiver.name]
+        await _wait_until(connection.outbound.empty, _WS_TIMEOUT_SECONDS, "Hub 出站队列在测试开始前未排空")
+        sender_task = connection.sender_task
+        sender_task.cancel()
+        await asyncio.gather(sender_task, return_exceptions=True)
+        try:
+            accepted = await caller.emit_signal(
+                "websocket.backpressure", None, PeerSelector.peer(receiver.name), timeout=_WS_TIMEOUT_SECONDS
+            )
+            rejected = await caller.emit_signal(
+                "websocket.backpressure", None, PeerSelector.peer(receiver.name), timeout=_WS_TIMEOUT_SECONDS
+            )
+            return (
+                receiver.name in accepted.deliveries
+                and receiver.name in rejected.errors
+                and "backpressure" in rejected.errors[receiver.name].lower()
+            )
+        finally:
+            connection.sender_task = asyncio.create_task(hub._sender(connection))
+            await _wait_until(connection.outbound.empty, _WS_TIMEOUT_SECONDS, "Hub 出站队列在恢复 sender 后未排空")
 
 
 async def _test_websocket_frame_size_limit_cleans_waiter():
@@ -285,7 +333,7 @@ async def _test_websocket_frame_size_limit_cleans_waiter():
             return payload
 
         try:
-            await caller.call(receiver.name, "websocket.large", "x" * 4096, timeout=1)
+            await caller.call(receiver.name, "websocket.large", "x" * 4096, timeout=_WS_TIMEOUT_SECONDS)
             return False
         except RpcProtocolError as exc:
             # Peer ready/welcome 信号可能仍在同一 Hub 中异步收尾；这里只验证超限调用
@@ -309,7 +357,7 @@ async def _test_websocket_expired_delivery_is_released():
         await asyncio.sleep(0.02)
         async with hub._lock:
             hub._expire_locked()
-        async with asyncio.timeout(5 * TIME_SCALE):
+        async with asyncio.timeout(_WS_WAIT_SECONDS):
             while not (responses := await caller.transport.consume_responses([request.task_id])):
                 await asyncio.sleep(0.001)
         receiver.pause_event.set()
@@ -402,8 +450,12 @@ async def test_jobqueue_websocket_backend(tester: Tester):
         "WebSocket 鉴权及远程连接安全约束",
     )
     await tester.test(
-        _test_websocket_limits_duplicate_identity_and_backpressure,
-        "WebSocket 重复身份拒绝与有界队列背压",
+        _test_websocket_duplicate_identity_rejected,
+        "WebSocket 重复身份拒绝",
+    )
+    await tester.test(
+        _test_websocket_outbound_backpressure,
+        "WebSocket 有界出站队列背压",
     )
     await tester.test(
         _test_websocket_frame_size_limit_cleans_waiter,

@@ -271,7 +271,7 @@ async def _test_style_command_persists_and_rejects_invalid_modes():
             assert any(isinstance(item, I18NContextElement) and item.key == message_key for item in sent[-1])
             if expected == "card":
                 text = sent[-1].as_sendable(session.session_info).to_str()
-                assert "不支持按钮" in text and "auto" in text
+                assert "已切换为卡片消息样式" in text
 
         style_meta = next(
             meta

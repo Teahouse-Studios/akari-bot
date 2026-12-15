@@ -545,7 +545,8 @@ class WebSocketHub:
         try:
             listen_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             listen_socket.bind(address[4])
-            listen_socket.listen(self.settings.queue_size)
+            # queue_size 是投遞界線而非連線積壓上限；backlog 過小會在並發握手時丟 SYN。
+            listen_socket.listen(max(self.settings.queue_size, 128))
             listen_socket.setblocking(False)
             self.bound_port = int(listen_socket.getsockname()[1])
             config = uvicorn.Config(

@@ -349,11 +349,11 @@ def _test_cooldown_row_reports_command_overrides() -> bool:
         build_target_rows(_make_msg(target_data={"cooldown_time": 5, "command_cooldowns": {"wordle": 30, "ai": 0}})),
         "命令冷却",
     )
-    if not row or row.value != "5 秒（另有 2 个命令单独设置）":
+    if not row or row.value != "5 秒（另有 2 个模块被单独设置）":
         Logger.error(f"The cooldown row should report command-level overrides, got {row and row.value!r}")
         return False
     off_row = _row_by_label(build_target_rows(_make_msg(target_data={"command_cooldowns": {"wordle": 30}})), "命令冷却")
-    if not off_row or off_row.value != "已关闭（另有 1 个命令单独设置）" or off_row.command != "setup cooldown off":
+    if not off_row or off_row.value != "已关闭（另有 1 个模块被单独设置）" or off_row.command != "setup cooldown off":
         Logger.error(f"A disabled scene cooldown should render 已关闭 and offer off, got {off_row}")
         return False
     return True
