@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12.0, <4.0.0"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -338,7 +338,7 @@ requires-dist = [
     { name = "aiogram", specifier = "==3.34.0" },
     { name = "akari-bot-i18n", specifier = "==0.2.2" },
     { name = "akari-bot-webrender", specifier = "==0.7.4" },
-    { name = "akari-bot-webui", specifier = "==0.6.4" },
+    { name = "akari-bot-webui", specifier = "==0.6.5" },
     { name = "anthropic", specifier = ">=1.5.0" },
     { name = "apscheduler", specifier = ">=3.9.1.post0,<4.0.0.0" },
     { name = "argon2-cffi", specifier = ">=25.0.0,<26.0.0" },
@@ -449,11 +449,11 @@ wheels = [
 
 [[package]]
 name = "akari-bot-webui"
-version = "0.6.4"
+version = "0.6.5"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d4/71/9a5da26ead550f95a22325c952205589ee9e19a277335a06d44c17d1ba4d/akari_bot_webui-0.6.4.tar.gz", hash = "sha256:4c29c7f3215d618206c7fc20c0067726b4b6eee7f539fce5e62d804ec8803c06", size = 1182541, upload-time = "2026-11-16T13:59:50.787Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f0/b3/7e0bd1325826b4cbd1ef075e12d3d4ff4f297e10e0bcc499bc3a8e3fdb5f/akari_bot_webui-0.6.5.tar.gz", hash = "sha256:d27dbd1b14d32de26db1c4abd49f200b20e1c240b7ab2928dde8694839b8fb2f", size = 1322218, upload-time = "2026-12-15T17:54:51.723Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/71/40/e9366b5faf311bf4327121e1d11ee5ea34229282586354fc7360baa6c107/akari_bot_webui-0.6.4-py3-none-any.whl", hash = "sha256:a7127453caca9d01d34d9e0d9b578f9392d4eb73f7c95af63dace4d9c33a110d", size = 1203855, upload-time = "2026-11-16T13:59:49.285Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/5f/54480a341410656d00d39936f778a50c80fe0d5d9dd04d11871984bc0f4a/akari_bot_webui-0.6.5-py3-none-any.whl", hash = "sha256:dc2f10ee1dab9887ca330cfc4d7e977efa3d20d25633c78d1436a0d75ea80ff1", size = 1344253, upload-time = "2026-12-15T17:54:49.943Z" },
 ]
 
 [[package]]
@@ -1711,8 +1711,8 @@ name = "httpcore2"
 version = "2.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "h11" },
-    { name = "truststore" },
+    { name = "h11", marker = "sys_platform != 'emscripten'" },
+    { name = "truststore", marker = "sys_platform != 'emscripten'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/be/ad/f4f0e57345f1870f3e8cb624e058d7eca6e5a27d33bcc3311d9b618734cd/httpcore2-2.12.0.tar.gz", hash = "sha256:9293522bba0aa7c4c8e9e3f040c16575bd8868e155a77fa30c7a9085a5eae648", size = 67548, upload-time = "2026-08-18T13:22:08.211Z" }
 wheels = [
@@ -3143,7 +3143,7 @@ name = "protobuf-py"
 version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "protobuf-py-ext", marker = "platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin' or (platform_machine == 'aarch64' or platform_machine == 'x86_64') and platform_python_implementation == 'CPython' and sys_platform == 'linux' or (platform_machine == 'AMD64' or platform_machine == 'ARM64') and platform_python_implementation == 'CPython' and sys_platform == 'win32'" },
+    { name = "protobuf-py-ext", marker = "(platform_machine == 'arm64' and platform_python_implementation == 'CPython' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'x86_64' and platform_python_implementation == 'CPython' and sys_platform == 'linux') or (platform_machine == 'AMD64' and platform_python_implementation == 'CPython' and sys_platform == 'win32') or (platform_machine == 'ARM64' and platform_python_implementation == 'CPython' and sys_platform == 'win32')" },
     { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/71/2a/6a08d3a3ddbfd745f987c5ff22129a979ea74319fbfe5b9d59c7a6730d25/protobuf_py-0.6.0.tar.gz", hash = "sha256:be6b8d84ba54380ca5e5e50f20e4dd42df81c845cf9dc8c021f147d8c516b341", size = 161533, upload-time = "2026-09-30T06:45:41.388Z" }
