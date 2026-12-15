@@ -8,11 +8,11 @@
                 },
                 {
                     "level_index": 0,
-                    "id": "11052"
+                    "id": "10706"
                 },
                 {
                     "level_index": 0,
-                    "id": "10319"
+                    "id": "11202"
                 },
                 {
                     "level_index": 0,
@@ -35,15 +35,15 @@
                 },
                 {
                     "level_index": 1,
-                    "id": "11136"
+                    "id": "11776"
                 },
                 {
                     "level_index": 1,
-                    "id": "11265"
+                    "id": "11695"
                 },
                 {
                     "level_index": 1,
-                    "id": "11697"
+                    "id": "11726"
                 }
             ],
             "condition": [
@@ -62,15 +62,15 @@
                 },
                 {
                     "level_index": 1,
-                    "id": "11411"
+                    "id": "11831"
                 },
                 {
                     "level_index": 1,
-                    "id": "11491"
+                    "id": "535"
                 },
                 {
                     "level_index": 1,
-                    "id": "11638"
+                    "id": "647"
                 }
             ],
             "condition": [
@@ -89,11 +89,11 @@
                 },
                 {
                     "level_index": 2,
-                    "id": "11276"
+                    "id": "311"
                 },
                 {
                     "level_index": 2,
-                    "id": "10535"
+                    "id": "11765"
                 },
                 {
                     "level_index": 2,
@@ -112,7 +112,7 @@
             "charts": [
                 {
                     "level_index": 2,
-                    "id": "579"
+                    "id": "599"
                 },
                 {
                     "level_index": 2,
@@ -120,11 +120,11 @@
                 },
                 {
                     "level_index": 2,
-                    "id": "11333"
+                    "id": "11688"
                 },
                 {
                     "level_index": 2,
-                    "id": "11770"
+                    "id": "11583"
                 }
             ],
             "condition": [
@@ -139,15 +139,15 @@
             "charts": [
                 {
                     "level_index": 2,
-                    "id": "838"
+                    "id": "11591"
                 },
                 {
                     "level_index": 2,
-                    "id": "11405"
+                    "id": "750"
                 },
                 {
                     "level_index": 2,
-                    "id": "432"
+                    "id": "572"
                 },
                 {
                     "level_index": 3,
@@ -170,15 +170,15 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "634"
+                    "id": "11261"
                 },
                 {
                     "level_index": 3,
-                    "id": "11580"
+                    "id": "732"
                 },
                 {
                     "level_index": 3,
-                    "id": "11767"
+                    "id": "11727"
                 }
             ],
             "condition": [
@@ -193,15 +193,15 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "11017"
+                    "id": "11365"
                 },
                 {
                     "level_index": 3,
-                    "id": "11048"
+                    "id": "10204"
                 },
                 {
                     "level_index": 3,
-                    "id": "11615"
+                    "id": "11545"
                 },
                 {
                     "level_index": 3,
@@ -220,7 +220,7 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "11699"
+                    "id": "11796"
                 },
                 {
                     "level_index": 3,
@@ -228,11 +228,11 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "798"
+                    "id": "11776"
                 },
                 {
                     "level_index": 3,
-                    "id": "11496"
+                    "id": "446"
                 }
             ],
             "condition": [
@@ -247,19 +247,19 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "840"
+                    "id": "682"
                 },
                 {
                     "level_index": 3,
-                    "id": "11207"
+                    "id": "11536"
                 },
                 {
                     "level_index": 3,
-                    "id": "11412"
+                    "id": "10602"
                 },
                 {
                     "level_index": 3,
-                    "id": "227"
+                    "id": "379"
                 }
             ],
             "condition": [
@@ -280,11 +280,11 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "11133"
+                    "id": "11603"
                 },
                 {
                     "level_index": 3,
-                    "id": "759"
+                    "id": "11839"
                 },
                 {
                     "level_index": 2,
@@ -307,7 +307,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "11199"
+                    "id": "11362"
                 },
                 {
                     "level_index": 2,
@@ -315,7 +315,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "11532"
+                    "id": "11198"
                 }
             ],
             "condition": [
@@ -330,7 +330,7 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "11599"
+                    "id": "11260"
                 },
                 {
                     "level_index": 3,
@@ -342,7 +342,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "709"
+                    "id": "726"
                 }
             ],
             "condition": [
@@ -357,15 +357,15 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "11715"
+                    "id": "764"
+                },
+                {
+                    "level_index": 3,
+                    "id": "11341"
                 },
                 {
                     "level_index": 2,
                     "id": "581"
-                },
-                {
-                    "level_index": 3,
-                    "id": "204"
                 },
                 {
                     "level_index": 3,
@@ -384,7 +384,7 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "11583"
+                    "id": "10404"
                 },
                 {
                     "level_index": 3,
@@ -396,7 +396,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "673"
+                    "id": "11724"
                 }
             ],
             "condition": [
@@ -410,12 +410,12 @@
         "tgrade6": {
             "charts": [
                 {
-                    "level_index": 3,
-                    "id": "11316"
+                    "level_index": 4,
+                    "id": "11763"
                 },
                 {
                     "level_index": 3,
-                    "id": "11710"
+                    "id": "11770"
                 },
                 {
                     "level_index": 4,
@@ -437,16 +437,16 @@
         "tgrade7": {
             "charts": [
                 {
-                    "level_index": 3,
-                    "id": "11460"
+                    "level_index": 4,
+                    "id": "11232"
                 },
                 {
                     "level_index": 3,
-                    "id": "11208"
+                    "id": "223"
                 },
                 {
                     "level_index": 3,
-                    "id": "451"
+                    "id": "11807"
                 },
                 {
                     "level_index": 3,
@@ -469,7 +469,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "11213"
+                    "id": "592"
                 },
                 {
                     "level_index": 4,
@@ -477,7 +477,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "556"
+                    "id": "191"
                 }
             ],
             "condition": [
@@ -519,11 +519,11 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "11295"
+                    "id": "11299"
                 },
                 {
-                    "level_index": 3,
-                    "id": "11720"
+                    "level_index": 4,
+                    "id": "365"
                 },
                 {
                     "level_index": 3,
@@ -531,7 +531,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "11619"
+                    "id": "746"
                 }
             ],
             "condition": [
@@ -546,7 +546,7 @@
             "charts": [
                 {
                     "level_index": 3,
-                    "id": "11223"
+                    "id": "773"
                 },
                 {
                     "level_index": 3,
@@ -577,7 +577,7 @@
                 },
                 {
                     "level_index": 3,
-                    "id": "11612"
+                    "id": "11818"
                 },
                 {
                     "level_index": 3,
