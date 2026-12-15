@@ -351,7 +351,7 @@ requires-dist = [
     { name = "ddgs", specifier = ">=9.14.2" },
     { name = "defusedxml", specifier = ">=0.7.1" },
     { name = "deprecated", specifier = ">=3.0.1,<3.1.0" },
-    { name = "e2b-code-interpreter", specifier = ">=2.6.2" },
+    { name = "e2b-code-interpreter", specifier = ">=2.11.15" },
     { name = "emoji", specifier = ">=2.12.1,<3.0.0" },
     { name = "fastapi", specifier = ">=0.120.0,<1.0.0" },
     { name = "feedparser", specifier = ">=6.0.10,<7.0.0" },
@@ -1241,16 +1241,15 @@ wheels = [
 
 [[package]]
 name = "e2b-code-interpreter"
-version = "2.6.2"
+version = "2.11.15"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "attrs" },
     { name = "e2b" },
     { name = "httpx" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/dc/0a/59c95fb95ad3c7caba4828b230188abf3b53acaf09b99d45a10a861972fd/e2b_code_interpreter-2.6.2.tar.gz", hash = "sha256:ffd3b52be945b50b57b0ed110555b3a0d1d49267d2d490fd56566775e897b3d3", size = 10659, upload-time = "2026-04-30T18:28:54.192Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ac/03/3e67cd813a0768b315b4b8b2f2de4e0454741a9dafdfdc55d2d14d4ded80/e2b_code_interpreter-2.11.15.tar.gz", hash = "sha256:6fbd1fcedab9242eb51579d4796a068572966b59dc8c48cea3e2c956aa01cfbc", size = 12521, upload-time = "2026-12-14T15:25:01.782Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6c/8d/6f7bc9547db0299eb544c4ae736748176945ada55dbe6279ba20739ae76e/e2b_code_interpreter-2.6.2-py3-none-any.whl", hash = "sha256:4cbcecf805895571a49397506e23e6bdcf3ec18f437989fb963a841b26d60619", size = 13716, upload-time = "2026-04-30T18:28:52.698Z" },
+    { url = "https://files.pythonhosted.org/packages/57/77/83ef3dbb814dd61d53de8997f61dbadf0ca0925436ec625c55da853969a7/e2b_code_interpreter-2.11.15-py3-none-any.whl", hash = "sha256:fcb0c6ab84b9749f832f0c73b610a65c9364fc662fc09385545d424b0f5b5728", size = 17384, upload-time = "2026-12-14T15:25:00.831Z" },
 ]
 
 [[package]]

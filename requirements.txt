@@ -70,7 +70,6 @@ attrs==26.1.0
     #   akari-bot
     #   cattrs
     #   e2b
-    #   e2b-code-interpreter
     #   jsonschema
     #   langconv
     #   referencing
@@ -165,7 +164,7 @@ docstring-parser==0.18.0
     # via anthropic
 e2b==2.64.0
     # via e2b-code-interpreter
-e2b-code-interpreter==2.6.2
+e2b-code-interpreter==2.11.15
     # via akari-bot
 e2b-dockerfile-utils==0.1.2
     # via e2b
