@@ -77,9 +77,9 @@ class DrawPlateList:
             case "鏡":
                 color = (204, 235, 255)
             case "彩":
-                color = (250, 153, 198)
+                color = (255, 183, 213)
             case "丸":
-                color = (250, 65, 160)
+                color = (255, 65, 160)
             case _:
                 color = (0, 0, 0)
         return color
