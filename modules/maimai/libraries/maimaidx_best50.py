@@ -294,7 +294,7 @@ class DrawBest:
             font = ImageFont.truetype(noto_sans_demilight_path, 16, encoding="utf-8")
             temp_draw.text((6, 42), f"{chart_info.achievement:.4f}%", "white", font)
             font = ImageFont.truetype(noto_sans_bold_path, 18, encoding="utf-8")
-            if chart_info.rate in ["SSS", "SSS+"]:
+            if chart_info.rate in ("SSS", "SSS+"):
                 x_ = 96
                 for k, char in enumerate(chart_info.rate):
                     temp_draw.text((x_, 42), char, self._get_goal_color(chart_info.rate)[k], font)
@@ -326,7 +326,7 @@ class DrawBest:
             ap_bonus = " (+1)" if chart_info.combo in {"AP", "AP+"} else ""
             temp_draw.text(
                 (7, 80),
-                f"{chart_info.ds} -> {chart_info.rating}{ap_bonus}",
+                f"{chart_info.ds} -> {compute_rating(chart_info.ds, chart_info.achievement)}{ap_bonus}",
                 "white",
                 font,
             )
@@ -364,7 +364,7 @@ class DrawBest:
             font = ImageFont.truetype(noto_sans_demilight_path, 16, encoding="utf-8")
             temp_draw.text((6, 42), f"{chart_info.achievement:.4f}%", "white", font)
             font = ImageFont.truetype(noto_sans_bold_path, 18, encoding="utf-8")
-            if chart_info.rate in ["SSS", "SSS+"]:
+            if chart_info.rate in ("SSS", "SSS+"):
                 x_ = 96
                 for k, char in enumerate(chart_info.rate):
                     temp_draw.text((x_, 42), char, self._get_goal_color(chart_info.rate)[k], font)
@@ -396,7 +396,7 @@ class DrawBest:
             ap_bonus = " (+1)" if chart_info.combo in {"AP", "AP+"} else ""
             temp_draw.text(
                 (7, 80),
-                f"{chart_info.ds} -> {chart_info.rating}{ap_bonus}",
+                f"{chart_info.ds} -> {compute_rating(chart_info.ds, chart_info.achievement)}{ap_bonus}",
                 "white",
                 font,
             )
