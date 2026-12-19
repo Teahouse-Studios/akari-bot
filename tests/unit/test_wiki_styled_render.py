@@ -183,13 +183,13 @@ async def _test_api_failure_after_original_failure():
             ) as render,
         ):
             result = await generate_screenshot(LINK, _info(), title="Test", section="Section")
-        assert result is False and render.await_count == 1 and request.await_count == 1
+        assert result is None and render.await_count == 1 and request.await_count == 1
         assert "content" not in render.await_args.kwargs and render.await_args.kwargs["section"] == "Section"
     return True
 
 
 async def _test_render_failure_fallback():
-    for failure, expected in [(["styled"], ["styled"]), (False, False), (RuntimeError("screenshot failed"), False)]:
+    for failure, expected in [(["styled"], ["styled"]), (None, None), (RuntimeError("screenshot failed"), None)]:
 
         async def render(*args, **kwargs):
             if kwargs.get("content") is None:

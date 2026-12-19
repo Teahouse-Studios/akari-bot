@@ -1,8 +1,10 @@
 """Telegram 按钮组件单元测试。"""
 
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from aiogram import types
 from aiogram.types import InlineKeyboardMarkup
 
 from bots.telegram.buttons import (
@@ -119,11 +121,11 @@ async def _test_successful_callback_routes_message():
     _clear_button_registry()
     markup = _markup()
     callback_data = markup.inline_keyboard[0][0].callback_data
-    message = SimpleNamespace(
+    message = types.Message(
         message_id=10,
-        chat=SimpleNamespace(id=20, type="group"),
+        date=datetime.now(),
+        chat=types.Chat(id=20, type="group"),
         reply_markup=markup,
-        edit_reply_markup=AsyncMock(),
     )
     callback = SimpleNamespace(
         data=callback_data,
@@ -132,14 +134,16 @@ async def _test_successful_callback_routes_message():
         answer=AsyncMock(),
     )
     assigned = SimpleNamespace()
+    edit_reply_markup = AsyncMock()
     with (
+        patch.object(types.Message, "edit_reply_markup", new=edit_reply_markup),
         patch("bots.telegram.interactions.SessionInfo.assign", new=AsyncMock(return_value=assigned)) as assign,
         patch("bots.telegram.interactions.Bot.process_message", new=AsyncMock()) as process,
         patch("bots.telegram.interactions._get_bot_id", return_value="30"),
     ):
         await handle_button_callback(callback)
     kwargs = assign.await_args.kwargs
-    updated: InlineKeyboardMarkup = message.edit_reply_markup.await_args.kwargs["reply_markup"]
+    updated: InlineKeyboardMarkup = edit_reply_markup.await_args.kwargs["reply_markup"]
     routed_context = process.await_args.args[1]
     return (
         callback.answer.await_count == 1

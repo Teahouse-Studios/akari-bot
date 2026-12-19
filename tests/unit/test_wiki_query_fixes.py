@@ -311,7 +311,7 @@ async def _test_url_render_modes():
     for mode, style in (("off", "text"), ("button", "text"), ("auto", "text"), ("button", "card")):
         session = _session(mode, buttons=True, style=style, client_name="QQBot" if style == "card" else "TEST")
         session.session_info.support_card = style == "card"
-        session.matched_msg = [ARTICLE.replace("$1", "Target") + "#Section"]
+        session.matched_msg = (ARTICLE.replace("$1", "Target") + "#Section",)
         page = PageInfo(
             info=_info(),
             title="Target",
