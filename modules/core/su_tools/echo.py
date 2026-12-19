@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from core.builtins.bot import Bot
 from core.builtins.message.internal import I18NContext, Plain
 from core.component import module
@@ -19,7 +21,7 @@ async def _(msg: Bot.MessageSession):
 
 
 @echo.command("[<display_msg>] {{I18N:core.help.echo}}")
-async def _(msg: Bot.MessageSession, dis: Param("<display_msg>", str)):
+async def _(msg: Bot.MessageSession, dis: Annotated[str | None, Param("<display_msg>")] = None):
     try:
         await msg.finish(Plain(dis, allow_parse=False))
     except Exception as e:

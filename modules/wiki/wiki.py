@@ -2,6 +2,7 @@ import asyncio
 import re
 import time
 import urllib.parse
+from typing import Any, cast
 
 from core.builtins.bot import Bot
 from core.builtins.message.chain import MessageChain
@@ -21,6 +22,7 @@ from core.builtins.session.tasks import SessionTaskManager
 from core.builtins.parser.args import parse_argv, parse_template
 from core.builtins.parser.command import _split_command
 from core.builtins.utils import confirm_command
+from core.builtins.types import MessageElement
 from core.component import module
 from core.constants.exceptions import (
     AbuseWarning,
@@ -63,7 +65,15 @@ from .utils.template_preview import (
     generate_template_preview,
     template_parameters,
 )
-from .utils.wikilib import BlockedWikiError, MAX_RESEARCH_SUGGESTIONS, WikiLib, PageInfo, InvalidWikiError, QueryInfo
+from .utils.wikilib import (
+    BlockedWikiError,
+    MAX_RESEARCH_SUGGESTIONS,
+    WikiLib,
+    PageInfo,
+    WikiInfo,
+    InvalidWikiError,
+    QueryInfo,
+)
 
 wiki = module(
     "wiki",
@@ -108,7 +118,7 @@ class _WikiMessageTracker:
         if self.message_ids:
             message_ids = self.message_ids
             self.message_ids = []
-            await FinishedSession(self.session_info, message_ids).delete()
+            await FinishedSession(self.session_info, cast(list[str], message_ids)).delete()
 
 
 def _wiki_render_mode(session: Bot.MessageSession | QueryInfo) -> str:
@@ -231,7 +241,7 @@ def _build_template_preview_callback(invocation, tracker, *, source=None, invoca
         if not tracker.deleted:
             await tracker.add(await session.send_message(result, quote=False))
 
-    callback.preload = preload
+    setattr(callback, "preload", preload)
     return callback
 
 
@@ -371,7 +381,7 @@ async def _gather_background(*awaitables):
 
 
 def _build_section_callback(page: PageInfo):
-    title = page.title
+    title = page.title or ""
     if page.revision_id:
         title += f"?oldid={page.revision_id}"
     sections = tuple(page.sections or ())
@@ -575,6 +585,7 @@ async def query_expressions(
     multiple = len(magic_nodes) > 1
     limit = MAX_RESULT_LENGTH if not multiple else (MAX_RESULT_LENGTH - 30 * len(magic_nodes)) // len(magic_nodes)
     for node in magic_nodes:
+        call = registry.lookup(node) if registry else None
         try:
             if registry is None:
                 raise MagicWordError("unavailable")
@@ -596,8 +607,7 @@ async def query_expressions(
             else:
                 result = Plain(value, allow_parse=False)
             if multiple:
-                call = registry.lookup(node)
-                if not is_url:
+                if call is not None and not is_url:
                     result = Plain(f"{call.label[:24]} = {value}", allow_parse=False)
                 messages.append(result)
             else:
@@ -786,7 +796,7 @@ async def _query_pages_impl(
     message_tracker = _WikiMessageTracker(session) if isinstance(session, Bot.MessageSession) else None
 
     async def send_message(message_chain, **kwargs):
-        result = await session.send_message(message_chain, **kwargs)
+        result = await cast(MessageSession, session).send_message(message_chain, **kwargs)
         if message_tracker:
             await message_tracker.add(result)
         return result
@@ -796,8 +806,9 @@ async def _query_pages_impl(
             await finish_with_start_wiki_not_set(session)
     if isinstance(session, MessageSession):
         await finish_if_wiki_blocked(session, start_wiki)
+    query_task: dict[str, dict[str, Any]]
     if random_page:
-        random_wiki = WikiLib(start_wiki, headers, locale=session.session_info.locale.locale)
+        random_wiki = WikiLib(start_wiki, headers, locale=cast(MessageSession, session).session_info.locale.locale)
         random_result = await random_wiki.get_json(action="query", list="random", rnnamespace="0")
         query_task = {
             start_wiki: {
@@ -872,9 +883,9 @@ async def _query_pages_impl(
     render_section_list = []
     render_button_items = []
     preview_invocations = []
-    preview_source = template_preview_source or (
-        next(iter(template_invocations.values())) if len(template_invocations or {}) == 1 else None
-    )
+    preview_source = template_preview_source
+    if not preview_source and template_invocations and len(template_invocations) == 1:
+        preview_source = next(iter(template_invocations.values()))
     preview_page_count = len(template_invocations or {})
     preview_template_count = preview_page_count
     if preview_source:
@@ -909,7 +920,9 @@ async def _query_pages_impl(
                     rd = f"MediaWiki:{rd}"
                 tasks.append(
                     asyncio.ensure_future(
-                        WikiLib(q, headers, locale=session.session_info.locale.locale).parse_page_info(
+                        WikiLib(
+                            q, headers, locale=cast(MessageSession, session).session_info.locale.locale
+                        ).parse_page_info(
                             title=rd,
                             inline=inline_mode,
                             lang=lang,
@@ -922,7 +935,9 @@ async def _query_pages_impl(
             for rdp in ready_for_query_ids:
                 tasks.append(
                     asyncio.ensure_future(
-                        WikiLib(q, headers, locale=session.session_info.locale.locale).parse_page_info(
+                        WikiLib(
+                            q, headers, locale=cast(MessageSession, session).session_info.locale.locale
+                        ).parse_page_info(
                             pageid=int(rdp),
                             inline=inline_mode,
                             lang=lang,
@@ -986,7 +1001,7 @@ async def _query_pages_impl(
                     )
                     content_mode = (
                         r.has_template_doc
-                        or r.title.split(":")[0] in ["User"]
+                        or (r.title or "").split(":")[0] in ["User"]
                         or r.is_disambiguation
                         or r.is_forum_topic
                     )
@@ -1165,23 +1180,24 @@ async def _query_pages_impl(
                                 if use_markdown_section:
                                     i_msg_lst.extend(
                                         build_section_markdown_table(
-                                            r.sections, display_title or r.title, session.session_info.prefixes[0]
+                                            r.sections,
+                                            display_title or r.title or "",
+                                            session.session_info.prefixes[0],
                                         )
                                     )
                                 else:
                                     session_data = [[str(i + 1), r.sections[i]] for i in range(len(r.sections))]
-                                    i_msg_lst += [
-                                        Image(ii)
-                                        for ii in await image_table_render(
-                                            ImageTable(
-                                                session_data,
-                                                [
-                                                    session.t("wiki.message.table.header.id"),
-                                                    session.t("wiki.message.table.header.section"),
-                                                ],
-                                            )
+                                    table_images = await image_table_render(
+                                        ImageTable(
+                                            session_data,
+                                            [
+                                                session.t("wiki.message.table.header.id"),
+                                                session.t("wiki.message.table.header.section"),
+                                            ],
                                         )
-                                    ]
+                                    )
+                                    if table_images:
+                                        i_msg_lst += [Image(ii) for ii in table_images]
                                     if not session.session_info.support_button:
                                         i_msg_lst.append(I18NContext("wiki.message.invalid_section.select"))
                                         i_msg_lst.append(I18NContext("message.wait.reply.prompt"))
@@ -1237,31 +1253,33 @@ async def _query_pages_impl(
                                 if rb:
                                     button_data.append(rb)
                                 Logger.debug(f"Button data: {button_data}")
-                                i_msg_lst = []
-                                i_msg_lst.append(I18NContext("wiki.message.forum.prompt"))
+                                forum_msg_lst: list[MessageElement] = []
+                                forum_msg_lst.append(I18NContext("wiki.message.forum.prompt"))
                                 if use_markdown_forum:
-                                    i_msg_lst.extend(
+                                    forum_msg_lst.extend(
                                         build_forum_markdown_table(forum_data, session.session_info.prefixes[0])
                                     )
                                 else:
                                     img_table = ImageTable(img_table_data, img_table_headers)
-                                    i_msg_lst += [Image(ii) for ii in await image_table_render(img_table)]
+                                    table_images = await image_table_render(img_table)
+                                    if table_images:
+                                        forum_msg_lst += [Image(ii) for ii in table_images]
                                     if not session.session_info.support_button:
-                                        i_msg_lst.append(I18NContext("wiki.message.invalid_section.select"))
-                                        i_msg_lst.append(I18NContext("message.wait.reply.prompt"))
+                                        forum_msg_lst.append(I18NContext("wiki.message.invalid_section.select"))
+                                        forum_msg_lst.append(I18NContext("message.wait.reply.prompt"))
                                     else:
-                                        i_msg_lst.append(I18NContext("wiki.message.invalid_section.select.button"))
+                                        forum_msg_lst.append(I18NContext("wiki.message.invalid_section.select.button"))
                                         if len(forum_data) > 50:
-                                            i_msg_lst.append(
+                                            forum_msg_lst.append(
                                                 I18NContext("wiki.message.invalid_section.select.button.limit")
                                             )
 
                                 if button_data and not use_markdown_forum:
-                                    i_msg_lst.append(ButtonFrame(build_button_rows(button_data)))
+                                    forum_msg_lst.append(ButtonFrame(build_button_rows(button_data)))
                                 if use_markdown_forum:
-                                    await send_message(i_msg_lst)
+                                    await send_message(forum_msg_lst)
                                 else:
-                                    await send_message(i_msg_lst, callback=_build_forum_callback(r))
+                                    await send_message(forum_msg_lst, callback=_build_forum_callback(r))
 
                 else:
                     plain_slice = MessageChain.create()
@@ -1344,7 +1362,7 @@ async def _query_pages_impl(
                 await send_message(error_message)
             else:
                 msg_list.extend(error_message)
-    if isinstance(session, Bot.MessageSession):
+    if isinstance(session, Bot.MessageSession) and message_tracker is not None:
         render_callback = None
         preview_ready = (
             preview_enabled
@@ -1467,12 +1485,12 @@ async def _query_pages_impl(
                         Logger.info(i[ii]["url"])
                         get_infobox = await generate_screenshot(
                             ii,
-                            wiki_info=i[ii]["wiki_info"],
-                            title=i[ii]["title"],
+                            wiki_info=cast(WikiInfo, i[ii]["wiki_info"]),
+                            title=cast(str | None, i[ii]["title"]),
                             headers=headers,
                             allow_special_page=i[ii]["is_allowed"],
                             content_mode=i[ii]["content_mode"],
-                            diff_data=i[ii].get("diff_data"),
+                            diff_data=cast(dict | None, i[ii].get("diff_data")),
                             locale=session.session_info.locale.locale,
                         )
                         if get_infobox:
@@ -1489,10 +1507,10 @@ async def _query_pages_impl(
                         if i[ii]["is_allowed"]:
                             get_section = await generate_screenshot(
                                 ii,
-                                wiki_info=i[ii]["wiki_info"],
-                                title=i[ii]["title"],
+                                wiki_info=cast(WikiInfo, i[ii]["wiki_info"]),
+                                title=cast(str | None, i[ii]["title"]),
                                 headers=headers,
-                                section=i[ii]["section"],
+                                section=cast(str | None, i[ii]["section"]),
                                 locale=session.session_info.locale.locale,
                             )
                             if get_section:
@@ -1632,6 +1650,8 @@ async def _query_pages_impl(
 
 @wiki.hook("autosearch")
 async def auto_search(ctx: Bot.ModuleHookContext):
+    if ctx.session_info is None:
+        return []
     title = ctx.args["title"]
     iw = ""
     target = await WikiTargetInfo.get_by_target_id(ctx.session_info.target_id)
@@ -1652,6 +1672,8 @@ async def auto_search(ctx: Bot.ModuleHookContext):
 
 @wiki.hook("auto_get_custom_iw_list")
 async def auto_get_custom_iw_list(ctx: Bot.ModuleHookContext):
+    if ctx.session_info is None:
+        return []
     target = await WikiTargetInfo.get_by_target_id(ctx.session_info.target_id)
     if not target:
         return []

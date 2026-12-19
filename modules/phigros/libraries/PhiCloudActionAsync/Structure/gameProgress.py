@@ -1,4 +1,6 @@
 # ----------------------- 导入 -----------------------
+from typing import Annotated
+
 from .DataType import Bit, String, VarInt, ShortInt, Money, Bits
 
 # ---------------------- 定义 ----------------------
@@ -32,13 +34,13 @@ class gameProgress04:
     money: Money
     """Data 值"""
 
-    unlockFlagOfSpasmodic: Bits[4]
+    unlockFlagOfSpasmodic: Annotated[str, Bits[4]]
     """Spasmodic 解锁"""
 
-    unlockFlagOfIgallta: Bits[4]
+    unlockFlagOfIgallta: Annotated[str, Bits[4]]
     """Igallta 解锁"""
 
-    unlockFlagOfRrharil: Bits[4]
+    unlockFlagOfRrharil: Annotated[str, Bits[4]]
     """Rrhar'il 解锁"""
 
     flagOfSongRecordKey: Bits
@@ -48,7 +50,7 @@ class gameProgress04:
     (倒霉蛋, 船, Shadow, 心之所向, inferior, DESTRUCTION 3,2,1, Distorted Fate, Cuvism)
     """
 
-    randomVersionUnlocked: Bits[6]
+    randomVersionUnlocked: Annotated[str, Bits[6]]
     """Random 切片解锁"""
 
     chapter8UnlockBegin: Bit
@@ -60,10 +62,10 @@ class gameProgress04:
     chapter8Passed: Bit
     """第八章通过"""
 
-    chapter8SongUnlocked: Bits[6]
+    chapter8SongUnlocked: Annotated[str, Bits[6]]
     """第八章各曲目解锁"""
 
-    flagOfSongRecordKeyTakumi: Bits[3]
+    flagOfSongRecordKeyTakumi: Annotated[str, Bits[3]]
     """第四章 Takumi AT 解锁"""
 
 
@@ -95,13 +97,13 @@ class gameProgress03:
     money: Money
     """Data 值"""
 
-    unlockFlagOfSpasmodic: Bits[4]
+    unlockFlagOfSpasmodic: Annotated[str, Bits[4]]
     """Spasmodic 解锁"""
 
-    unlockFlagOfIgallta: Bits[4]
+    unlockFlagOfIgallta: Annotated[str, Bits[4]]
     """Igallta 解锁"""
 
-    unlockFlagOfRrharil: Bits[4]
+    unlockFlagOfRrharil: Annotated[str, Bits[4]]
     """Rrhar'il 解锁"""
 
     flagOfSongRecordKey: Bits
@@ -111,7 +113,7 @@ class gameProgress03:
     (倒霉蛋, 船, Shadow, 心之所向, inferior, DESTRUCTION 3,2,1, Distorted Fate, Cuvism)
     """
 
-    randomVersionUnlocked: Bits[6]
+    randomVersionUnlocked: Annotated[str, Bits[6]]
     """Random 切片解锁"""
 
     chapter8UnlockBegin: Bit
@@ -123,5 +125,5 @@ class gameProgress03:
     chapter8Passed: Bit
     """第八章通过"""
 
-    chapter8SongUnlocked: Bits[6]
+    chapter8SongUnlocked: Annotated[str, Bits[6]]
     """第八章各曲目解锁"""

@@ -42,7 +42,7 @@ async def to_message_chain(message: Message):
     return MessageChain.assign(lst)
 
 
-@bot.on_message((MessageTypes.TEXT, MessageTypes.IMG))
+@bot.on_message()
 async def msg_handler(message: Message):
     if message.channel_type.name == "GROUP":
         target_id = f"{target_group_prefix}|{message.target_id}"

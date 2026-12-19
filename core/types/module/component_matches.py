@@ -1,15 +1,18 @@
 from copy import deepcopy
+from typing import Generic, TypeVar
 
 from attrs import define, field
 
 from .component_meta import *
 
+_MetaT = TypeVar("_MetaT", bound=ModuleMeta)
+
 
 @define
-class BaseMatches:
-    set: list[ModuleMeta] = field(factory=list)
+class BaseMatches(Generic[_MetaT]):
+    set: list[_MetaT] = field(factory=list)
 
-    def add(self, meta):
+    def add(self, meta: _MetaT) -> list[_MetaT]:
         self.set.append(meta)
         return self.set
 
@@ -19,9 +22,7 @@ class BaseMatches:
 
 
 @define
-class CommandMatches(BaseMatches):
-    set: list[CommandMeta] = field(factory=list)
-
+class CommandMatches(BaseMatches[CommandMeta]):
     def get(
         self,
         target_from: str | None = None,
@@ -55,9 +56,7 @@ class CommandMatches(BaseMatches):
 
 
 @define
-class RegexMatches(BaseMatches):
-    set: list[RegexMeta] = field(factory=list)
-
+class RegexMatches(BaseMatches[RegexMeta]):
     def get(
         self,
         target_from: str | None = None,
@@ -91,19 +90,17 @@ class RegexMatches(BaseMatches):
 
 
 @define
-class ScheduleMatches(BaseMatches):
-    set: list[ScheduleMeta] = field(factory=list)
+class ScheduleMatches(BaseMatches[ScheduleMeta]):
+    pass
 
 
 @define
-class HookMatches(BaseMatches):
-    set: list[HookMeta] = field(factory=list)
+class HookMatches(BaseMatches[HookMeta]):
+    pass
 
 
 @define
-class EventMatches(BaseMatches):
-    set: list[EventMeta] = field(factory=list)
-
+class EventMatches(BaseMatches[EventMeta]):
     def get(self, target_from: str | None = None) -> list[EventMeta]:
         metas = []
         for meta in self.set:

@@ -83,7 +83,7 @@ class _HTMLAtomParser(HTMLParser):
         self.atoms: list[_HTMLAtom] = []
 
     def handle_starttag(self, tag: str, attrs):
-        self.contexts.append(_HTMLContext(tag, self.get_starttag_text()))
+        self.contexts.append(_HTMLContext(tag, self.get_starttag_text() or ""))
 
     def handle_endtag(self, tag: str):
         for index in range(len(self.contexts) - 1, -1, -1):
@@ -102,7 +102,7 @@ class _HTMLAtomParser(HTMLParser):
         self.atoms.append(_HTMLAtom(f"&#{name};", tuple(self.contexts)))
 
     def handle_startendtag(self, tag: str, attrs):
-        raw = self.get_starttag_text()
+        raw = self.get_starttag_text() or ""
         self.atoms.append(_HTMLAtom(raw, tuple(self.contexts)))
 
 

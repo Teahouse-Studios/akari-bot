@@ -84,12 +84,12 @@ async def _(msg: Bot.MessageSession):
                 I18NContext("core.message.petal.modify", sender=user, add_petal=petal, petal=sender_union_info.petal)
             )
         else:
-            await msg.session_info.sender_union_info.modify_petal(petal)
+            await msg.session_info.require_sender_union_info().modify_petal(petal)
             await msg.finish(
                 I18NContext(
                     "core.message.petal.modify.self",
                     add_petal=petal,
-                    petal=msg.session_info.sender_union_info.petal,
+                    petal=msg.session_info.require_sender_union_info().petal,
                 )
             )
     elif msg.parsed_msg.get("clear", False):
@@ -104,7 +104,7 @@ async def _(msg: Bot.MessageSession):
             await sender_union_info.clear_petal()
             await msg.finish(I18NContext("core.message.petal.clear", sender=user))
         else:
-            await msg.session_info.sender_union_info.clear_petal()
+            await msg.session_info.require_sender_union_info().clear_petal()
             await msg.finish(I18NContext("core.message.petal.clear.self"))
     else:
         if user:
@@ -132,11 +132,12 @@ async def _(msg: Bot.MessageSession, petal: int, count: int, passcode: str):
     ):
         await msg.finish()
     sender_union_info = msg.session_info.sender_union_info
-    if not sender_union_info or not msg.session_info.sender_union_id:
+    sender_id = msg.session_info.sender_id
+    if not sender_union_info or not msg.session_info.sender_union_id or not sender_id:
         await msg.finish()
     if not await cost_petal(msg, petal):
         await msg.finish()
-    bud = await create_bud(msg.session_info.sender_id, msg.session_info.sender_union_id, petal, count, passcode)
+    bud = await create_bud(sender_id, msg.session_info.sender_union_id, petal, count, passcode)
     if bud is None:
         await sender_union_info.modify_petal(petal)
         await msg.finish(I18NContext("core.message.petal.bud.code.exists"))

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 import inspect
 from types import UnionType
-from typing import Any, Literal, TypeVar, get_args
+from typing import Any, Literal, TypeVar, cast, get_args
 
 from core.builtins.config.interface import ALLOWED_TYPES, get_source
 
@@ -107,7 +107,7 @@ def process_config_class(
     }
     namespace.update({"__config_fields__": config_fields, "__init__": __init__, "__repr__": __repr__})
 
-    new_cls = ConfigMeta(cls.__name__, cls.__bases__, namespace)
+    new_cls = cast(type[T], ConfigMeta(cls.__name__, cls.__bases__, namespace))
     new_cls.__module__ = cls.__module__
     new_cls.__qualname__ = cls.__qualname__
     # 缺失键在声明处补写：模板导入后可能立即有业务模块读取其属性，

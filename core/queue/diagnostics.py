@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass
+from typing import Any
 
 import psutil
 
@@ -136,7 +137,7 @@ def summarize_process_usage(
 def usage_payload(
     usages: list[ProcessUsage],
     failures: list[ProcessUnavailable],
-) -> dict[str, list[dict]]:
+) -> dict[str, Any]:
     """把内存占用汇总转为可经 RPC 与 JSON 传递的纯字典。"""
     return {
         "items": [

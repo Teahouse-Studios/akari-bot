@@ -38,7 +38,10 @@ async def _(msg: Bot.MessageSession, keywords: str):
                         i += 1
     if message_str:
         await msg.finish(
-            [Plain("\n".join(message_str)), (I18NContext("threedsdb.message.limited_results") if i >= 10 else None)]
+            [
+                Plain("\n".join(message_str)),
+                *([I18NContext("threedsdb.message.limited_results")] if i >= 10 else []),
+            ]
         )
     else:
         await msg.finish(I18NContext("threedsdb.message.no_results"))

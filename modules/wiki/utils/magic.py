@@ -279,6 +279,8 @@ class MagicRegistry:
                 raise MagicWordError("page_required")
             if node.span == (0, len(expression)):
                 root_call = call
+        if root_call is None:
+            raise MagicWordError("invalid")
         return root_call
 
 

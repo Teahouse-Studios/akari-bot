@@ -8,12 +8,12 @@ import inspect
 import re
 import shutil
 import traceback
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, TypeVar, cast
 
 from core.constants.path import cache_path
 from core.logger import Logger
@@ -65,10 +65,10 @@ class RuntimeResource(Generic[T]):
         if not self.runtime.active:
             raise RuntimeError(f"Module {self.runtime.module_name!r} is not active.")
         if self.initialized:
-            return self.value  # type: ignore[return-value]
+            return cast(T, self.value)
         async with self._lock:
             if self.initialized:
-                return self.value  # type: ignore[return-value]
+                return cast(T, self.value)
             value = self.factory()
             if inspect.isawaitable(value):
                 value = await asyncio.wait_for(value, timeout=self.timeout)
@@ -90,7 +90,7 @@ class RuntimeResource(Generic[T]):
             if close is None:
                 return
             try:
-                result = close(value)
+                result = close(cast(T, value))
                 if inspect.isawaitable(result):
                     await asyncio.wait_for(result, timeout=self.timeout)
             except asyncio.CancelledError:
@@ -224,7 +224,7 @@ class ModuleRuntime:
         if not self.active:
             raise RuntimeError(f"Module {self.module_name!r} is not active.")
         task = asyncio.create_task(
-            awaitable,
+            cast(Coroutine[Any, Any, T], awaitable),
             name=name or f"module:{self.module_name}:g{self.generation}",
         )
         self.tasks.add(task)
@@ -334,7 +334,7 @@ class ModuleRuntimeManager:
         if default_factory is None:
 
             def default_factory() -> T:
-                return default  # type: ignore[return-value]
+                return cast(T, default)
 
         return cls.get_or_create(module_name).get_state(
             name,

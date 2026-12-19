@@ -70,10 +70,12 @@ async def ask_llm(
             ),
         },
     ]
-    ai_persona = session.session_info.sender_union_info.sender_data.get("ai_enable_persona")
+    sender_union_info = session.session_info.sender_union_info
+    sender_data = sender_union_info.sender_data if sender_union_info is not None else {}
+    ai_persona = sender_data.get("ai_enable_persona")
     if ai_persona:
         system_messages.append({"role": "system", "content": PERSONA})
-    custom_instructions = session.session_info.sender_union_info.sender_data.get("ai_custom_instructions")
+    custom_instructions = sender_data.get("ai_custom_instructions")
     if custom_instructions:
         custom_instructions = custom_instructions.replace("<", "&lt;").replace(">", "&gt;")
         system_messages.append(

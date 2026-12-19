@@ -1,4 +1,5 @@
 from collections import defaultdict
+from typing import Any
 
 import orjson
 
@@ -33,7 +34,7 @@ total_list = TotalList()
 
 async def get_bind_info(msg: Bot.MessageSession) -> DivingProberBindInfo:
     bind_info = await DivingProberBindInfo.get_by_sender_id(msg, create=False)
-    if not diving_fish_bind_usable(bind_info):
+    if bind_info is None or not diving_fish_bind_usable(bind_info):
         await msg.finish(
             I18NContext(
                 "maimai.message.user_unbound",
@@ -84,7 +85,7 @@ async def update_cover() -> bool:
 
 async def update_alias() -> bool:
     try:
-        alias_map = defaultdict(lambda: {"song_id": "", "name": "", "alias": set()})
+        alias_map: defaultdict[str, dict[str, Any]] = defaultdict(lambda: {"song_id": "", "name": "", "alias": set()})
         try:
             yuzuchan_data = await get_url("https://www.yuzuchan.moe/api/maimaidx/maimaidxalias", 200, fmt="json")
 
@@ -214,7 +215,7 @@ async def get_record(
     payload = payload or {}
     mai_cache_path = cache_path / "maimai-record"
     mai_cache_path.mkdir(parents=True, exist_ok=True)
-    cache_dir = mai_cache_path / f"{msg.session_info.sender_id.replace('|', '_')}_maimaidx_record.json"
+    cache_dir = mai_cache_path / f"{(msg.session_info.sender_id or '').replace('|', '_')}_maimaidx_record.json"
     url = "https://www.diving-fish.com/api/maimaidxprober/query/player"
     try:
         data = await post_url(
@@ -257,14 +258,14 @@ async def get_song_record(
     msg: Bot.MessageSession,
     sid: str | list[str],
     use_cache: bool = True,
-) -> str | None:
+) -> dict | None:
     if pick_source(msg, GAME_MAIMAI) == SOURCE_LXNS:
         return await get_song_record_lx(msg, sid, use_cache)
     if DF_OAUTH_ENABLED:
         bind_info = await get_bind_info(msg)
         mai_cache_path = cache_path / "maimai-record"
         mai_cache_path.mkdir(parents=True, exist_ok=True)
-        cache_dir = mai_cache_path / f"{msg.session_info.sender_id.replace('|', '_')}_maimaidx_song_record.json"
+        cache_dir = mai_cache_path / f"{(msg.session_info.sender_id or '').replace('|', '_')}_maimaidx_song_record.json"
         url = "https://www.diving-fish.com/api/maimaidxprober/player/record"
         try:
             data = await request_player_data(bind_info, url, method="POST", data={"music_id": sid})
@@ -315,7 +316,9 @@ async def get_total_record(
         bind_info = await get_bind_info(msg)
         mai_cache_path = cache_path / "maimai-record"
         mai_cache_path.mkdir(parents=True, exist_ok=True)
-        cache_dir = mai_cache_path / f"{msg.session_info.sender_id.replace('|', '_')}_maimaidx_total_record.json"
+        cache_dir = (
+            mai_cache_path / f"{(msg.session_info.sender_id or '').replace('|', '_')}_maimaidx_total_record.json"
+        )
         url = "https://www.diving-fish.com/api/maimaidxprober/player/records"
         try:
             data = await request_player_data(bind_info, url)
@@ -352,7 +355,7 @@ async def get_total_record(
         raise ConfigValueError("{I18N:error.config.secret.not_found}")
 
 
-async def get_plate(msg: Bot.MessageSession, payload: dict, version: str, use_cache: bool = True) -> dict | None:
+async def get_plate(msg: Bot.MessageSession, payload: dict, version: str, use_cache: bool = True) -> dict:
     if pick_source(msg, GAME_MAIMAI) == SOURCE_LXNS:
         return await get_plate_lx(msg, payload, version, use_cache)
     # OAuth 下查询对象由令牌决定，此处的载荷只用于携带版本列表。
@@ -361,7 +364,9 @@ async def get_plate(msg: Bot.MessageSession, payload: dict, version: str, use_ca
         version = "舞" if version == "覇" else version  # “覇者”属于舞代
         mai_cache_path = cache_path / "maimai-record"
         mai_cache_path.mkdir(parents=True, exist_ok=True)
-        cache_dir = mai_cache_path / f"{msg.session_info.sender_id.replace('|', '_')}_maimaidx_plate_{version}.json"
+        cache_dir = (
+            mai_cache_path / f"{(msg.session_info.sender_id or '').replace('|', '_')}_maimaidx_plate_{version}.json"
+        )
         url = "https://www.diving-fish.com/api/maimaidxprober/player/plate"
         try:
             data = await request_player_data(

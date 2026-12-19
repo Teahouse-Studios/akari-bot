@@ -139,7 +139,7 @@ def _dump_root(root_id: str, path: Path) -> dict:
     }
 
 
-def _validate_name(name: str) -> str:
+def _validate_name(name: object) -> str:
     if (
         not isinstance(name, str)
         or not name
@@ -290,7 +290,7 @@ def _upload_entry(root_id: str, relative: str, filename: str, content: bytes, ip
     }
 
 
-def _create_entry(root_id: str, relative: str, name: str, entry_type: str, ip: str) -> dict:
+def _create_entry(root_id: str, relative: str, name: object, entry_type: str, ip: str) -> dict:
     name = _validate_name(name)
     root_path = _resolve_root(root_id)
     parent = _resolve_path(root_path, relative)
@@ -314,7 +314,7 @@ def _create_entry(root_id: str, relative: str, name: str, entry_type: str, ip: s
     }
 
 
-def _rename_entry(root_id: str, relative: str, new_name: str, ip: str) -> dict:
+def _rename_entry(root_id: str, relative: str, new_name: object, ip: str) -> dict:
     new_name = _validate_name(new_name)
     root_path = _resolve_root(root_id)
     source = _resolve_path(root_path, relative)

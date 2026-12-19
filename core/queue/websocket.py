@@ -9,7 +9,7 @@ import math
 import socket
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -21,7 +21,7 @@ from httpx_ws import AsyncWebSocketSession, WebSocketDisconnect, aconnect_ws
 
 from .errors import RpcProtocolError, RpcTimeoutError, RpcUnavailableError
 from .peer import PeerIdentity, PeerRecord, PeerRegistryBase, PeerSelector, PeerState
-from .transport import MAX_RPC_TRACEBACK_LENGTH, BatchSendResult, PROTOCOL_VERSION, RpcRequest, RpcResponse
+from .transport import MAX_RPC_TRACEBACK_LENGTH, BatchSendResult, JsonValue, PROTOCOL_VERSION, RpcRequest, RpcResponse
 
 
 _PEER_STATES = frozenset({"starting", "ready", "maintenance", "draining", "stopped"})
@@ -113,9 +113,7 @@ class WebSocketSettings:
 
     @property
     def bind_host(self) -> str:
-        host = urlparse(self.url).hostname
-        assert host is not None
-        return host
+        return cast(str, urlparse(self.url).hostname)
 
     @property
     def bind_port(self) -> int:
@@ -388,9 +386,11 @@ def _fit_error_response(response: RpcResponse, max_bytes: int) -> RpcResponse:
     if _response_frame_fits(response, max_bytes):
         return response
     envelope = response.envelope
-    if not isinstance(envelope, dict) or not isinstance(envelope.get("error"), dict):
+    if not isinstance(envelope, dict):
         return response
-    error = envelope["error"]
+    error = envelope.get("error")
+    if not isinstance(error, dict):
+        return response
     diagnostic_keys = {"traceback", "caller_traceback", "remote_traceback"}
     compact_error = {key: value for key, value in error.items() if key not in diagnostic_keys}
     compact_envelope = {**envelope, "error": compact_error}
@@ -558,7 +558,6 @@ class WebSocketHub:
                 ws_max_size=self.settings.max_message_bytes,
             )
             self._server = uvicorn.Server(config)
-            self._server.install_signal_handlers = lambda: None
             self._server_task = asyncio.create_task(
                 self._server.serve(sockets=[listen_socket]), name="jobqueue-websocket-hub-server"
             )
@@ -641,7 +640,7 @@ class WebSocketHub:
         return expired
 
     def _expire_deliveries_locked(self, now: float) -> None:
-        envelope = {
+        envelope: JsonValue = {
             "rpc": PROTOCOL_VERSION,
             "error": {
                 "code": "timeout",
@@ -700,7 +699,7 @@ class WebSocketHub:
         asyncio.create_task(close(), name=f"jobqueue-websocket-overload:{connection.peer_id}")
 
     def _fail_target_deliveries_locked(self, peer_id: str, message: str) -> None:
-        envelope = {
+        envelope: JsonValue = {
             "rpc": PROTOCOL_VERSION,
             "error": {"code": "unavailable", "type": "RpcUnavailableError", "message": message},
         }

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime, UTC
 from decimal import Decimal, ROUND_HALF_UP
@@ -265,7 +265,7 @@ class MessageSession:
         outgoing_payload = OutgoingPayload(chain=chain, quote=quote)
         stop_send = await dispatch_outgoing_before_send(self, outgoing_payload)
         if isinstance(stop_send, Stop):
-            return cast(FinishedSession, FinishedSession(self.session_info, []))
+            return FinishedSession(self.session_info, [])
         chain = outgoing_payload.chain
         quote = outgoing_payload.quote
 
@@ -500,7 +500,10 @@ class MessageSession:
         return return_val
 
     def as_display(
-        self, text_only: bool = False, element_filter: tuple[MessageElement, ...] | None = None, connector: str = "\n"
+        self,
+        text_only: bool = False,
+        element_filter: tuple[type[MessageElement], ...] | None = None,
+        connector: str = "\n",
     ) -> str:
         """
         用于将消息转换为一般文本格式。
@@ -510,7 +513,10 @@ class MessageSession:
         :param connector: 元素之间的连接符。（默认为换行）
         :return: 转换后的字符串。
         """
-        return self.session_info.messages.to_str(text_only, element_filter=element_filter, connector=connector)
+        messages = self.session_info.messages
+        if messages is None:
+            return ""
+        return messages.to_str(text_only, element_filter=element_filter, connector=connector)
 
     async def delete(self, reason: str | None = None):
         """
@@ -518,7 +524,7 @@ class MessageSession:
 
         :param reason: 删除原因（可选）
         """
-        await PlatformAPI.delete_message.submit(self.session_info, self.session_info.message_id, reason)
+        await PlatformAPI.delete_message.submit(self.session_info, cast(str, self.session_info.message_id), reason)
 
     async def restrict_member(
         self,
@@ -611,7 +617,7 @@ class MessageSession:
         :param emoji: 反应内容（如表情符号、Unicode 字符等）
         :return: 平台返回的反应结果
         """
-        return await PlatformAPI.add_reaction(self.session_info, self.session_info.message_id, emoji)
+        return await PlatformAPI.add_reaction(self.session_info, cast(str, self.session_info.message_id), emoji)
 
     async def remove_reaction(self, emoji: str) -> Any:
         """
@@ -620,7 +626,7 @@ class MessageSession:
         :param emoji: 反应内容（如表情符号、Unicode 字符等）
         :return: 平台返回的删除结果
         """
-        return await PlatformAPI.remove_reaction(self.session_info, self.session_info.message_id, emoji)
+        return await PlatformAPI.remove_reaction(self.session_info, cast(str, self.session_info.message_id), emoji)
 
     async def check_native_permission(self, user_id: str | None = None) -> bool:
         """用于检查消息用户原本在聊天平台中是否具有管理员权限。
@@ -664,7 +670,7 @@ class MessageSession:
         await PlatformAPI.end_typing(owner.session_info)
 
     @asynccontextmanager
-    async def _typing_paused(self) -> AsyncIterator[None]:
+    async def _typing_paused(self) -> AsyncGenerator[None, None]:
         # 恢复时须沿用最初展示提示的会话；等待取得的回复会话没有对应的平台提示。
         owner = ExecutionLockList.state(self).typing_owner
         if owner is not None:
@@ -741,7 +747,7 @@ class MessageSession:
                 chain.append(Button(self.session_info.locale.t("message.button.yes"), "confirm_yes"))
                 chain.append(Button(self.session_info.locale.t("message.button.no"), "confirm_no"))
 
-            if strict_mode:
+            if token is not None:
                 matcher = _is_confirm_token(token)
             else:
                 matcher = None if consume_any_message else _is_confirmation_message
@@ -759,7 +765,7 @@ class MessageSession:
                 # 而发送 action 的结果尚未回到 Server。
                 send = await self.send_message(chain, quote)
                 if quick_confirm and not strict_mode and not self.session_info.support_button:
-                    await self._add_confirm_reaction(send.message_id)
+                    await self._add_confirm_reaction(cast(str | list[str], send.message_id))
                 await asyncio.wait_for(flag.wait(), timeout=timeout)
             except asyncio.TimeoutError:
                 if send and delete:
@@ -953,16 +959,19 @@ class MessageSession:
 
         :return: 如果用户是超级用户返回 True，否则返回 False
         """
-        return bool(self.session_info.sender_union_info.superuser)
+        sender_union_info = self.session_info.sender_union_info
+        return bool(sender_union_info and sender_union_info.superuser)
 
     async def check_permission(self) -> bool:
         """用于检查消息用户在场景内的权限。
 
         :return: 如果用户拥有管理员权限返回 True，否则返回 False
         """
-        if (
-            self.session_info.sender_union_id in self.session_info.custom_admins
-            or self.session_info.sender_union_info.superuser
+        sender_union_id = self.session_info.sender_union_id
+        sender_union_info = self.session_info.sender_union_info
+        custom_admins = self.session_info.custom_admins or []
+        if (sender_union_id is not None and sender_union_id in custom_admins) or (
+            sender_union_info is not None and sender_union_info.superuser
         ):
             return True
         return await self.check_native_permission()
@@ -1111,13 +1120,15 @@ class FinishedSession:
         :param message_id: 消息 ID，如果是单个值会被转换为列表
         :return: FinishedSession 实例
         """
-        if isinstance(message_id, (int, str)):
+        if isinstance(message_id, int):
+            message_id = [message_id]
+        elif isinstance(message_id, str):
             message_id = [message_id]
         return cls(session, message_id)
 
     async def delete(self):
         """用于删除这条消息。"""
-        await PlatformAPI.delete_message.submit(self.session, self.message_id)
+        await PlatformAPI.delete_message.submit(self.session, cast(str | list[str], self.message_id))
 
     def __str__(self):
         """返回字符串表示"""

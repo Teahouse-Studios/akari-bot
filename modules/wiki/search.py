@@ -31,7 +31,7 @@ async def search_pages(msg: Bot.MessageSession, title: str | list | tuple, use_p
     await finish_if_wiki_blocked(msg, start_wiki)
     if isinstance(title, str):
         title = [title]
-    query_task = {start_wiki: {"query": [], "iw_prefix": ""}}
+    query_task: dict[str, dict] = {start_wiki: {"query": [], "iw_prefix": ""}}
     for t in title:
         if prefix and use_prefix:
             t = prefix + t

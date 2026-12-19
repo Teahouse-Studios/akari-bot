@@ -98,7 +98,7 @@ async def _():
                                         desc=desc,
                                     ),
                                     Url(link, trusted=True),
-                                    Image(imgb64) if imgb64 else None,
+                                    *([Image(imgb64)] if imgb64 else []),
                                 ]
                             ),
                         )

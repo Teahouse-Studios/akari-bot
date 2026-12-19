@@ -1,5 +1,7 @@
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any, TypeGuard, cast
 from html import escape
 
 from jinja2 import FileSystemLoader, Environment
@@ -40,7 +42,7 @@ class ModuleListEntry:
     unsupported: bool = False
 
 
-def is_module_entry(item) -> bool:
+def is_module_entry(item: object) -> TypeGuard[ModuleListEntry]:
     return all(hasattr(item, field) for field in ("name", "enabled", "subscription", "unsupported"))
 
 
@@ -62,7 +64,7 @@ def get_module_toggle(entry: ModuleListEntry, prefix: str) -> tuple[str, str]:
     return emoji, f"{prefix}{action} {entry.name}"
 
 
-def format_module_entries(entries: list[str | ModuleListEntry]) -> str:
+def format_module_entries(entries: Sequence[str | ModuleListEntry]) -> str:
     rendered = []
     for item in entries:
         if is_module_entry(item):
@@ -70,11 +72,11 @@ def format_module_entries(entries: list[str | ModuleListEntry]) -> str:
             name = f"~~{item.name}~~" if item.unsupported else item.name
             rendered.append(f"{emoji} {name}")
         else:
-            rendered.append(item)
+            rendered.append(str(item))
     return " | ".join(rendered)
 
 
-def has_unsupported_entries(groups: list[tuple[str, list[str | ModuleListEntry]]]) -> bool:
+def has_unsupported_entries(groups: Sequence[tuple[str, Sequence[str | ModuleListEntry]]]) -> bool:
     return any(is_module_entry(item) and item.unsupported for _, entries in groups for item in entries)
 
 
@@ -131,7 +133,9 @@ def should_use_markdown_table(msg: Bot.MessageSession, force_image: bool = False
     return not force_image and not force_legacy and msg.session_info.support_markdown_extension
 
 
-def build_clickable_modules(msg: Bot.MessageSession, groups: list[tuple[str, list[str | ModuleListEntry]]]) -> list:
+def build_clickable_modules(
+    msg: Bot.MessageSession, groups: Sequence[tuple[str, Sequence[str | ModuleListEntry]]]
+) -> list:
     """把若干组模块名构造成可点击的消息链片段。
 
     :param msg: 消息会话。
@@ -156,7 +160,7 @@ def build_clickable_modules(msg: Bot.MessageSession, groups: list[tuple[str, lis
                 if item.unsupported:
                     parts.append(Plain("~~", disable_joke=True))
             else:
-                parts.append(ActionText(f"{prefix}help {item}", show=item))
+                parts.append(ActionText(f"{prefix}help {item}", show=str(item)))
     return parts
 
 
@@ -170,7 +174,7 @@ def end_inline_run(chain: MessageChain) -> None:
 
 def build_module_table(
     msg: Bot.MessageSession,
-    groups: list[tuple[str, list[str | ModuleListEntry]]],
+    groups: Sequence[tuple[str, Sequence[str | ModuleListEntry]]],
     include_help_header: bool = False,
     permission: str = "user",
 ) -> list:
@@ -184,8 +188,8 @@ def build_module_table(
     """
     locale = msg.session_info.locale
     prefix = msg.session_info.prefixes[0]
-    groups = [(title_key, locale.t(title_key), names) for title_key, names in groups if names]
-    if not groups:
+    translated_groups = [(title_key, locale.t(title_key), names) for title_key, names in groups if names]
+    if not translated_groups:
         return []
 
     legend_keys = {
@@ -200,10 +204,12 @@ def build_module_table(
     }
     legends = {
         title_key: [locale.t(key) for key in legend_keys[title_key]]
-        for title_key, _, names in groups
+        for title_key, _, names in translated_groups
         if title_key in legend_keys and any(is_module_entry(item) for item in names)
     }
-    columns = resolve_table_columns([len(names) for _, _, names in groups], separators=len(groups) - 1)
+    columns = resolve_table_columns(
+        [len(names) for _, _, names in translated_groups], separators=len(translated_groups) - 1
+    )
     if legends:
         columns = max(columns, 3)
     if include_help_header:
@@ -244,12 +250,12 @@ def build_module_table(
         pending = (
             f" | {escape_table_cell(permission_text)} |{header_blanks}\n"
             f"|{'---|' * columns}\n"
-            f"{group_header(groups[0][0], groups[0][1])}"
+            f"{group_header(translated_groups[0][0], translated_groups[0][1])}"
         )
     else:
-        pending = f"{group_header(groups[0][0], groups[0][1])}|{'---|' * columns}\n"
+        pending = f"{group_header(translated_groups[0][0], translated_groups[0][1])}|{'---|' * columns}\n"
 
-    for index, (title_key, title, names) in enumerate(groups):
+    for index, (title_key, title, names) in enumerate(translated_groups):
         if index:
             pending += group_header(title_key, title)
         for offset, item in enumerate(names):
@@ -263,7 +269,7 @@ def build_module_table(
                 parts.append(ActionText(f"{prefix}help {item.name}", show=item.name))
                 cell_end = "~~" if item.unsupported else ""
             else:
-                parts.append(ActionText(f"{prefix}help {item}", show=item))
+                parts.append(ActionText(f"{prefix}help {item}", show=str(item)))
                 cell_end = ""
             if offset + 1 == len(names):
                 padding = (columns - (offset + 1) % columns) % columns
@@ -549,7 +555,7 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
             if should_use_markdown_table(msg, force_image, force_legacy):
                 table = build_command_table(msg, help_.return_json_help_doc(), regex_rows)
                 if table:
-                    detail = [
+                    detail: list[Any] = [
                         Plain(
                             get_module_type_display(module_, msg.session_info.locale) + "\n",
                             disable_joke=True,
@@ -618,7 +624,7 @@ async def _(msg: Bot.MessageSession, module: str, img: bool = False, legacy: boo
 
             doc_msg = mdocs + [devs_msg, wiki_msg]
             if doc_msg:
-                await msg.finish(doc_msg)
+                await msg.finish(cast(Any, doc_msg))
             else:
                 await msg.finish(I18NContext("core.help.info.none"))
         else:
@@ -944,7 +950,7 @@ async def help_generator(
             dev_module_list.append(key)
 
     if not show_disabled_modules:
-        module_ = {k: v for k, v in module_.items() if k in target_enabled_list or k in dev_module_list}
+        module_ = {k: v for k, v in module_.items() if k in (target_enabled_list or []) or k in dev_module_list}
 
     if show_base_modules:
         module_list = {**essential, **module_}

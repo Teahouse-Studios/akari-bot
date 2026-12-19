@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any
 
 from bots.milky.client import milky_bot
 from bots.milky.config import MilkyConfig
@@ -169,7 +170,7 @@ async def message_handler(event: dict) -> None:
         return
 
     raw_segments = [segment for segment in (message_field(message, "segments") or []) if isinstance(segment, dict)]
-    segments = list(raw_segments)
+    segments: list[dict[str, Any]] = list(raw_segments)
     at_message = False
     if segments and segments[0].get("type") == "mention":
         mentioned = (segments[0].get("data") or {}).get("user_id")

@@ -15,7 +15,7 @@ async def shutdown(bot) -> None:
 
     requester = getattr(getattr(getattr(bot, "client", None), "gate", None), "requester", None)
     session = getattr(requester, "_cs", None)
-    if session is not None:
+    if session is not None and requester is not None:
         try:
             await session.close()
         except Exception:

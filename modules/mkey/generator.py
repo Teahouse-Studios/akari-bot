@@ -21,6 +21,7 @@ from __future__ import print_function
 
 import struct
 from pathlib import Path
+from typing import Any
 
 from Crypto.Cipher import AES
 from Crypto.Hash import SHA256, HMAC
@@ -33,7 +34,7 @@ from core.utils.timezone import core_today
 
 
 class MkeyGenerator:
-    __props = {
+    __props: dict[str, dict[str, Any]] = {
         "RVL": {
             "traits": ["big-endian"],
             "algorithms": ["v0"],
@@ -364,7 +365,7 @@ class MkeyGenerator:
         if algorithm == "v4" and not aux:
             raise ValueError("v4 attempted, but no auxiliary string (device ID required).")
 
-        if algorithm == "v4" and len(aux) != 16:
+        if algorithm == "v4" and len(aux or "") != 16:
             raise ValueError("v4 attempted, but auxiliary string (device ID) of invalid length.")
 
         if algorithm == "v4":
@@ -389,7 +390,7 @@ class MkeyGenerator:
         if algorithm == "v4":
             inbuf += struct.pack(">I", 1)
 
-            device_id = struct.pack("<Q", int(aux, 16))
+            device_id = struct.pack("<Q", int(aux or "", 16))
             mkey_hmac_seed = device_id + mkey_hmac_key
 
             if self._dbg:

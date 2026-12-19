@@ -58,7 +58,9 @@ async def _(msg: Bot.MessageSession):
 async def _(msg: Bot.MessageSession):
     #  >>> {{Hello World!}}
     #  <<< Hello World!
-    await msg.finish(msg.matched_msg.group(1))
+    matched = msg.matched_msg
+    if isinstance(matched, re.Match):
+        await msg.finish(matched.group(1))
 
 
 @test.regex(r"\[\[(.*?)]]", mode="A")  # re.findall
@@ -66,8 +68,10 @@ async def _(msg: Bot.MessageSession):
     #  >>> [[Hello]] [[World]]
     #  <<< Hello
     #  <<< World
-    for x in msg.matched_msg:
-        await msg.send_message(x)
+    matched = msg.matched_msg
+    if isinstance(matched, tuple):
+        for x in matched:
+            await msg.send_message(x)
 
 
 @test.schedule(IntervalTrigger(seconds=30))
@@ -87,7 +91,9 @@ async def _(msg: Bot.MessageSession):
 async def _(msg: Bot.MessageSession):
     #  >>> <Hello World!>
     #  <<< Hello World!
-    await msg.finish(msg.matched_msg[0])
+    matched = msg.matched_msg
+    if isinstance(matched, tuple):
+        await msg.finish(matched[0])
 
 
 @test.handle(IntervalTrigger(seconds=60))

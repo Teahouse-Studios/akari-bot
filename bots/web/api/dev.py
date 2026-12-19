@@ -229,6 +229,8 @@ if dev_mode:
             if not target_dir.exists():
                 target_dir.mkdir(parents=True, exist_ok=True)
 
+            if not file.filename:
+                raise HTTPException(status_code=400, detail="missing_filename")
             safe_name = Path(file.filename).name
             target_file = target_dir / safe_name
 

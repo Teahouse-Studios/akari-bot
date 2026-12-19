@@ -1,6 +1,7 @@
 import asyncio
 import random
 import re
+from typing import cast
 import time
 from collections import OrderedDict, deque
 from pathlib import Path
@@ -269,7 +270,12 @@ class OneBotContextManager(ContextManager):
 
         else:
             convert_msg_segments = MessageSegment.text("")
-            if quote and session_info.target_from == target_group_prefix and session_info.messages:
+            if (
+                quote
+                and session_info.target_from == target_group_prefix
+                and session_info.messages
+                and session_info.message_id
+            ):
                 convert_msg_segments = MessageSegment.reply(int(session_info.message_id))
 
             count = 0
@@ -697,7 +703,7 @@ class OneBotContextManager(ContextManager):
                                 is_add=True,
                             )
                         elif obi in ["shamrock", "go-cqhttp"] and not _typing_prompt_on_cooldown(
-                            session_info.sender_id
+                            cast(str, session_info.sender_id)
                         ):
                             if obi == "shamrock":
                                 await aiocqhttp_bot.send_group_msg(
@@ -709,7 +715,7 @@ class OneBotContextManager(ContextManager):
                                     group_id=int(session_info.get_common_target_id()),
                                     message=f"[CQ:poke,qq={session_info.get_common_sender_id()}]",
                                 )
-                            _record_typing_prompt(session_info.sender_id)
+                            _record_typing_prompt(cast(str, session_info.sender_id))
                     await flag.wait()
             except TimeoutError:
                 Logger.debug(f"Typing state expired in session: {session_info.session_id}")

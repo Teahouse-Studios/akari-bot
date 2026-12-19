@@ -14,7 +14,8 @@ class WikiLogTargetSetInfo(DBModel):
     union_id = fields.CharField(max_length=512, primary_key=True)
     infos = fields.JSONField(default={})
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}target_set_info"
 
     async def _mutate_infos(self, mutation) -> bool:

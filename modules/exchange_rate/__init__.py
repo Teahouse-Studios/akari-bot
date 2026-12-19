@@ -87,6 +87,8 @@ async def exchange(msg: Bot.MessageSession, base_currency, target_currency, amou
 )
 async def _(msg: Bot.MessageSession):
     matched_msg = msg.matched_msg
+    if not isinstance(matched_msg, re.Match):
+        return
     amount = matched_msg.group(1) if matched_msg.group(1) and is_float(matched_msg.group(1)) else 1
     base = matched_msg.group(2).upper()
     target = matched_msg.group(3).upper()

@@ -154,7 +154,7 @@ def install_tortoise_transaction_compat() -> None:
     TransactionContextPooled.__aenter__ = _cancellation_safe_pooled_aenter
     TransactionContextPooled.__aexit__ = _cancellation_safe_pooled_aexit
     if MySQLClient is not None:
-        MySQLClient.execute_many = _cancellation_safe_mysql_execute_many
+        setattr(MySQLClient, "execute_many", _cancellation_safe_mysql_execute_many)
     _installed = True
 
 

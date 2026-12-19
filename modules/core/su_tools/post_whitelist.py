@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from core.builtins.bot import Bot
 from core.builtins.message.internal import I18NContext
 from core.component import module
@@ -10,7 +12,7 @@ post_whitelist = module(
 
 
 @post_whitelist.command("<group_id> (true|false) {{I18N:core.help.post-whitelist}}")
-async def _(msg: Bot.MessageSession, group_id: str, status: Choice(bool)):
+async def _(msg: Bot.MessageSession, group_id: str, status: Annotated[bool, Choice()]):
     if not group_id.startswith("QQ|Group|"):
         await msg.finish(I18NContext("message.id.invalid.target", target="QQ|Group"))
     target_union_info = await TargetUnionInfo.get_by_target_id(group_id, create=False)

@@ -37,7 +37,6 @@ MessageElement = Union[
     ActionTextElement,
     ButtonElement,
     ButtonFrameElement,
-    None,
 ]
 
 __all__ = ["MessageElement", "MultimediaElement"]

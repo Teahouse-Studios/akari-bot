@@ -3,9 +3,10 @@ import smtplib
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime
-from typing import Awaitable, Callable
+from typing import Any, Awaitable, Callable, cast
 
 from core.builtins.message.chain import Chainable, MessageChain
+from core.builtins.types import MessageElement
 from core.config import BaseConfig, CoreConfig, SMTPConfig, SMTPSecretConfig
 from core.constants.path import assets_path
 from core.exports import exports
@@ -73,10 +74,11 @@ def send_email(subject: str, body: str, timeout: float | None = None) -> None:
         with LOGO_PATH.open("rb") as fp:
             logo_data = fp.read()
 
-        html_part = emailmsg.get_payload()[-1]
+        parts = cast(list[EmailMessage], emailmsg.get_payload())
+        html_part = parts[-1]
         html_part.add_related(logo_data, maintype="image", subtype="png", cid="<akaribot_logo>")
 
-    smtp_kwargs = {} if timeout is None else {"timeout": timeout}
+    smtp_kwargs: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
     if SMTPConfig.smtp_ssl:
         with smtplib.SMTP_SSL(SMTPConfig.smtp_host, int(SMTPConfig.smtp_port), **smtp_kwargs) as server:
             if SMTPConfig.smtp_username:
@@ -95,7 +97,7 @@ def send_email(subject: str, body: str, timeout: float | None = None) -> None:
 
 
 async def send_report(
-    message: Chainable,
+    message: str | list[MessageElement] | MessageElement | MessageChain,
     subject: str,
     body: str | None = None,
     direct_sender: DirectSender | None = None,

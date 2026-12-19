@@ -3,6 +3,7 @@ import logging
 import pkgutil
 import re
 from pathlib import Path
+from typing import cast
 
 import discord
 import filetype
@@ -76,10 +77,17 @@ def load_slashcommands():
 load_slashcommands()
 
 
+def _bot_user_id() -> int:
+    user = discord_bot.user
+    if user is None:
+        raise RuntimeError("Discord bot user is unavailable")
+    return user.id
+
+
 @discord_bot.event
 async def on_member_join(member: discord.Member):
     sender_id = f"{sender_prefix}|{member.id}"
-    if member.id == discord_bot.user.id or sender_id in ignored_sender:
+    if member.id == _bot_user_id() or sender_id in ignored_sender:
         return
 
     await ensure_client_initialized()
@@ -89,7 +97,7 @@ async def on_member_join(member: discord.Member):
 @discord_bot.event
 async def on_member_remove(member: discord.Member):
     sender_id = f"{sender_prefix}|{member.id}"
-    if member.id == discord_bot.user.id or sender_id in ignored_sender:
+    if member.id == _bot_user_id() or sender_id in ignored_sender:
         return
 
     await ensure_client_initialized()
@@ -100,6 +108,8 @@ async def to_message_chain(message: discord.Message):
     lst = [Plain(re.sub(r"<@(.*?)>", rf"{sender_prefix}|\1", message.content))]
     for x in message.attachments:
         d = await download(x.url)
+        if d is None:
+            continue
         if filetype.is_image(d):
             lst.append(Image(d))
         elif filetype.is_audio(d):
@@ -127,7 +137,7 @@ async def on_message(message: discord.Message):
 
     at_message = False
     if match_at := re.match(r"^<@(.*?)>", message.content):
-        if match_at.group(1) == str(discord_bot.user.id):
+        if match_at.group(1) == str(_bot_user_id()):
             at_message = True
             message.content = re.sub(r"<@(.*?)>", "", message.content).strip()
             if not message.content:
@@ -152,7 +162,7 @@ async def on_message(message: discord.Message):
         reply_id=str(reply_id) if reply_id is not None else None,
         messages=msg_chain,
         ctx_slot=ctx_id,
-        bot_id=discord_bot.user.id,
+        bot_id=str(_bot_user_id()),
     )
 
     await Bot.process_message(session, message)
@@ -160,7 +170,7 @@ async def on_message(message: discord.Message):
 
 @discord_bot.event
 async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
-    if payload.user_id == discord_bot.user.id:
+    if payload.user_id == _bot_user_id():
         return
     Logger.debug(payload)
     sender_id = f"{sender_prefix}|{payload.user_id}"
@@ -172,12 +182,14 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
         target_from = target_dm_channel_prefix
     target_id = f"{target_from}|{payload.channel_id}"
     try:
-        origin_message = await channel.fetch_message(payload.message_id)
+        origin_message = await cast(discord.abc.Messageable, channel).fetch_message(payload.message_id)
     except Exception:
         Logger.exception(f"Failed to fetch Discord reaction origin message {payload.message_id}: ")
         origin_message = None
     user = payload.member or await discord_bot.fetch_user(payload.user_id)
-    context = DiscordReactionContext(channel=channel, user=user, message=origin_message, emoji=payload.emoji)
+    context = DiscordReactionContext(
+        channel=cast(discord.abc.Messageable, channel), user=user, message=origin_message, emoji=payload.emoji
+    )
     await ensure_client_initialized()
     session = await SessionInfo.assign(
         target_id=target_id,
@@ -189,7 +201,7 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
         reply_id=str(payload.message_id),
         messages=MessageChain.assign([Plain(payload.emoji.name)]),
         ctx_slot=ctx_id,
-        bot_id=discord_bot.user.id,
+        bot_id=str(_bot_user_id()),
     )
     await Bot.process_message(session, context)
 

@@ -62,7 +62,7 @@ class Tester:
         self._entries.append(entry_meta)
 
         try:
-            if asyncio.iscoroutinefunction(func):
+            if inspect.iscoroutinefunction(func):
                 result = await func()
             else:
                 result = func()

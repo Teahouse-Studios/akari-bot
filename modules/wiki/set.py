@@ -1,3 +1,5 @@
+from typing import Annotated
+
 import orjson
 
 from core.builtins.bot import Bot
@@ -19,7 +21,7 @@ wiki_allowlist_url = WikiConfig.wiki_allowlist_url
 
 
 @wiki.command("render (button|auto|off) {{I18N:wiki.help.render}}", required_admin=True)
-async def _(msg: Bot.MessageSession, mode: Choice(str)):
+async def _(msg: Bot.MessageSession, mode: Annotated[str, Choice()]):
     if await msg.session_info.target_union_info.edit_target_data(WIKI_RENDER_MODE_KEY, mode):
         await msg.finish(I18NContext(f"wiki.message.render.{mode}"))
     await msg.finish(I18NContext("message.failed"))
@@ -30,7 +32,7 @@ async def _(msg: Bot.MessageSession, mode: Choice(str)):
     required_admin=True,
     available_for=["QQBot|Group", "QQBot|C2C"],
 )
-async def _(msg: Bot.MessageSession, mode: Choice(str)):
+async def _(msg: Bot.MessageSession, mode: Annotated[str, Choice()]):
     if await msg.session_info.target_union_info.edit_target_data(WIKI_MESSAGE_STYLE_KEY, mode):
         await msg.finish(I18NContext(f"wiki.message.style.{mode}"))
     await msg.finish(I18NContext("message.failed"))
@@ -69,7 +71,7 @@ async def _(msg: Bot.MessageSession, wikiurl: str):
             I18NContext("wiki.message.error.info"),
             Plain(check.message) if check.message != "" else None,
         ]
-        await msg.finish(MessageChain.assign(prompts))
+        await msg.finish(MessageChain.assign([prompt for prompt in prompts if prompt is not None]))
 
 
 @wiki.command("iw add <interwiki> <wikiurl> {{I18N:wiki.help.iw.add}}", required_admin=True)
@@ -104,7 +106,7 @@ async def _(msg: Bot.MessageSession, interwiki: str, wikiurl: str):
             I18NContext("wiki.message.error.info"),
             Plain(check.message) if check.message != "" else None,
         ]
-        await msg.finish(MessageChain.assign(prompts))
+        await msg.finish(MessageChain.assign([prompt for prompt in prompts if prompt is not None]))
 
 
 @wiki.command("iw remove <interwiki> {{I18N:wiki.help.iw.remove}}", required_admin=True)
@@ -263,7 +265,7 @@ async def _(msg: Bot.MessageSession):
 
 
 @wiki.command("redlink (true|false) {{I18N:wiki.help.redlink}}", required_admin=True)
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
     target = msg.session_info.target_union_info
     await target.edit_target_data("wiki_redlink", status)
     await msg.finish(I18NContext("wiki.message.redlink.enable" if status else "wiki.message.redlink.disable"))

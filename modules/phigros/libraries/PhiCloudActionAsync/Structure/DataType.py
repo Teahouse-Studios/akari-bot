@@ -1,7 +1,7 @@
 # ----------------------- 导入 -----------------------
 import ast
 from struct import unpack, pack
-from typing import Any, Dict, Optional, Union
+from typing import Annotated, Any, Dict, Optional, Union, get_args, get_origin
 
 from ..logger import logger
 
@@ -14,6 +14,14 @@ class dataTypeAbstract:
 
     @staticmethod
     def write(data: bytearray, value): ...
+
+
+def _resolve_field_type(annotation):
+    if get_origin(annotation) is Annotated:
+        for metadata in get_args(annotation)[1:]:
+            if isinstance(metadata, dataTypeAbstract):
+                return metadata
+    return annotation
 
 
 class Bit:
@@ -65,8 +73,7 @@ class Bits(dataTypeAbstract):
         data.append(byte)
         return data
 
-    @staticmethod
-    def __class_getitem__(key: int):
+    def __class_getitem__(cls, key: int):
         return _Bits(key)
 
 
@@ -105,7 +112,7 @@ class Byte(dataTypeAbstract):
     """一个字节 (1 字节)"""
 
     @staticmethod
-    def read(data: bytes, pos: int):
+    def read(data: bytes | bytearray, pos: int):
         """读取一个字节的数据 (1 字节)"""
         return data[pos], pos + 1
 
@@ -366,7 +373,7 @@ class Reader:
         """反序列化存档数据的操作类"""
         self.data = data
         self.pos = pos
-        self.bit_read = [bytes(), False, 0]
+        self.bit_read: list[Any] = [bytes(), False, 0]
 
         self.read_dict = {}
 
@@ -398,7 +405,7 @@ class Reader:
                 if not __debug__:
                     print(key, type_obj)
 
-                self.read_dict[key] = self.type_read(type_obj)
+                self.read_dict[key] = self.type_read(_resolve_field_type(type_obj))
 
                 if not __debug__:
                     print(key, getattr(obj, key))
@@ -465,7 +472,7 @@ class Writer:
                 if not __debug__:
                     print(key, type_obj)
 
-                self.type_write(type_obj, data[key])
+                self.type_write(_resolve_field_type(type_obj), data[key])
 
                 if not __debug__:
                     print(key, getattr(obj, key))

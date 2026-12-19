@@ -11,7 +11,7 @@ from copy import deepcopy
 from datetime import datetime, UTC
 from enum import Enum
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, Self, cast
 from urllib import parse
 
 import httpx
@@ -29,19 +29,11 @@ from core.utils.timezone import core_offset_text, core_tz
 
 if TYPE_CHECKING:
     from core.builtins.session.info import SessionInfo
+    from core.builtins.types import MessageElement
 
 
 class BaseElement:
     """消息元素基类。"""
-
-    @classmethod
-    def __name__(cls):
-        """
-        获取元素类名。
-
-        :return: 类的名称字符串
-        """
-        return cls.__name__
 
     def kecode(self):
         """转换为 KE 码格式（AkariBot 特定的消息格式）。
@@ -69,7 +61,7 @@ class PlainElement(BaseElement):
     allow_parse: bool = True
 
     @classmethod
-    def assign(cls, *texts: Any, disable_joke: bool = False, allow_parse: bool = True):
+    def assign(cls, *texts: Any, disable_joke: bool = False, allow_parse: bool = True) -> Self:
         """创建纯文本元素的工厂方法。
 
         :param texts: 文本内容（支持多个参数），每个参数会被转换为字符串并拼接
@@ -203,7 +195,9 @@ class URLElement(BaseElement):
     md_format_name: str | None = None
 
     @classmethod
-    def assign(cls, url: str, trusted: bool | None = None, md_format: bool = False, md_format_name: str | None = None):
+    def assign(
+        cls, url: str, trusted: bool | None = None, md_format: bool = False, md_format_name: str | None = None
+    ) -> Self:
         """创建 URL 元素的工厂方法。
 
         :param url: URL 地址
@@ -316,7 +310,7 @@ class FormattedTimeElement(BaseElement):
         time: bool = True,
         seconds: bool = True,
         timezone: bool = True,
-    ):
+    ) -> Self:
         """
         创建格式化时间元素的工厂方法。
 
@@ -358,7 +352,7 @@ class I18NContextElement(BaseElement):
         locale_failed_prompt: bool = True,
         disable_joke: bool = False,
         **kwargs: Any,
-    ):
+    ) -> Self:
         """
         创建多语言消息元素的工厂方法。
 
@@ -433,7 +427,7 @@ class ImageElement(BaseElement):
         headers: dict[str, Any] | None = None,
         max_h: int | None = None,
         allow_split: bool = True,
-    ):
+    ) -> Self:
         """创建图片元素的工厂方法。
 
         :param path: 图片来源，可以是：
@@ -612,7 +606,7 @@ class AudioElement(BaseElement):
     path: str
 
     @classmethod
-    def assign(cls, path: str | Path):
+    def assign(cls, path: str | Path) -> Self:
         """
         创建语音元素的工厂方法。
 
@@ -637,7 +631,7 @@ class VideoElement(BaseElement):
     path: str
 
     @classmethod
-    def assign(cls, path: str | Path):
+    def assign(cls, path: str | Path) -> Self:
         """
         创建语音元素的工厂方法。
 
@@ -663,7 +657,7 @@ class MentionElement(BaseElement):
     id: str
 
     @classmethod
-    def assign(cls, user_id: str):
+    def assign(cls, user_id: str) -> Self:
         """
         创建提及元素的工厂方法。
 
@@ -698,7 +692,7 @@ class CardElement(BaseElement):
         description: str | None = None,
         url: str | None = None,
         pic_url: str | None = None,
-    ):
+    ) -> Self:
         """创建图文卡片消息。"""
         return deepcopy(
             cls(
@@ -723,9 +717,9 @@ class CardElement(BaseElement):
         }
         return {"type": "tuwen", "content": content}
 
-    def to_message_chain(self) -> list[BaseElement]:
+    def to_message_chain(self) -> list[MessageElement]:
         """在不支持卡片的平台上转换为可读消息。"""
-        values: list[BaseElement] = [
+        values: list[MessageElement] = [
             PlainElement.assign(text, disable_joke=True) for text in (self.title, self.description) if text
         ]
         if self.url:
@@ -797,7 +791,7 @@ class ActionTextElement(BaseElement):
         reference: bool = False,
         show_on_fallback: bool = True,
         quote_on_fallback: bool = False,
-    ):
+    ) -> Self:
         """
         创建指令操作元素的工厂方法。
 
@@ -839,10 +833,11 @@ class ActionTextElement(BaseElement):
         :return: 降级后的纯文本元素
         """
         resolved = self.resolve(session_info)
-        text = resolved.text.text
+        # resolve() 保证内层元素均为纯文本
+        text = cast(PlainElement, resolved.text).text
         if self.quote_on_fallback:
             text = session_info.locale.t("message.quotes", msg=text) if session_info else f'"{text}"'
-        show = resolved.show.text if (resolved.show and self.show_on_fallback) else ""
+        show = cast(PlainElement, resolved.show).text if (resolved.show and self.show_on_fallback) else ""
         if not show:
             return PlainElement.assign(text)
         if session_info:
@@ -855,9 +850,10 @@ class ActionTextElement(BaseElement):
         :return: KE 码格式的字符串
         """
         resolved = self.resolve()
-        params = [f"text={parse.quote(resolved.text.text, safe='')}"]
+        # resolve() 保证内层元素均为纯文本
+        params = [f"text={parse.quote(cast(PlainElement, resolved.text).text, safe='')}"]
         if resolved.show is not None:
-            params.append(f"show={parse.quote(resolved.show.text, safe='')}")
+            params.append(f"show={parse.quote(cast(PlainElement, resolved.show).text, safe='')}")
         params.append(f"reference={1 if self.reference else 0}")
         # 仅在非默认时写出，避免既有 KE 码平白变长
         if not self.show_on_fallback:
@@ -975,7 +971,7 @@ class ButtonElement(BaseElement):
         permission: ButtonPermission | str | bool | None = ButtonPermission.OWNER,
         click_limit: int | None = 1,
         small: bool = True,
-    ):
+    ) -> Self:
         """创建单个按钮，show 为展示文本，value 为点击数据，permission 可设为 ``"all"``。"""
         payload = ButtonPayload.parse(value, reply_id, permission, click_limit)
         return deepcopy(
@@ -1021,7 +1017,7 @@ class ButtonRows:
     buttons: list[ButtonElement]
 
     @classmethod
-    def assign(cls, buttons: list[ButtonElement] | None = None):
+    def assign(cls, buttons: list[ButtonElement] | None = None) -> Self:
         """使用单个按钮元素组成一行。"""
         normalized = []
         for button in buttons or []:
@@ -1038,7 +1034,7 @@ class ButtonFrameElement(BaseElement):
     rows: list[ButtonRows]
 
     @classmethod
-    def assign(cls, rows: list[ButtonRows] | None = None):
+    def assign(cls, rows: list[ButtonRows] | None = None) -> Self:
         """使用按钮行组成完整按钮区域。"""
         normalized = []
         for row in rows or []:
@@ -1085,7 +1081,7 @@ class EmbedFieldElement(BaseElement):
     inline: bool = False
 
     @classmethod
-    def assign(cls, name: str, value: str, inline: bool = False):
+    def assign(cls, name: str, value: str, inline: bool = False) -> Self:
         """
         创建 Embed 字段的工厂方法。
 
@@ -1133,7 +1129,7 @@ class EmbedElement(BaseElement):
         author: str | None = None,
         footer: str | None = None,
         fields: list[EmbedFieldElement] | None = None,
-    ):
+    ) -> Self:
         """
         创建 Embed 消息的工厂方法。
 
@@ -1225,7 +1221,7 @@ class RawElement(BaseElement):
     value: str
 
     @classmethod
-    def assign(cls, value: str):
+    def assign(cls, value: str) -> Self:
         """
         创建原始元素的工厂方法。
 

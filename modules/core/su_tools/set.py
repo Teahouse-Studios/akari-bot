@@ -93,10 +93,14 @@ async def _(msg: Bot.MessageSession, target: str):
                 v = True
             elif v.lower() == "false":
                 v = False
+        if not isinstance(k, str):
+            await msg.finish(I18NContext("message.failed"))
         await target_union_info.edit_target_data(k, v)
         await msg.finish(I18NContext("core.message.set.option.edit.success", k=k, v=v))
     elif "delete" in msg.parsed_msg:
         k = msg.parsed_msg.get("<k>")
+        if not isinstance(k, str):
+            await msg.finish(I18NContext("message.failed"))
         await target_union_info.edit_target_data(k, None)
         await msg.finish(I18NContext("message.success"))
 
@@ -136,9 +140,13 @@ async def _(msg: Bot.MessageSession, user: str):
                 v = True
             elif v.lower() == "false":
                 v = False
+        if not isinstance(k, str):
+            await msg.finish(I18NContext("message.failed"))
         await sender_union_info.edit_sender_data(k, v)
         await msg.finish(I18NContext("core.message.set.option.edit.success", k=k, v=v))
     elif "delete" in msg.parsed_msg:
         k = msg.parsed_msg.get("<k>")
+        if not isinstance(k, str):
+            await msg.finish(I18NContext("message.failed"))
         await sender_union_info.edit_sender_data(k, None)
         await msg.finish(I18NContext("message.success"))

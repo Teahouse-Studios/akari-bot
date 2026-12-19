@@ -46,7 +46,8 @@ def pick_source(msg: Bot.MessageSession, game: str) -> str:
     :param game: 游戏标识，取值见 `GAME_*`。
     :return: `SOURCE_DIVING_FISH` 或 `SOURCE_LXNS`。
     """
-    sender_data = msg.session_info.sender_union_info.sender_data or {}
+    sender_union_info = msg.session_info.sender_union_info
+    sender_data = sender_union_info.sender_data if sender_union_info is not None else {}
     for key in SOURCE_KEYS[game]:
         source = sender_data.get(key)
         if source in (SOURCE_DIVING_FISH, SOURCE_LXNS):
@@ -55,7 +56,10 @@ def pick_source(msg: Bot.MessageSession, game: str) -> str:
 
 
 async def set_source(msg: Bot.MessageSession, game: str, source: str) -> bool:
-    return await msg.session_info.sender_union_info.edit_sender_data(SOURCE_KEYS[game][0], source)
+    sender_union_info = msg.session_info.sender_union_info
+    if sender_union_info is None:
+        return False
+    return await sender_union_info.edit_sender_data(SOURCE_KEYS[game][0], source)
 
 
 def toggle_source(current: str) -> str:

@@ -241,7 +241,7 @@ def encryptSave(save_dict: Dict[str, Any]):
         reader = Writer()
         value = reader.buildStructure(structure_list[key], save_dict[key])
 
-        save_dict[key] = file_head[key] + encrypt(value)
+        save_dict[key] = file_head[key] + encrypt(bytes(value))
 
     return save_dict
 

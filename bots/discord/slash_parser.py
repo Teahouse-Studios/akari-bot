@@ -15,27 +15,42 @@ async def ctx_to_session(ctx: discord.ApplicationContext | discord.AutocompleteC
     await ensure_client_initialized()
     target_from = target_channel_prefix
     if isinstance(ctx, discord.ApplicationContext):
-        if isinstance(ctx.channel, discord.DMChannel):
+        channel = ctx.channel
+        if channel is None:
+            raise ValueError("Discord slash context has no channel.")
+        if isinstance(channel, discord.DMChannel):
             target_from = target_dm_channel_prefix
-        target_id = f"{target_from}|{ctx.channel.id}"
-        sender_id = f"{sender_prefix}|{ctx.author.id}"
+        target_id = f"{target_from}|{channel.id}"
+        author = ctx.author
+        if author is None:
+            raise ValueError("Discord slash context has no author.")
+        sender_id = f"{sender_prefix}|{author.id}"
+        sender_name = author.name
     else:
-        if isinstance(ctx.interaction.channel, discord.PartialMessage):
-            target_id = f"{target_dm_channel_prefix}|{ctx.interaction.channel.id}"
+        channel = ctx.interaction.channel
+        if isinstance(channel, discord.PartialMessage):
+            target_id = f"{target_dm_channel_prefix}|{channel.id}"
         else:
             target_id = f"{target_from}|{ctx.interaction.channel_id}"
-        sender_id = f"{sender_prefix}|{ctx.interaction.user.id}"
+        user = ctx.interaction.user
+        if user is None:
+            raise ValueError("Discord interaction has no user.")
+        sender_id = f"{sender_prefix}|{user.id}"
+        sender_name = user.name
     msg_chain = MessageChain.assign(f"/{str(ctx.command).split(' ')[0]} {command}")
+    command_obj = ctx.command
+    if command_obj is None:
+        raise ValueError("Discord slash command is unavailable.")
 
     session = await SessionInfo.assign(
         target_id=target_id,
         sender_id=sender_id,
-        sender_name=(ctx.author.name if isinstance(ctx, discord.ApplicationContext) else ctx.interaction.user.name),
+        sender_name=sender_name,
         target_from=target_from,
         is_private=target_from == target_dm_channel_prefix,
         sender_from=sender_prefix,
         client_name=client_name,
-        message_id=str(ctx.command.id),
+        message_id=str(command_obj.id),
         messages=msg_chain,
         ctx_slot=slash_ctx_id,
         prefixes=["~", "/"],

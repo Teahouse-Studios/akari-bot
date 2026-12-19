@@ -154,7 +154,8 @@ def preview_document(
     for base in soup.find_all("base"):
         base.decompose()
     for tag in soup.find_all("meta"):
-        if tag.get("http-equiv", "").lower() == "refresh":
+        http_equiv = tag.get("http-equiv")
+        if isinstance(http_equiv, str) and http_equiv.lower() == "refresh":
             tag.decompose()
     head_content = list(soup.head.contents) if soup.head else []
     for noscript in [*soup.find_all("noscript"), *markup.find_all("noscript")]:

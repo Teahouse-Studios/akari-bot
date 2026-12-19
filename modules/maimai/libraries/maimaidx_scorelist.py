@@ -227,7 +227,7 @@ class DrawLevelList:
 
 async def _get_level_process(
     msg: Bot.MessageSession, payload: dict, level: str, goal: str | None = None, use_cache: bool = True
-) -> tuple[dict[str, list[str]], list[tuple[str, int]]]:
+) -> tuple[dict[str, list], list[tuple]]:
     res = await get_total_record(msg, use_cache)
     records: list = res["records"]
 

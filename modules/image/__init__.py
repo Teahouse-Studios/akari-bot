@@ -12,10 +12,12 @@ image = module("image", developers=["OasisAkari"], required_superuser=True)
 
 @image.command("fillwhite ...")  # convert picture with transparent background to white background image
 async def fillwhite(msg: Bot.MessageSession):
-    imgs = [e for e in msg.session_info.messages.values if isinstance(e, ImageElement)]
+    messages = msg.session_info.messages
+    imgs = [e for e in messages.values if isinstance(e, ImageElement)] if messages is not None else []
     if not imgs:
         nm = await msg.wait_next_message(I18NContext("image.fillwhite.send.a.image"))
-        nm_image = [e for e in nm.session_info.messages.values if isinstance(e, ImageElement)]
+        nm_messages = nm.session_info.messages
+        nm_image = [e for e in nm_messages.values if isinstance(e, ImageElement)] if nm_messages is not None else []
         if not nm_image:
             await msg.finish(I18NContext("image.fillwhite.no.image.found"))
         imgs = nm_image

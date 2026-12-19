@@ -1,4 +1,5 @@
 from datetime import timedelta, UTC
+from typing import Any, cast
 
 import matplotlib.pyplot as plt
 from dateutil.relativedelta import relativedelta
@@ -35,9 +36,12 @@ def annotate_points(data_x: list[str], data_y: list[int]) -> None:
     """
     ax = plt.gca()
     annotations = [
-        ax.annotate(y, (x, y), textcoords="offset points", xytext=(0, 10), ha="center") for x, y in zip(data_x, data_y)
+        ax.annotate(str(y), cast(Any, (x, y)), textcoords="offset points", xytext=(0, 10), ha="center")
+        for x, y in zip(data_x, data_y)
     ]
     figure = ax.get_figure()
+    if figure is None:
+        return
     figure.canvas.draw()
 
     axes_height = ax.get_window_extent().height
@@ -118,7 +122,7 @@ async def _(msg: Bot.MessageSession, module: str | None = None):
         plt.ylabel("Counts")
         plt.tick_params(axis="x", labelrotation=45, which="major", labelsize=10)
 
-        plt.gca().yaxis.get_major_locator().set_params(integer=True)
+        cast(Any, plt.gca().yaxis.get_major_locator()).set_params(integer=True)
         annotate_points(data_x, data_y)
         path = f"{random_cache_path()}.png"
         plt.savefig(path)
@@ -162,7 +166,7 @@ async def _(msg: Bot.MessageSession, module: str | None = None):
         plt.ylabel("Counts")
         plt.tick_params(axis="x", labelrotation=45, which="major", labelsize=10)
 
-        plt.gca().yaxis.get_major_locator().set_params(integer=True)
+        cast(Any, plt.gca().yaxis.get_major_locator()).set_params(integer=True)
         annotate_points(data_x, data_y)
         path = f"{random_cache_path()}.png"
         plt.savefig(path)

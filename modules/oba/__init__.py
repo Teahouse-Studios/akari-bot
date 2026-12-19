@@ -4,6 +4,7 @@ import time
 from core.builtins.bot import Bot
 from core.builtins.message.chain import MessageChain
 from core.builtins.message.internal import I18NContext, Image, Plain
+from core.builtins.types import MessageElement
 from core.component import module
 from core.utils.http import get_url
 
@@ -120,7 +121,7 @@ async def _(msg: Bot.MessageSession, rank: int = 1):
     rank_list = await get_url(f"{API}/metric/rank", fmt="json")
     rank = 1 if rank <= 0 else rank
 
-    node_list = []
+    node_list: list[MessageElement] = []
     for i in range(rank - 1, min(rank - 1 + TOP_LIMIT, len(rank_list))):
         node = rank_list[i]
         sponsor = node.get("sponsor")
@@ -166,7 +167,7 @@ async def _(msg: Bot.MessageSession, keyword: str):
 
     match_list = search_cluster(rank_list, "name", keyword)
 
-    node_list = []
+    node_list: list[MessageElement] = []
     for rank, node in match_list:
         sponsor = node.get("sponsor")
         try:

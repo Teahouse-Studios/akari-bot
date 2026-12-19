@@ -1,4 +1,5 @@
 import math
+from typing import Any, cast
 
 from simpleeval import SimpleEval, FunctionNotDefined, NameNotDefined
 
@@ -44,7 +45,7 @@ math_funcs = {
 }
 
 se = SimpleEval()
-se.functions.update(math_funcs)
+se.functions.update(cast(Any, math_funcs))
 
 
 async def process_expression(msg: Bot.MessageSession, expr: str, dc: int | None):

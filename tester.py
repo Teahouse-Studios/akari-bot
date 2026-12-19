@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import tomlkit
+from tomlkit.items import Table
 
 # 引导代码不能放进 core 包：core.tester 等包的 __init__ 会导入配置模板，
 # 而模板在导入期就读取配置项，此时临时配置尚未铺设。
@@ -59,7 +60,9 @@ def _install_test_config() -> Path:
         document = tomlkit.parse(file_path.read_text(encoding="utf-8")) if file_path.is_file() else tomlkit.document()
         if table not in document:
             document[table] = tomlkit.table()
-        document[table][key] = value
+        table_obj = document[table]
+        if isinstance(table_obj, Table):
+            table_obj[key] = value
         file_path.write_text(tomlkit.dumps(document), encoding="utf-8")
 
     os.environ[TEST_CONFIG_PATH_ENV] = str(path)
@@ -630,7 +633,7 @@ async def main(inspect_module=inspect):
                 func_result = await _run_func_test(fn, path)
             except Exception as e:
                 Logger.error(f"main() EXCEPTION running func test {fn.__name__}: {e}")
-                func_result = {"fn": fn, "path": path, "res": {"error": repr(e)}}
+                func_result = FuncTestResult(fn=fn, path=path, res={"error": repr(e)})
             # 每个入口跑完立即汇报，长跑时不必等全部用例结束才有输出。
             _report_func_test(func_result, len(registry) + idx, func_stats)
             Logger.trace(f"main() finished func test: {fn.__name__}")

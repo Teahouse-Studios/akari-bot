@@ -5,6 +5,7 @@ from typing import Any
 import orjson
 
 from core.builtins.bot import Bot
+from core.builtins.message.elements import ActionTextElement
 from core.builtins.message.internal import ActionText, I18NContext
 from core.constants.exceptions import ConfigValueError
 from core.constants.path import cache_path
@@ -158,14 +159,14 @@ def plate_versions(version: str) -> list[str]:
     return []
 
 
-def _rebind_cmd(msg: Bot.MessageSession) -> ActionText:
+def _rebind_cmd(msg: Bot.MessageSession) -> ActionTextElement:
     return ActionText(f"{msg.session_info.prefixes[0]}maimai bind lx")
 
 
 def _cache_file(msg: Bot.MessageSession, name: str):
     cache_dir = cache_path / "maimai-record"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    return cache_dir / f"{msg.session_info.sender_id.replace('|', '_')}_{name}.json"
+    return cache_dir / f"{(msg.session_info.sender_id or '').replace('|', '_')}_{name}.json"
 
 
 async def get_bind_info(msg: Bot.MessageSession) -> LxnsProberBindInfo:

@@ -74,15 +74,22 @@ async def _download_telegram_file(file_path: str | None) -> Path:
     return destination
 
 
+async def _get_bot_user(message: types.Message) -> types.BotFullInfo:
+    bot = message.bot
+    if bot is None:
+        raise RuntimeError("Telegram bot is unavailable")
+    return await bot.me()
+
+
 @dp.message(F.new_chat_members)
 async def member_joined_handler(message: types.Message):
-    bot_user = await message.bot.me()
+    bot_user = await _get_bot_user(message)
     await handle_new_chat_members(message, bot_user.id, ignored_sender)
 
 
 @dp.message(F.left_chat_member)
 async def member_left_handler(message: types.Message):
-    bot_user = await message.bot.me()
+    bot_user = await _get_bot_user(message)
     await handle_left_chat_member(message, bot_user.id, ignored_sender)
 
 
@@ -105,14 +112,14 @@ async def msg_handler(message: types.Message):
     text = message.text or ""
     at_message = False
     entities = message.entities or []
-    bot_user = await message.bot.me()
+    bot_user = await _get_bot_user(message)
     bot_id = bot_user.id
     if is_own_inline_message(message, bot_id):
         at_message = True
     if entities and entities[0].offset == 0:
         first = entities[0]
         if first.type == MessageEntityType.TEXT_MENTION:
-            if first.user.id != bot_id:
+            if first.user is None or first.user.id != bot_id:
                 return
 
             at_message = True
@@ -147,7 +154,7 @@ async def msg_handler(message: types.Message):
         sender_from=sender_prefix,
         client_name=client_name,
         message_id=str(message.message_id),
-        reply_id=reply_id,
+        reply_id=str(reply_id) if reply_id is not None else None,
         messages=msg_chain,
         ctx_slot=ctx_id,
         bot_id=str(bot_id),

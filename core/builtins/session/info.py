@@ -17,7 +17,7 @@ from core.builtins.session.features import Features
 from core.builtins.session.terms import build_term_candidates
 from core.builtins.utils import command_prefix
 from core.config import BaseConfig, CoreConfig
-from core.database.models import TargetUnionInfo, SenderUnionInfo
+from core.database.models import TargetUnionBind, TargetUnionInfo, SenderUnionInfo
 from core.i18n import Locale
 from core.logger import Logger
 from core.utils.session import inject_features
@@ -26,7 +26,7 @@ from core.utils.timezone import core_offset, format_offset, parse_offset
 default_locale = BaseConfig.default_locale
 
 
-async def _none():
+async def _none() -> None:
     return None
 
 
@@ -186,7 +186,8 @@ class SessionInfo:
     support_button: bool = False
     support_markdown_toggle: bool = False
     timestamp: float | None = None
-    session_id: str | None = None
+    # 会话一律经 assign() 建立并分配 session_id；默认值仅用于反序列化等缺省情形。
+    session_id: str = ""
     # 场景 union 由 assign() 解析，解析不出即抛错，故此后必定有值；
     # 用户 union 则不同，没有 sender_id 的会话（如主动推送）本就没有它。
     target_union_info: TargetUnionInfo = field(default=None)
@@ -215,7 +216,7 @@ class SessionInfo:
     platform_prefixes: list[str] = field(factory=list)
     # 主动推送的下一跳场景 ID 列表：本跳发送失败时，由客户端回调服务端改用列表中的下一个场景重发
     next_hops: list[str] = field(factory=list)
-    ctx_slot: int | None = 0
+    ctx_slot: int = 0
     fetch: bool = False
     # 是否为私聊场景。由平台适配器在构造会话时判定，各平台对「私聊」的表达互不相同
     # （QQ 为 Private、Discord 为 DM 频道、QQ 官方分 C2C 与频道私信等），核心不作推断。
@@ -306,7 +307,9 @@ class SessionInfo:
             sender_union_info=sender_union_info,
             target_union_id=target_union_info.union_id,
             sender_union_id=sender_union_info.union_id if sender_union_info else None,
-            target_channel_id=target_union_info.bind.channel_id if target_union_info.bind else 1,
+            target_channel_id=target_union_info.bind.channel_id
+            if isinstance(target_union_info.bind, TargetUnionBind)
+            else 1,
             locale=locale,
             muted=target_union_info.muted,
             bot_name=bot_name,
@@ -373,7 +376,7 @@ class SessionInfo:
         # 并可能绕过原 Union 上的封禁、静音或模块配置。
         if self.sender_id and sender_union_info is None:
             raise ValueError(f"SenderUnionInfo not found for sender_id: {self.sender_id}")
-        if self.target_id and target_union_info is None:
+        if target_union_info is None:
             raise ValueError(f"TargetUnionInfo not found for target_id: {self.target_id}")
         self.sender_union_info = sender_union_info
         self.sender_union_id = sender_union_info.union_id if sender_union_info else None
@@ -406,7 +409,7 @@ class SessionInfo:
             enabled_modules.extend(name for name in related_names if name not in enabled_modules)
         self.enabled_modules = enabled_modules
         bind = self.target_union_info.bind if self.target_union_info else None
-        self.target_channel_id = bind.channel_id if bind else 1
+        self.target_channel_id = bind.channel_id if isinstance(bind, TargetUnionBind) else 1
 
     def get_common_target_id(self) -> str:
         """获取场景的常用 ID。"""
@@ -417,6 +420,12 @@ class SessionInfo:
         if self.sender_id:
             return self.sender_id.split("|")[-1]
         return ""
+
+    def require_sender_union_info(self) -> SenderUnionInfo:
+        """获取当前会话的用户 union 信息；没有用户身份的会话抛出 ValueError。"""
+        if self.sender_union_info is None:
+            raise ValueError("SenderUnionInfo is not available for this session")
+        return self.sender_union_info
 
     @property
     def channel_key(self) -> str:

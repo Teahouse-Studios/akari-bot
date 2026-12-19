@@ -50,7 +50,7 @@ class RegexMeta(ModuleMeta):
     logging: bool = True
     show_typing: bool = True
     text_only: bool = True
-    element_filter: tuple[MessageElement, ...] | None = None
+    element_filter: tuple[type[MessageElement], ...] | None = None
     trigger_once_startup: bool = False
     skip_long_message_confirm: bool = False
     # 注册期编译好的模式，避免每条消息都去 re 模块的全局缓存里查一次

@@ -33,7 +33,7 @@ def _get_bot_id() -> str:
     return str(aiogram_bot.id)
 
 
-async def handle_button_callback(callback: types.CallbackQuery, ctx_slot: int | None = None) -> None:
+async def handle_button_callback(callback: types.CallbackQuery, ctx_slot: int = 0) -> None:
     """处理 Telegram 按钮点击并重新进入消息流程。"""
     if not (callback.data or "").startswith(BUTTON_TOKEN_PREFIX):
         return
@@ -50,7 +50,7 @@ async def handle_button_callback(callback: types.CallbackQuery, ctx_slot: int | 
         return
 
     await callback.answer()
-    if result.exhausted and callback.message.reply_markup:
+    if result.exhausted and isinstance(callback.message, types.Message) and callback.message.reply_markup:
         updated_markup = remove_selected_button(callback.message.reply_markup, callback.data or "")
         try:
             await callback.message.edit_reply_markup(reply_markup=updated_markup)

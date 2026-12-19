@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import orjson
+from typing import Any
 from openai import AsyncOpenAI
 
 from modules.ai.tools import TOOLS
@@ -23,7 +24,7 @@ class OpenAICompletionsEndpoint:
     ) -> base.ParsedResult:
         effort = base._resolve_reasoning_effort(self.generation)
         reasoning_state = base._reasoning_state(effort)
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "model": self.model_name,
             "messages": _strip_internal_keys(messages),
             "tool_choice": tool_choice,

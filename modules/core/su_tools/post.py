@@ -12,6 +12,8 @@ async def _(msg: Bot.MessageSession, target: str, post_msg: str):
     if not Alive.determine_target_from(target):
         await msg.finish(I18NContext("message.id.invalid.target", target=msg.session_info.target_from))
     session = await Bot.fetch_target(target, create=True)
+    if session is None:
+        await msg.finish(I18NContext("message.error"))
     msg_chain = MessageChain.assign([I18NContext("core.message.post.prefix")] + match_kecode(post_msg))
     preview = msg_chain.copy()
     preview.insert(0, I18NContext("core.message.post.confirm", target=target))

@@ -141,9 +141,10 @@ async def _execution_error(ctx: "Bot.ParserHookContext"):
 @errors.hook("format_error_detail")
 async def _format_error_detail_hook(ctx: "Bot.ModuleHookContext") -> MessageChain:
     text = ctx.args.get("text", "")
-    if not ctx.session_info.support_markdown:
+    session_info = ctx.session_info
+    if session_info is None or not session_info.support_markdown:
         return MessageChain.assign(Plain(str(text), disable_joke=True, allow_parse=False))
-    return format_error_detail(ctx.session_info, str(text))
+    return format_error_detail(session_info, str(text))
 
 
 __all__ = [

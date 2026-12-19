@@ -8,6 +8,7 @@ import re
 import time
 import urllib.parse
 import uuid
+from typing import Any
 
 import httpx
 import orjson
@@ -65,7 +66,7 @@ def split_text(text: str, size: int = TEXT_CHUNK_SIZE) -> list[str]:
     return chunks
 
 
-def parse_data(original_content: str, result: dict, confidence: float = 60, additional_text=None) -> dict:
+def parse_data(original_content: str, result: dict, confidence: float = 60, additional_text=None) -> dict[str, Any]:
     content = original_content
 
     replace_tasks = []
@@ -185,10 +186,10 @@ def dirty_word_cache_namespace(backend: str) -> str:
     return f"{ALIYUN_BACKEND}:{api_version}"
 
 
-async def _check_aliyun(texts: list[str], confidence: float = 60) -> list[dict]:
+async def _check_aliyun(texts: list[str], confidence: float = 60) -> list[dict[str, Any]]:
     cache_namespace = dirty_word_cache_namespace(ALIYUN_BACKEND)
 
-    query_list = {}
+    query_list: dict[int, dict[str, Any]] = {}
     for count, t in enumerate(texts):
         query_list[count] = {t: {"content": t, "status": True, "original": t}} if t == "" else {t: False}
 
@@ -372,7 +373,7 @@ async def _check_aliyun(texts: list[str], confidence: float = 60) -> list[dict]:
                     except Exception:
                         Logger.warning("Failed to create dirty word cache, skip.")
                         Logger.exception()
-    results = []
+    results: list[dict[str, Any]] = []
     Logger.debug(query_list)
     for q in query_list.values():
         for result in q.values():
@@ -410,6 +411,7 @@ async def check(
     if not text:
         return []
 
+    results: list[dict[str, Any]]
     if access_key_id and access_key_secret:
         results = await _check_aliyun(text, confidence)
     else:

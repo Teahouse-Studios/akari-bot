@@ -1,5 +1,6 @@
 import base64
 import mimetypes
+from typing import Any
 
 import orjson
 from openai import AsyncOpenAI
@@ -100,7 +101,7 @@ def _build_client(context: ToolContext | None) -> AsyncOpenAI | None:
     base_url = image_api.get("base_url") or (context.api_url if context else "")
     if not image_api.get("model_name") or not api_key:
         return None
-    kwargs = {"api_key": api_key, "timeout": IMAGE_TIMEOUT}
+    kwargs: dict[str, Any] = {"api_key": api_key, "timeout": IMAGE_TIMEOUT}
     if base_url:
         kwargs["base_url"] = base_url
     return AsyncOpenAI(**kwargs)
@@ -185,8 +186,8 @@ async def _image_response_to_tool_result(response) -> str:
     return orjson.dumps(payload).decode("utf-8")
 
 
-def _build_request(size: str | None, quality: str | None) -> dict:
-    kwargs = {"model": image_api["model_name"]}
+def _build_request(size: str | None, quality: str | None) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {"model": image_api["model_name"]}
     if size:
         kwargs["size"] = size
     if quality:
@@ -209,7 +210,7 @@ async def generate_image(
     size = _normalize_parameter(size)
     quality = _normalize_parameter(quality)
     enhanced = await _enhance_prompt(context, prompt, "generate")
-    kwargs = {"prompt": enhanced, "n": 1, **_build_request(size, quality)}
+    kwargs: dict[str, Any] = {"prompt": enhanced, "n": 1, **_build_request(size, quality)}
     try:
         response = await client.images.generate(**kwargs)
         result = await _image_response_to_tool_result(response)
@@ -246,7 +247,7 @@ async def edit_image(
     size = _normalize_parameter(size)
     quality = _normalize_parameter(quality)
     enhanced = await _enhance_prompt(context, prompt, "edit")
-    kwargs = {
+    kwargs: dict[str, Any] = {
         "prompt": enhanced,
         "image": files[0] if len(files) == 1 else files,
         **_build_request(size, quality),

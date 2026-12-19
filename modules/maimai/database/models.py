@@ -23,7 +23,8 @@ class DivingProberBindInfo(DBModel):
     refresh_token = fields.CharField(max_length=1024, null=True)
     subject = fields.CharField(max_length=512, null=True)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}diving_prober_bind_info"
 
     @classmethod
@@ -91,7 +92,8 @@ class LxnsProberBindInfo(DBModel):
     union_id = fields.CharField(max_length=512, primary_key=True)
     refresh_token = fields.CharField(max_length=1024, null=True)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}lxns_prober_bind_info"
 
     @classmethod

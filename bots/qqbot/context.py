@@ -5,7 +5,7 @@ from collections import OrderedDict, deque
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Union
+from typing import Literal, Union, cast
 from urllib.parse import quote
 
 import botpy
@@ -176,11 +176,11 @@ def _truncate_action_text(value: str, field: str) -> str:
 
 
 def _render_action_text(element: ActionTextElement) -> str:
-    text = element.text.text if element.text else ""
+    text = cast(PlainElement, element.text).text if element.text else ""
     if not text:
         return ""
     attrs = [f'text="{quote(_truncate_action_text(text, "text"), safe="")}"']
-    show = element.show.text if element.show else ""
+    show = cast(PlainElement, element.show).text if element.show else ""
     if show:
         attrs.append(f'show="{quote(_truncate_action_text(show, "show"), safe="")}"')
     attrs.append(f'reference="{"true" if element.reference else "false"}"')
@@ -237,7 +237,7 @@ def _build_qqbot_keyboard(rows: list[ButtonRows], session_info: SessionInfo, tar
                             ),
                             specify_role_ids=[] if payload.permission is ButtonPermission.ALL else ["1"],
                         ),
-                        data=registered_button.url or registered_button.token,
+                        data=registered_button.url or registered_button.token or "",
                         at_bot_show_channel_list=False,
                     ),
                     small=message_button.small,
@@ -377,12 +377,13 @@ def _bot_ids(session_info: SessionInfo) -> set[str]:
 
 
 def _reply_target(session_info: SessionInfo, context: BaseMessage | Interaction | None = None) -> ReplyTarget:
-    scope = {
+    scope_map: dict[str, Literal["c2c", "group", "channel", "dm"]] = {
         target_c2c_prefix: "c2c",
         target_group_prefix: "group",
         target_guild_prefix: "channel",
         target_direct_prefix: "dm",
-    }.get(session_info.target_from)
+    }
+    scope = scope_map.get(session_info.target_from)
     if scope is None:
         raise ValueError(f"Unsupported QQBot target: {session_info.target_from}")
     message_id = session_info.message_id if context is not None and not isinstance(context, Interaction) else None
@@ -547,7 +548,7 @@ class QQBotContextManager(ContextManager):
         if user_id is not None:
             # 平台只在消息事件中给出成员身份，其他成员的管理身份只能取消息处理时写入的缓存。
             return get_cached_permission(f"{session_info.target_id}|{user_id}")
-        ctx: BaseMessage | None = cls.context.get(session_info.session_id)
+        ctx: BaseMessage | Interaction | None = cls.context.get(session_info.session_id)
 
         if ctx:
             if isinstance(ctx, Message):
@@ -1467,11 +1468,12 @@ class QQBotContextManager(ContextManager):
             Logger.debug(f"Typing state expired in session: {session_info.session_id}")
         finally:
             # 结束信号若始终未至，状态不应长期滞留；仅回收本轮，避免误删后来者
-            if cls.typing_states.get(session_info.session_id) is state:
-                del cls.typing_states[session_info.session_id]
+            session_id = session_info.session_id
+            if cls.typing_states.get(session_id) is state:
+                del cls.typing_states[session_id]
             current_task = asyncio.current_task()
-            if cls.typing_tasks.get(session_info.session_id) is current_task:
-                cls.typing_tasks.pop(session_info.session_id, None)
+            if cls.typing_tasks.get(session_id) is current_task:
+                cls.typing_tasks.pop(session_id, None)
 
     @classmethod
     async def start_typing(cls, session_info: SessionInfo) -> None:
@@ -1541,13 +1543,14 @@ class QQBotContextManager(ContextManager):
 
         if session_info.target_from == target_group_prefix:
             client = _get_client()
-            duration = datetime.now(timezone.utc) + timedelta(seconds=duration if duration else 60)
+            sender_from = session_info.sender_from or ""
+            expire_at = datetime.now(timezone.utc) + timedelta(seconds=duration if duration else 60)
 
             rdata = [
                 SetMemberMuteState(
                     op="add",
-                    member_openid=u.removeprefix(session_info.sender_from + "|"),
-                    mute_expire_at=duration.isoformat(),
+                    member_openid=u.removeprefix(sender_from + "|"),
+                    mute_expire_at=expire_at.isoformat(),
                 )
                 for u in user_id
             ]
@@ -1567,7 +1570,9 @@ class QQBotContextManager(ContextManager):
                 session_info.get_common_target_id(),
                 [
                     SetMemberMuteState(
-                        op="del", member_openid=u.removeprefix(session_info.sender_from + "|"), mute_expire_at=""
+                        op="del",
+                        member_openid=u.removeprefix((session_info.sender_from or "") + "|"),
+                        mute_expire_at="",
                     )
                     for u in user_id
                 ],
@@ -1582,7 +1587,7 @@ class QQBotContextManager(ContextManager):
 
         if session_info.target_from == target_group_prefix:
             client = _get_client()
-            member_openids = [str(u).removeprefix(session_info.sender_from + "|") for u in user_id]
+            member_openids = [str(u).removeprefix((session_info.sender_from or "") + "|") for u in user_id]
             for start in range(0, len(member_openids), GROUP_MEMBER_REMOVE_LIMIT):
                 await client.api.batch_remove_group_members(
                     session_info.get_common_target_id(),

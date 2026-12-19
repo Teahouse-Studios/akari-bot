@@ -5,11 +5,11 @@ import orjson
 
 from core.logger import Logger
 from .context import ToolContext, create_tool_context as create_tool_context
-from .execute_python_code import *
-from .fetch_webpage import *
-from .image_generation import *
-from .search_images import *
-from .search_web import *
+from .execute_python_code import execute_python_code, execute_python_code_desc
+from .fetch_webpage import DEFAULT_LENGTH, fetch_webpage, fetch_webpage_desc
+from .image_generation import IMAGE_TOOL_NAMES, edit_image, edit_image_desc, generate_image, generate_image_desc
+from .search_images import search_images, search_images_desc
+from .search_web import search_web, search_web_desc
 
 _tools = [
     execute_python_code_desc,
@@ -19,7 +19,7 @@ _tools = [
     generate_image_desc,
     edit_image_desc,
 ]
-TOOLS = [fnd for fnd in _tools if fnd]
+TOOLS: list[dict[str, Any]] = [fnd for fnd in _tools if fnd]
 IMAGE_TOOL_LIMIT_MESSAGE = "Only one image tool call is allowed per turn."
 
 

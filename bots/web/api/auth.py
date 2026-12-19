@@ -54,7 +54,7 @@ def _is_2fa_enabled(password_data: dict | None) -> bool:
 
 
 def _get_totp(password_data: dict | None) -> pyotp.TOTP | None:
-    if not _is_2fa_enabled(password_data):
+    if password_data is None or not _is_2fa_enabled(password_data):
         return None
     try:
         decrypted = _totp_cipher.decrypt(password_data["totp_secret"].encode()).decode()

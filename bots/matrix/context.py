@@ -33,7 +33,7 @@ class MatrixContextManager(ContextManager):
 
     @classmethod
     async def check_native_permission(cls, session_info: SessionInfo, user_id: str | None = None) -> bool:
-        ctx: tuple[nio.MatrixRoom, nio.RoomMessageFormatted] | None = cls.context.get(session_info.session_id)
+        ctx: tuple[nio.MatrixRoom, nio.Event | None] | None = cls.context.get(session_info.session_id)
         if ctx:
             room, event = ctx
             room_id = room.room_id if room else session_info.get_common_target_id()
@@ -58,8 +58,7 @@ class MatrixContextManager(ContextManager):
         result = await matrix_bot.room_get_event(room_id, create_event_id)
         if isinstance(result, nio.RoomGetEventResponse):
             event = result.event
-            assert isinstance(event, nio.RoomCreateEvent)
-            if int(event.room_version) >= 12:
+            if isinstance(event, nio.RoomCreateEvent) and int(event.room_version) >= 12:
                 creators = [event.sender]
                 event_content = event.source["content"]
                 if "additional_creators" in event_content:
@@ -208,7 +207,7 @@ class MatrixContextManager(ContextManager):
 
         if msg_ids is None:
             msg_ids = []
-        ctx: tuple[nio.MatrixRoom, nio.RoomMessageFormatted] | None = cls.context.get(session_info.session_id)
+        ctx: tuple[nio.MatrixRoom, nio.Event | None] | None = cls.context.get(session_info.session_id)
         room, event = None, None
         if ctx:
             room, event = ctx
@@ -232,7 +231,11 @@ class MatrixContextManager(ContextManager):
                 if reply_to:
                     content["m.relates_to"] = {"m.in_reply_to": {"event_id": reply_to}}
                     content["m.mentions"] = {"user_ids": [reply_to_user]}
-                    if content.get("msgtype") == "m.notice" and isinstance(event, nio.RoomMessageFormatted):
+                    if (
+                        content.get("msgtype") == "m.notice"
+                        and isinstance(event, nio.RoomMessageFormatted)
+                        and room is not None
+                    ):
                         # https://spec.matrix.org/v1.9/client-server-api/#fallbacks-for-rich-replies
                         # todo: standardize fallback for m.image, m.video, m.audio, and m.file
                         event_content = event.source.get("content", {})
@@ -593,7 +596,7 @@ class MatrixContextManager(ContextManager):
                 Logger.exception(f"Failed to unban member {x} in channel {session_info.target_id}: ")
 
     @classmethod
-    async def add_reaction(cls, session_info: SessionInfo, message_id: str | list[str], emoji: str) -> None:
+    async def add_reaction(cls, session_info: SessionInfo, message_id: str | list[str] | None, emoji: str) -> None:
         ctx = cls.context.get(session_info.session_id)
         event = ctx[1] if ctx else None
         if isinstance(event, nio.ReactionEvent):
@@ -626,7 +629,7 @@ class MatrixContextManager(ContextManager):
             )
 
     @classmethod
-    async def remove_reaction(cls, session_info: SessionInfo, message_id: str | list[str], emoji: str) -> None:
+    async def remove_reaction(cls, session_info: SessionInfo, message_id: str | list[str] | None, emoji: str) -> None:
         ctx = cls.context.get(session_info.session_id)
         event = ctx[1] if ctx else None
         if isinstance(event, nio.ReactionEvent):

@@ -68,7 +68,7 @@ class DatabaseMessageTransport:
                     row.target_peer,
                     row.action,
                     envelope.get("payload"),
-                    envelope.get("deadline"),
+                    float(envelope.get("deadline") or 0),
                     version=envelope.get("rpc", 0),
                     source_peer_id=row.source_peer_id,
                     correlation_id=str(row.correlation_id) if row.correlation_id else None,

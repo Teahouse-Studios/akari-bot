@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import orjson
+from typing import Any
 from anthropic import AsyncAnthropic
 
 from modules.ai.tools import TOOLS
@@ -27,9 +28,11 @@ def _data_url_to_anthropic_image(data_url: str) -> dict:
     return {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": b64}}
 
 
-def _content_to_anthropic_blocks(content: str | list) -> list[dict]:
+def _content_to_anthropic_blocks(content: str | list | None) -> list[dict]:
     if isinstance(content, str):
         return [{"type": "text", "text": content}]
+    if not content:
+        return []
     blocks = []
     for part in content:
         if not isinstance(part, dict):
@@ -110,7 +113,7 @@ class AnthropicEndpoint:
     ) -> base.ParsedResult:
         system, anthropic_messages = _messages_to_anthropic(messages)
         # anthropic 的 tool_choice 需为 {"type": "auto"/"none"/"any"/"tool"} 结构，而非字符串。
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "model": self.model_name,
             "max_tokens": base.max_tokens,
             "messages": anthropic_messages,

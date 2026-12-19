@@ -158,7 +158,7 @@ class SignalReceipt:
 @dataclass(frozen=True)
 class SignalReport:
     event_id: str
-    results: dict[str, object]
+    results: dict[str, list]
     errors: dict[str, str]
 
 

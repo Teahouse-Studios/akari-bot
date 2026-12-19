@@ -6,6 +6,7 @@ from loguru import logger
 from tomlkit import parse as toml_parser, dumps as toml_dumps, document as toml_document, comment as toml_comment, nl
 from tomlkit.exceptions import KeyAlreadyPresent
 
+from core.builtins.config.toml_access import add_item, add_table, as_int, as_table
 from core.constants import config_filename
 from core.constants.exceptions import ConfigFileNotFound
 from core.constants.path import config_path
@@ -140,7 +141,7 @@ if "config_version" not in config:
     shutil.copy(cfg_file_path, str(cfg_file_path) + ".bak")
     configs = {"config": toml_document()}
     if "cfg" in old_config:
-        get_old_locale = old_config["cfg"].get("locale", "zh_cn")
+        get_old_locale = as_table(old_config["cfg"]).get("locale", "zh_cn")
     else:
         get_old_locale = "zh_cn"
     old_locale = Locale(get_old_locale)
@@ -149,12 +150,12 @@ if "config_version" not in config:
     configs["config"].add(toml_comment(old_locale.t("config.header.line.3", locale_failed_prompt=False)))
     configs["config"].add(nl())
 
-    configs["config"].add("default_locale", get_old_locale)
+    add_item(configs["config"], "default_locale", get_old_locale)
     configs["config"].item("default_locale").comment(
         old_locale.t("config.comments.default_locale", locale_failed_prompt=False)
     )
 
-    configs["config"].add("config_version", 0)
+    add_item(configs["config"], "config_version", 0)
     configs["config"].item("config_version").comment(
         old_locale.t("config.comments.default_locale", locale_failed_prompt=False)
     )
@@ -215,31 +216,33 @@ if "config_version" not in config:
     reorganizer.reorganize_key("heartbeat_timeout")
     reorganizer.reorganize_key("jwt_secret", True)
 
-    configs["config"].add("config", toml_document())
-    configs["config"]["config"].add(toml_comment(old_locale.t("config.table.config")))
+    add_table(configs["config"], "config")
+    config_table = as_table(configs["config"]["config"])
+    config_table.add(toml_comment(old_locale.t("config.table.config")))
     if "cfg" in config:
-        for k, v in config["cfg"].items():
-            configs["config"]["config"][k] = v
+        for k, v in as_table(config["cfg"]).items():
+            config_table[k] = v
             qc = f"config.comments.config.{k}"
             localed_comment = old_locale.t(qc, locale_failed_prompt=False)
             if localed_comment != qc:
-                configs["config"]["config"].value.item(k).comment(localed_comment)
+                config_table.value.item(k).comment(localed_comment)
     configs["config"].add(nl())
 
-    configs["config"].add("secret", toml_document())
-    configs["config"]["secret"].add(toml_comment(old_locale.t("config.table.config")))
+    add_table(configs["config"], "secret")
+    secret_table = as_table(configs["config"]["secret"])
+    secret_table.add(toml_comment(old_locale.t("config.table.config")))
     if "secret" in config:
-        for k, v in config["secret"].items():
-            configs["config"]["secret"][k] = v
+        for k, v in as_table(config["secret"]).items():
+            secret_table[k] = v
             qc = f"config.comments.secret.{k}"
             localed_comment = old_locale.t(qc, locale_failed_prompt=False)
             if localed_comment != qc:
-                configs["config"]["secret"].value.item(k).comment(localed_comment)
+                secret_table.value.item(k).comment(localed_comment)
 
-    if "locale" in configs["config"]["config"]:
-        configs["config"]["config"].pop("locale")
-    if "disabled_bots" in configs["config"]["config"]:
-        configs["config"]["config"].pop("disabled_bots")
+    if "locale" in config_table:
+        config_table.pop("locale")
+    if "disabled_bots" in config_table:
+        config_table.pop("disabled_bots")
 
     for c in configs:
         filename = c
@@ -251,9 +254,9 @@ if "config_version" not in config:
     sleep(3)
     with open(cfg_file_path, "r", encoding="utf-8") as cfg_file:
         config = toml_parser(cfg_file.read())  # Reload the config file after regeneration
-if config["config_version"] < config_version:
+if as_int(config["config_version"]) < config_version:
     logger.info(f"Updating Config file from {config['config_version']} to {config_version}...")
-    if config["config_version"] < 1:
+    if as_int(config["config_version"]) < 1:
         with open(cfg_file_path, "r", encoding="utf-8") as f:
             config = toml_parser(f.read())
         locale = Locale(config.get("locale", "zh_cn"))
@@ -311,7 +314,7 @@ if config["config_version"] < config_version:
         with open(cfg_file_path, "r", encoding="utf-8") as cfg_file:
             config = toml_parser(cfg_file.read())  # Reload the config file after regeneration
 
-    if config["config_version"] < 2:
+    if as_int(config["config_version"]) < 2:
         with open(cfg_file_path, "r", encoding="utf-8") as f:
             config = toml_parser(f.read())
         locale = Locale(config.get("locale", "zh_cn"))
@@ -335,7 +338,7 @@ if config["config_version"] < config_version:
         with open(cfg_file_path, "r", encoding="utf-8") as cfg_file:
             config = toml_parser(cfg_file.read())  # Reload the config file after regeneration
 
-    if config["config_version"] < 3:
+    if as_int(config["config_version"]) < 3:
         bot_renames = {"bot_aiocqhttp": "bot_onebot", "bot_aiogram": "bot_telegram"}
 
         for old_name, new_name in bot_renames.items():
@@ -353,7 +356,7 @@ if config["config_version"] < config_version:
                     bot_cfg[f"{new_name}_secret"] = bot_cfg.pop(f"{old_name}_secret")
 
                 if new_name == "bot_onebot" and new_name in bot_cfg:
-                    target_table = bot_cfg[new_name]
+                    target_table = as_table(bot_cfg[new_name])
                     if "qq_disable_temp_session" in target_table:
                         old_val = target_table.pop("qq_disable_temp_session")
                         target_table["qq_enable_temp_session"] = not old_val
@@ -368,7 +371,7 @@ if config["config_version"] < config_version:
         with open(cfg_file_path, "w", encoding="utf-8") as f:
             f.write(toml_dumps(config))
 
-    if config["config_version"] < 4:
+    if as_int(config["config_version"]) < 4:
         wiki_config_path = config_path / "module_wiki.toml"
         if wiki_config_path.exists():
             with open(wiki_config_path, encoding="utf-8") as f:
@@ -391,7 +394,7 @@ if config["config_version"] < config_version:
         with open(cfg_file_path, "w", encoding="utf-8") as f:
             f.write(toml_dumps(config))
 
-    if config["config_version"] < 5:
+    if as_int(config["config_version"]) < 5:
         core_table = config.get("config", {})
         if "schedule_interval_multiplier" not in core_table:
             old_value = core_table.pop("slower_schedule", 1.0)
@@ -412,7 +415,7 @@ if config["config_version"] < config_version:
         with open(cfg_file_path, "w", encoding="utf-8") as f:
             f.write(toml_dumps(config))
 
-    if config["config_version"] < 6:
+    if as_int(config["config_version"]) < 6:
         core_table = config.get("config", {})
         core_table.pop("allow_reload_base", None)
 

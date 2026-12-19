@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any, cast
 
 import discord
 from discord import Message
@@ -41,7 +42,7 @@ def resolve_discord_reference(ctx, quote: bool):
 async def get_discord_guild(session_info: SessionInfo):
     if session_info.target_from == target_channel_prefix:
         channel = await discord_bot.fetch_channel(int(get_channel_id(session_info)))
-        return channel.guild
+        return cast(discord.abc.GuildChannel, channel).guild
     if session_info.target_from == target_guild_prefix:
         guild_id = int(session_info.get_common_target_id())
         return discord_bot.get_guild(guild_id) or await discord_bot.fetch_guild(guild_id)
@@ -49,7 +50,7 @@ async def get_discord_guild(session_info: SessionInfo):
 
 
 class DiscordContextManager(ContextManager):
-    context: dict[str, Message | discord.Interaction | DiscordReactionContext] = {}
+    context: dict[str, Any] = {}
     features: Features = discord_features
     typing_flags: dict[str, asyncio.Event] = {}
     typing_tasks: dict[str, asyncio.Task[None]] = {}
@@ -68,24 +69,29 @@ class DiscordContextManager(ContextManager):
 
         try:
             channel = ctx.channel if ctx else await discord_bot.fetch_channel(int(get_channel_id(session_info)))
+            guild = getattr(channel, "guild", None)
             if user_id is not None:
-                guild = getattr(channel, "guild", None)
                 if guild is None:
                     return False
                 member_id = int(str(user_id).split("|")[-1])
                 author = guild.get_member(member_id) or await guild.fetch_member(member_id)
             elif not ctx:
-                author = await channel.guild.fetch_member(int(get_sender_id(session_info)))
+                if guild is None:
+                    return False
+                author = await guild.fetch_member(int(get_sender_id(session_info)))
             else:
                 author = ctx.user if hasattr(ctx, "user") else ctx.author
                 if (
                     isinstance(ctx, DiscordReactionContext)
                     and not isinstance(author, discord.Member)
-                    and getattr(channel, "guild", None) is not None
+                    and guild is not None
                 ):
                     # Raw Reaction 在成员缓存缺失时只能先取得 User；频道权限计算需要完整 Member。
-                    author = await channel.guild.fetch_member(author.id)
-            if isinstance(channel, discord.DMChannel) or channel.permissions_for(author).administrator:
+                    author = await guild.fetch_member(cast(discord.User, author).id)
+            if (
+                isinstance(channel, discord.DMChannel)
+                or cast(discord.abc.GuildChannel, channel).permissions_for(cast(discord.Member, author)).administrator
+            ):
                 return True
         except Exception:
             Logger.exception()
@@ -125,7 +131,7 @@ class DiscordContextManager(ContextManager):
             if member is None or member.id != bot_user.id:
                 member = await guild.fetch_member(bot_user.id)
             permissions = (
-                channel.permissions_for(member)
+                cast(discord.abc.GuildChannel, channel).permissions_for(member)
                 if channel is not None and getattr(channel, "guild", None) is not None
                 else member.guild_permissions
             )
@@ -250,7 +256,7 @@ class DiscordContextManager(ContextManager):
                 )
                 return
             try:
-                await ctx.message.remove_reaction(ctx.emoji, ctx.user)
+                await ctx.message.remove_reaction(ctx.emoji, cast(discord.abc.Snowflake, ctx.user))
                 Logger.info(
                     f'Removed reaction "{ctx.emoji}" from message {ctx.message.id} '
                     f"for user {ctx.user.id} in session {session_info.session_id}"
@@ -270,7 +276,7 @@ class DiscordContextManager(ContextManager):
         for msg_id in message_id:
             try:
                 channel = await discord_bot.fetch_channel(int(get_channel_id(session_info)))
-                message = await channel.fetch_message(int(msg_id))
+                message = await cast(discord.abc.Messageable, channel).fetch_message(int(msg_id))
                 if message:
                     await message.delete(reason=reason)
                     Logger.info(f"Deleted message {msg_id} in session {session_info.session_id}")
@@ -295,7 +301,7 @@ class DiscordContextManager(ContextManager):
             for x in user_id:
                 try:
                     channel = await discord_bot.fetch_channel(int(get_channel_id(session_info)))
-                    member = await channel.guild.fetch_member(int(x.split("|")[-1]))
+                    member = await cast(discord.abc.GuildChannel, channel).guild.fetch_member(int(x.split("|")[-1]))
                     await member.timeout(until=until_date, reason=reason)
                     Logger.info(f"Restricted member {x} ({duration}s) in channel {session_info.target_id}")
                 except Exception:
@@ -312,7 +318,7 @@ class DiscordContextManager(ContextManager):
             for x in user_id:
                 try:
                     channel = await discord_bot.fetch_channel(int(get_channel_id(session_info)))
-                    member = await channel.guild.fetch_member(int(x.split("|")[-1]))
+                    member = await cast(discord.abc.GuildChannel, channel).guild.fetch_member(int(x.split("|")[-1]))
                     await member.timeout(None)
                     Logger.info(f"Unrestricted member {x} in channel {session_info.target_id}")
                 except Exception:
@@ -329,7 +335,7 @@ class DiscordContextManager(ContextManager):
             for x in user_id:
                 try:
                     channel = await discord_bot.fetch_channel(int(get_channel_id(session_info)))
-                    member = await channel.guild.fetch_member(int(x.split("|")[-1]))
+                    member = await cast(discord.abc.GuildChannel, channel).guild.fetch_member(int(x.split("|")[-1]))
                     await member.kick(reason=reason)
                     Logger.info(f"Kicked member {x} in channel {session_info.target_id}")
                 except Exception:
@@ -346,7 +352,7 @@ class DiscordContextManager(ContextManager):
             for x in user_id:
                 try:
                     channel = await discord_bot.fetch_channel(int(get_channel_id(session_info)))
-                    member = await channel.guild.fetch_member(int(x.split("|")[-1]))
+                    member = await cast(discord.abc.GuildChannel, channel).guild.fetch_member(int(x.split("|")[-1]))
                     await member.ban(reason=reason)
                     Logger.info(f"Banned member {x} in channel {session_info.target_id}")
                 except Exception:
@@ -364,7 +370,7 @@ class DiscordContextManager(ContextManager):
                 try:
                     channel = await discord_bot.fetch_channel(int(get_channel_id(session_info)))
                     user = await discord_bot.fetch_user(int(x.split("|")[-1]))
-                    await channel.guild.unban(user)
+                    await cast(discord.abc.GuildChannel, channel).guild.unban(user)
                     Logger.info(f"Unbanned member {x} in channel {session_info.target_id}")
                 except Exception:
                     Logger.exception(f"Failed to unban member {x} in channel {session_info.target_id}: ")
@@ -436,7 +442,7 @@ class DiscordContextManager(ContextManager):
             Logger.info(f"Revoked permission groups {group_ids} for member {uid} in guild {guild.id}")
 
     @classmethod
-    async def add_reaction(cls, session_info: SessionInfo, message_id: str | list[str], emoji: str) -> None:
+    async def add_reaction(cls, session_info: SessionInfo, message_id: str | list[str] | None, emoji: str) -> None:
         ctx = cls.context.get(session_info.session_id)
         if isinstance(ctx, DiscordReactionContext):
             message_id = session_info.reply_id
@@ -456,7 +462,11 @@ class DiscordContextManager(ContextManager):
             raise ValueError("Session not found in context")
 
         if c := await discord_bot.fetch_channel(int(get_channel_id(session_info))):
-            m = ctx.message if isinstance(ctx, DiscordReactionContext) else await c.fetch_message(int(message_id[-1]))
+            m = (
+                ctx.message
+                if isinstance(ctx, DiscordReactionContext)
+                else await cast(discord.abc.Messageable, c).fetch_message(int(message_id[-1]))
+            )
             if m:
                 try:
                     await m.add_reaction(emoji)
@@ -471,9 +481,12 @@ class DiscordContextManager(ContextManager):
                     )
 
     @classmethod
-    async def remove_reaction(cls, session_info: SessionInfo, message_id: str | list[str], emoji: str) -> None:
+    async def remove_reaction(cls, session_info: SessionInfo, message_id: str | list[str] | None, emoji: str) -> None:
         ctx = cls.context.get(session_info.session_id)
         reaction_user = discord_bot.user
+        if reaction_user is None:
+            Logger.warning(f"Discord bot user is unavailable in session {session_info.session_id}.")
+            return
         if isinstance(ctx, DiscordReactionContext):
             message_id = session_info.reply_id
         if message_id is None:
@@ -492,10 +505,14 @@ class DiscordContextManager(ContextManager):
             raise ValueError("Session not found in context")
 
         if c := await discord_bot.fetch_channel(int(get_channel_id(session_info))):
-            m = ctx.message if isinstance(ctx, DiscordReactionContext) else await c.fetch_message(int(message_id[-1]))
+            m = (
+                ctx.message
+                if isinstance(ctx, DiscordReactionContext)
+                else await cast(discord.abc.Messageable, c).fetch_message(int(message_id[-1]))
+            )
             if m:
                 try:
-                    await m.remove_reaction(emoji, reaction_user)
+                    await m.remove_reaction(emoji, cast(discord.abc.Snowflake, reaction_user))
                     Logger.info(
                         f'Removed reaction "{emoji}" to message {message_id} in session {session_info.session_id}'
                     )
@@ -514,13 +531,14 @@ class DiscordContextManager(ContextManager):
             await asyncio.gather(previous_task, return_exceptions=True)
 
         flag = asyncio.Event()
-        cls.typing_flags[session_info.session_id] = flag
+        session_id = session_info.session_id
+        cls.typing_flags[session_id] = flag
 
         async def _typing():
             try:
                 ctx = cls.context.get(session_info.session_id)
                 if ctx:
-                    async with ctx.channel.typing():
+                    async with cast(discord.abc.Messageable, ctx.channel).typing():
                         Logger.debug(f"Start typing in session: {session_info.session_id}")
                         await flag.wait()
             except asyncio.CancelledError:
@@ -534,9 +552,7 @@ class DiscordContextManager(ContextManager):
                 if cls.typing_tasks.get(session_info.session_id) is current_task:
                     cls.typing_tasks.pop(session_info.session_id, None)
 
-        cls.typing_tasks[session_info.session_id] = asyncio.create_task(
-            _typing(), name=f"discord-typing-{session_info.session_id}"
-        )
+        cls.typing_tasks[session_id] = asyncio.create_task(_typing(), name=f"discord-typing-{session_id}")
 
     @classmethod
     async def end_typing(cls, session_info: SessionInfo) -> None:

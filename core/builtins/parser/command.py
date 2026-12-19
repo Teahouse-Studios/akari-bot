@@ -149,7 +149,7 @@ class CommandParser:
                 for m in match.options_desc:
                     self.options_desc[m] = match.options_desc[m]
 
-        self.args: dict[Template, dict] = command_templates
+        self.args: dict[Template | str, dict] = command_templates
 
         seen_values = set()
         deduped_options_desc = {}
@@ -160,7 +160,7 @@ class CommandParser:
         self.options_desc = deduped_options_desc
 
         # 预计算过滤后的 args 列表（排除空字符串占位符），避免每次 parse 重建
-        self._filtered_args = [a for a in self.args if a != ""]
+        self._filtered_args: list[Template] = [a for a in self.args if isinstance(a, Template)]
 
     def return_formatted_help_doc(self, locale=None) -> str:
         """生成格式化的帮助文档字符串。"""
@@ -270,7 +270,7 @@ class CommandParser:
                     if "" in self.args:
                         return self.args[""]["meta"], None
 
-                    for arg in self.args:
+                    for arg in (key for key in self.args if isinstance(key, Template)):
                         if len(arg.args) == 1 and isinstance(arg.args[0], DescPattern):
                             return self.args[arg]["meta"], None
 

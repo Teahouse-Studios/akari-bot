@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+from typing import Any, cast
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from bs4 import BeautifulSoup, Comment
@@ -60,6 +61,8 @@ def parse_diff_target(value: str, wiki_info) -> dict | None:
     if oldid == "0":
         oldid = None
     if diff is None:
+        if special is None:
+            raise DiffError("wiki.message.diff.invalid")
         revisions = (special[3] or "").split("/")
         if len(revisions) == 1:
             diff = revisions[0]
@@ -116,14 +119,21 @@ def _sanitize_diff(body: str) -> str:
         if tag.name not in {"tr", "td", "th", "div", "span", "ins", "del", "br", "bdi"}:
             tag.unwrap()
             continue
-        attrs = {}
-        if classes := [name for name in tag.get("class", []) if re.fullmatch(r"diff[-\w]*", name)]:
+        attrs: dict[str, Any] = {}
+        classes_attr = tag.get("class")
+        if isinstance(classes_attr, str):
+            class_names = classes_attr.split()
+        elif classes_attr is None:
+            class_names = []
+        else:
+            class_names = list(classes_attr)
+        if classes := [name for name in class_names if re.fullmatch(r"diff[-\w]*", name)]:
             attrs["class"] = classes
         if tag.get("colspan") in {"1", "2", "4"}:
             attrs["colspan"] = tag["colspan"]
         if tag.get("data-marker") in {"+", "−", "-"}:
             attrs["data-marker"] = tag["data-marker"]
-        tag.attrs = attrs
+        tag.attrs = cast(Any, attrs)
     return str(soup)
 
 

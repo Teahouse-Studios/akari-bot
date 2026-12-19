@@ -333,9 +333,9 @@ async def _(ctx: "Bot.ModuleHookContext"):
 @tos.hook("report")
 async def _(ctx: "Bot.ModuleHookContext"):
     await tos_report(
-        ctx.args.get("sender"),
-        ctx.args.get("target"),
-        ctx.args.get("reason"),
+        ctx.args.get("sender") or "",
+        ctx.args.get("target") or "",
+        ctx.args.get("reason") or "",
         banned=bool(ctx.args.get("banned", False)),
     )
     return None

@@ -93,14 +93,14 @@ class WebRenderMock:
 
         async def _mocked_source(options, *args, **kwargs):
             url = getattr(options, "url", None)
-            text = cls.get(url)
+            text = cls.get(url) if isinstance(url, str) else None
             if text is None:
                 Logger.warning(f"WebRenderMock: no source fixture for {url}")
             return text
 
         async def _mocked_get_raw(options, *args, **kwargs):
             url = getattr(options, "url", None)
-            text = cls.get(url)
+            text = cls.get(url) if isinstance(url, str) else None
             if text is None:
                 Logger.warning(f"WebRenderMock: no raw fixture for {url}")
                 return None

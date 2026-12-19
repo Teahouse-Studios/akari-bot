@@ -33,6 +33,8 @@ class TelegramContextManager(ContextManager):
             chat = await aiogram_bot.get_chat(session_info.get_common_target_id())
             chat_id = chat.id
             chat_type = str(getattr(chat.type, "value", chat.type))
+            if not session_info.sender_id:
+                return False
             sender_id = int(session_info.sender_id.split("|")[-1])
         else:
             chat_id = ctx.chat_id

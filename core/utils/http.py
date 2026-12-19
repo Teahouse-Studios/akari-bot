@@ -8,7 +8,8 @@ import urllib.parse
 import uuid
 from http.cookies import SimpleCookie
 from pathlib import Path
-from typing import Any
+from collections.abc import Callable
+from typing import Any, cast
 
 import filetype as ft
 import httpx
@@ -33,7 +34,7 @@ url_pattern = re.compile(
 async def _resolve_hostname(hostname: str, port: int) -> set[str]:
     loop = asyncio.get_running_loop()
     addr_info = await loop.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
-    return {entry[4][0] for entry in addr_info}
+    return {cast(str, entry[4][0]) for entry in addr_info}
 
 
 def _is_global_unicast(address: str) -> bool:
@@ -140,7 +141,7 @@ async def request_url(
     async def _request():
         Logger.debug(f"[{method}] {url}")
 
-        event_hooks = None
+        event_hooks: dict[str, list[Callable[..., Any]]] | None = None
         if not CoreConfig.allow_request_private_ip and not request_private_ip:
             event_hooks = {"request": [_validate_public_request]}
 

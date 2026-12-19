@@ -177,18 +177,29 @@ def _document_resources(document, requests, *, include_images=False, include_scr
     soup = BeautifulSoup(document, "html.parser")
     head = soup.head or soup
     for tag in head.find_all("link", href=True):
-        if "stylesheet" in tag.get("rel", []):
-            requests.allow_resource(tag["href"])
+        rel_attr = tag.get("rel")
+        if rel_attr and "stylesheet" in rel_attr:
+            href = tag.get("href")
+            if isinstance(href, str):
+                requests.allow_resource(href)
     if include_scripts:
         for tag in head.find_all("script", src=True):
-            target = urlsplit(urljoin(requests.site, tag["src"]))
-            requests.allow_resource(tag["src"])
+            src = tag.get("src")
+            if not isinstance(src, str):
+                continue
+            target = urlsplit(urljoin(requests.site, src))
+            requests.allow_resource(src)
             requests.script_paths.add((target.netloc, target.path))
     if include_images:
         for tag in soup.find_all(["img", "source"], src=True):
-            requests.allow_resource(tag["src"])
+            src = tag.get("src")
+            if isinstance(src, str):
+                requests.allow_resource(src)
         for tag in soup.find_all(["img", "source"], srcset=True):
-            for candidate in tag["srcset"].split(","):
+            srcset = tag.get("srcset")
+            if not isinstance(srcset, str):
+                continue
+            for candidate in srcset.split(","):
                 target = candidate.strip().split(maxsplit=1)[0]
                 if target:
                     requests.allow_resource(target)
@@ -197,6 +208,8 @@ def _document_resources(document, requests, *, include_images=False, include_scr
 
 async def _local_render(document, requests, locale):
     browser = web_render.browser.browser
+    if browser is None:
+        raise RuntimeError("WebRender browser is not initialized.")
     context = await browser.new_context(
         viewport={"width": 960, "height": 800}, locale=locale.locale.replace("_", "-"), service_workers="block"
     )
@@ -416,6 +429,8 @@ async def render_shell_document(fragment, parsed, page_url, requests, locale):
 
 async def _local_shell_render(fragment, parsed, page_url, requests, locale):
     browser = web_render.browser.browser
+    if browser is None:
+        raise RuntimeError("WebRender browser is not initialized.")
     context = await browser.new_context(
         viewport={"width": 960, "height": 800}, locale=locale.locale.replace("_", "-"), service_workers="block"
     )
@@ -453,7 +468,7 @@ async def _local_shell_render(fragment, parsed, page_url, requests, locale):
         async def new_page(**_):
             return await context.new_page()
 
-        renderer.browser = SimpleNamespace(new_page=new_page, check_status=web_render.browser.check_status)
+        setattr(renderer, "browser", SimpleNamespace(new_page=new_page, check_status=web_render.browser.check_status))
         screenshot = renderer.select_element_and_screenshot
 
         async def initialized_screenshot(**options):
@@ -472,7 +487,7 @@ async def _local_shell_render(fragment, parsed, page_url, requests, locale):
             )
             return await screenshot(**options)
 
-        renderer.select_element_and_screenshot = initialized_screenshot
+        setattr(renderer, "select_element_and_screenshot", initialized_screenshot)
         images = await renderer.replace_element_screenshot(
             ReplaceElementScreenshotOptions(
                 url=page_url,

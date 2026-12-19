@@ -63,9 +63,9 @@ async def get_rc(msg: Bot.MessageSession, wiki_url, headers=None):
             params = x.get("params", {})
             if "suppressredirect" in params:
                 d.append(str(I18NContext("wiki.message.rc.params.suppress_redirect")))
-            if "oldgroups" and "newgroups" in params:
+            if "oldgroups" in params and "newgroups" in params:
                 d.append(compare_groups(params["oldgroups"], params["newgroups"]))
-            if "oldmodel" and "newmodel" in params:
+            if "oldmodel" in params and "newmodel" in params:
                 d.append(f"{params['oldmodel']} -> {params['newmodel']}")
             if "description" in params:
                 d.append(params["description"])
@@ -199,9 +199,9 @@ async def convert_rc_to_detailed_format(msg: Bot.MessageSession, rc: list, wiki_
             params = x.get("params", {})
             if "suppressredirect" in params:
                 t.append(str(I18NContext("wiki.message.rc.params.suppress_redirect")))
-            if "oldgroups" and "newgroups" in params:
+            if "oldgroups" in params and "newgroups" in params:
                 t.append(compare_groups(params["oldgroups"], params["newgroups"]))
-            if "oldmodel" and "newmodel" in params:
+            if "oldmodel" in params and "newmodel" in params:
                 t.append(f"{params['oldmodel']} -> {params['newmodel']}")
             if "description" in params:
                 t.append(params["description"])

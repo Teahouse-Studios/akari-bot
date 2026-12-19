@@ -19,7 +19,8 @@ class CytoidBindInfo(DBModel):
     union_id = fields.CharField(max_length=512, primary_key=True)
     username = fields.CharField(max_length=512)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}bind_info"
 
     @classmethod

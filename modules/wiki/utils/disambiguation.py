@@ -69,14 +69,28 @@ def _normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\xa0", " "))
 
 
+def _attr_str(tag: Tag, name: str) -> str | None:
+    value = tag.get(name)
+    return value if isinstance(value, str) else None
+
+
+def _tag_classes(tag: Tag) -> set[str]:
+    classes = tag.get("class")
+    if classes is None:
+        return set()
+    if isinstance(classes, str):
+        return set(classes.split())
+    return set(classes)
+
+
 def _target_from_anchor(anchor: Tag, base_url: str | None) -> str | None:
-    classes = set(anchor.get("class", []))
+    classes = _tag_classes(anchor)
     if classes.intersection({"external", "extiw"}):
         return None
-    href = anchor.get("href", "")
+    href = _attr_str(anchor, "href") or ""
     if not href or href.startswith(("#", "mailto:")):
         return None
-    target = anchor.get("title")
+    target = _attr_str(anchor, "title")
     parsed = urlparse(href)
     if parsed.scheme or parsed.netloc:
         base = urlparse(base_url or "")
@@ -115,7 +129,7 @@ def _collect_inline(node: Tag, parts: list[DisambiguationPart], base_url: str | 
             continue
         if not isinstance(child, Tag):
             continue
-        classes = set(child.get("class", []))
+        classes = _tag_classes(child)
         if child.name in {"script", "style"} or classes.intersection(_SKIP_CLASSES):
             continue
         if child.name == "br":
@@ -144,7 +158,7 @@ def _block_from_tag(tag: Tag, base_url: str | None) -> DisambiguationBlock | Non
 
 
 def _extract_blocks(tag: Tag, base_url: str | None) -> list[DisambiguationBlock]:
-    classes = set(tag.get("class", []))
+    classes = _tag_classes(tag)
     if tag.name in {"script", "style"} or classes.intersection(_SKIP_CLASSES):
         return []
     if "disambig" in classes and "footnote" in classes:
@@ -168,9 +182,7 @@ def _extract_blocks(tag: Tag, base_url: str | None) -> list[DisambiguationBlock]
     direct_blocks = [
         child
         for child in tag.children
-        if isinstance(child, Tag)
-        and child.name in _BLOCK_TAGS
-        and not set(child.get("class", [])).intersection(_SKIP_CLASSES)
+        if isinstance(child, Tag) and child.name in _BLOCK_TAGS and not _tag_classes(child).intersection(_SKIP_CLASSES)
     ]
     if tag.name in {"article", "div", "section"} and direct_blocks and "msgbox" not in classes:
         blocks = []

@@ -427,7 +427,8 @@ class ModulesManager:
     @classmethod
     def return_py_module(cls, module):
         if module in cls.modules_origin:
-            return re.match(r"^modules(\.[a-zA-Z0-9_]*)?", cls.modules_origin[module]).group()
+            match = re.match(r"^modules(\.[a-zA-Z0-9_]*)?", cls.modules_origin[module])
+            return match.group() if match else None
         return None
 
     @staticmethod
@@ -494,7 +495,7 @@ class ModulesManager:
                             ),
                             None,
                         )
-                    if argument is not None:
+                    if argument is not None and isinstance(argument.value, str):
                         imported_names = (argument.value,)
                 for imported_name in imported_names:
                     dependency = cls._normalize_package_name(imported_name)
@@ -536,7 +537,7 @@ class ModulesManager:
             if package_name in visiting:
                 return
             visiting.add(package_name)
-            for dependency in sorted(cls._dependency_graph.get(package_name, ()) & included):
+            for dependency in sorted(cls._dependency_graph.get(package_name, set()) & included):
                 visit(dependency)
             visiting.discard(package_name)
             visited.add(package_name)

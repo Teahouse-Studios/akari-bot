@@ -91,7 +91,7 @@ async def _(msg: Bot.MessageSession):
             bot_running_time=_format_running_time(),
             python_version=platform.python_version(),
             web_render_status=str(Bot.Info.web_render_status),
-            jobqueue_backend=JobQueueServer.backend.name,
+            jobqueue_backend=(JobQueueServer.backend.name if JobQueueServer.backend is not None else ""),
             client_name=msg.session_info.client_name,
             command_parsed=Bot.Info.command_parsed,
             parsed=Bot.Info.message_parsed,

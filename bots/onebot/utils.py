@@ -1,6 +1,6 @@
 import html
 import re
-from typing import Any
+from typing import Any, TypedDict
 
 import orjson
 
@@ -19,6 +19,11 @@ async def get_onebot_implementation() -> str | None:
     app_name = data.get("app_name")
 
     return app_name.lower().removesuffix(".onebot")
+
+
+class _CQCode(TypedDict):
+    type: str
+    data: dict[str, Any]
 
 
 class CQCodeHandler:
@@ -54,14 +59,14 @@ class CQCodeHandler:
         return None
 
     @staticmethod
-    def parse_cq(cq_code: str) -> dict[str, str | dict[str, Any]] | None:
+    def parse_cq(cq_code: str) -> _CQCode | None:
         """
         解析 CQ 码字符串，返回包含类型和参数的字典。
 
         :param cq_code: CQ 码字符串。
         :return: 包含 CQ 类型和参数的字典；如果 CQ 码格式不正确，返回 None。
         """
-        kwargs = {}
+        kwargs: dict[str, Any] = {}
         match = re.match(r"\[CQ:([^\s,\]]+)(?:,([^\]]+))?\]", cq_code)
         if not match:
             return None
@@ -76,7 +81,7 @@ class CQCodeHandler:
                         kwargs[html.unescape(ma.group(1))] = orjson.loads(ma.group(2))
                     else:
                         kwargs[html.unescape(ma.group(1))] = html.unescape(ma.group(2))
-        data = {"type": cq_type, "data": kwargs}
+        data: _CQCode = {"type": cq_type, "data": kwargs}
 
         return data
 
@@ -117,9 +122,9 @@ async def to_message_chain(message: str | list[dict[str, Any]]) -> MessageChain:
                         if img_src:
                             lst.append(Image(img_src))
                     elif cq_data["type"] == "record":
-                        lst.append(Audio(cq_data["data"].get("file")))
+                        lst.append(Audio(str(cq_data["data"].get("file"))))
                     elif cq_data["type"] == "video":
-                        lst.append(Video(cq_data["data"].get("file")))
+                        lst.append(Video(str(cq_data["data"].get("file"))))
                     elif cq_data["type"] == "at":
                         lst.append(Plain(f"{sender_prefix}|{cq_data['data'].get('qq')}"))
                     else:
@@ -147,6 +152,6 @@ async def to_message_chain(message: str | list[dict[str, Any]]) -> MessageChain:
             elif item_type == "at":
                 lst.append(Plain(f"{sender_prefix}|{item_data.get('qq', '')}"))
             else:
-                lst.append(Raw(CQCodeHandler.generate_cq(item)))
+                lst.append(Raw(CQCodeHandler.generate_cq(item) or ""))
 
     return MessageChain.assign(lst)

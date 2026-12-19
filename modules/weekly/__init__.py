@@ -28,7 +28,12 @@ async def get_weekly(with_img=False, zh_tw=False):
     )
     b_result = BeautifulSoup(result.get("parse", {}).get("text", {}).get("*", ""), "html.parser")
     html = b_result.find("div", class_="mp-section")
-    el = html.find("div").find_all("div")
+    if html is None:
+        raise ValueError("Weekly page layout changed")
+    div = html.find("div")
+    if div is None:
+        raise ValueError("Weekly page layout changed")
+    el = div.find_all("div")
     content = el[1]
     text = re.sub(r"<p>", "\n", str(content))  # 分段
     text = re.sub(r"<(.*?)>", "", text, flags=re.DOTALL)  # 移除所有 HTML 标签
@@ -37,7 +42,8 @@ async def get_weekly(with_img=False, zh_tw=False):
     text = unescape(text)
     img = el[0].find("a")
 
-    img_filename = re.match(r"/w/(.*)", img.attrs["href"]) if img else None
+    img_href = img.get("href") if img is not None else None
+    img_filename = re.match(r"/w/(.*)", img_href) if isinstance(img_href, str) else None
     page = re.findall(r"(?<=<b><a href=\").*?(?=\")", str(content))
     if page and page[0] == parse.quote("/w/玻璃"):
         msg_list = MessageChain.assign([I18NContext("weekly.message.expired")])
@@ -141,6 +147,6 @@ async def _(msg: Bot.MessageSession):
     from core.utils.image import msgchain2image
 
     weekly = await get_teahouse_rss()
-    img = await msgchain2image(Plain(weekly), msg)
+    img = await msgchain2image(MessageChain.assign(Plain(weekly)), msg)
     if img:
         await msg.finish(img)

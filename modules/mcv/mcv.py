@@ -28,8 +28,8 @@ async def mcjv(msg: Bot.MessageSession):
                 "mcv.message.mcv.launcher",
                 release=data["latest"]["release"],
                 snapshot=data["latest"]["snapshot"],
-                release_time=msg.format_time(time_release),
-                snapshot_time=msg.format_time(time_snapshot),
+                release_time=msg.format_time(time_release if time_release is not None else 0),
+                snapshot_time=msg.format_time(time_snapshot if time_snapshot is not None else 0),
             )
         )
     except Exception:  # Probably...

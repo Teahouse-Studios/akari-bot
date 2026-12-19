@@ -1,5 +1,6 @@
 import asyncio
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 import orjson
@@ -67,7 +68,7 @@ async def get_guild(session_info: SessionInfo):
         return await bot.client.fetch_guild(session_info.get_common_target_id())
     if session_info.target_from == target_group_prefix:
         channel = await get_channel(session_info)
-        if channel:
+        if isinstance(channel, PublicChannel):
             return await bot.client.fetch_guild(channel.guild_id)
     return None
 
@@ -235,12 +236,15 @@ class KOOKContextManager(ContextManager):
             return []
 
         async def send_to_channel(content, message_type: MessageTypes | None = None):
-            kwargs = {}
+            kwargs: dict[str, Any] = {}
             if message_type is not None:
                 kwargs["type"] = message_type
             if reaction_ctx and quote and not msg_ids:
                 kwargs["quote"] = reaction_ctx.origin_message_id
-            return await _channel.send(content, **kwargs)
+            channel = _channel
+            if channel is None:
+                raise RuntimeError("KOOK channel is unavailable.")
+            return await channel.send(content, **kwargs)
 
         for x in message.as_sendable(session_info):
             if isinstance(x, PlainElement):
@@ -249,7 +253,7 @@ class KOOKContextManager(ContextManager):
                 if ctx:
                     send_ = await ctx.reply(
                         x.text,
-                        use_quote=quote and not msg_ids and ctx,
+                        use_quote=quote and not msg_ids and ctx is not None,
                     )
 
                 else:
@@ -265,7 +269,7 @@ class KOOKContextManager(ContextManager):
                 if ctx:
                     send_ = await ctx.reply(
                         url,
-                        use_quote=quote and not msg_ids and ctx,
+                        use_quote=quote and not msg_ids and ctx is not None,
                         type=MessageTypes.IMG,
                     )
                 else:
@@ -281,7 +285,7 @@ class KOOKContextManager(ContextManager):
                 if ctx:
                     send_ = await ctx.reply(
                         url,
-                        use_quote=quote and not msg_ids and ctx,
+                        use_quote=quote and not msg_ids and ctx is not None,
                         type=MessageTypes.AUDIO,
                     )
                 else:
@@ -297,7 +301,7 @@ class KOOKContextManager(ContextManager):
                 if ctx:
                     send_ = await ctx.reply(
                         url,
-                        use_quote=quote and not msg_ids and ctx,
+                        use_quote=quote and not msg_ids and ctx is not None,
                         type=MessageTypes.VIDEO,
                     )
                 else:
@@ -309,7 +313,7 @@ class KOOKContextManager(ContextManager):
                     if ctx:
                         send_ = await ctx.reply(
                             f"(met){x.id}(met)",
-                            use_quote=quote and not msg_ids and ctx,
+                            use_quote=quote and not msg_ids and ctx is not None,
                         )
                     else:
                         send_ = await send_to_channel(f"(met){x.id}(met)")

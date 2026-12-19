@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from .peer import PeerIdentity, PeerRecord, PeerRegistryBase, PeerSelector, PeerState
-from .transport import BatchSendResult, PROTOCOL_VERSION, RpcRequest, RpcResponse
+from .transport import BatchSendResult, JsonValue, PROTOCOL_VERSION, RpcRequest, RpcResponse
 
 
 @dataclass
@@ -26,7 +26,7 @@ class InMemoryBroker:
         self.peers: dict[str, PeerRecord] = {}
 
     def _fail_peer_deliveries_locked(self, peer_id: str, message: str) -> None:
-        envelope = {
+        envelope: JsonValue = {
             "rpc": PROTOCOL_VERSION,
             "error": {"code": "unavailable", "type": "RpcUnavailableError", "message": message},
         }

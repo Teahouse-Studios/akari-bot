@@ -36,7 +36,7 @@ homeserver_host = urlparse(homeserver).hostname
 matrix_bot: AsyncClient = AsyncClient(
     homeserver,
     user,
-    store_path=store_path_nio,
+    store_path=str(store_path_nio),
     config=AsyncClientConfig(store_sync_tokens=True),
     proxy=proxy,
     ssl=None if ssl_verify else False,

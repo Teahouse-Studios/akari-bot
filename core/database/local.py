@@ -17,7 +17,8 @@ class DirtyWordCache(DBModel):
     result = fields.JSONField(default=dict)
     timestamp = fields.DatetimeField(auto_now=True)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = "dirty_word_cache"
 
     @staticmethod
@@ -40,7 +41,8 @@ class DirtyWordCache(DBModel):
 class CrowdinActivityRecords(DBModel):
     hash_id = fields.CharField(max_length=512, primary_key=True)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = "crowdin_activity_records"
 
     @classmethod

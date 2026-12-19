@@ -1030,7 +1030,7 @@ class JobQueueBase:
         remote_type: str = "",
         traceback_details: str = "",
     ) -> None:
-        error_payload = {
+        error_payload: dict[str, JsonValue] = {
             "code": error.code,
             "type": remote_type or type(error).__name__,
             "message": str(error),
@@ -1153,10 +1153,13 @@ class JobQueueBase:
             "peer.draining",
             "peer.stopped",
         }
-        if request.method in lifecycle_signals and not isinstance(request.payload, dict):
+        request_payload = request.payload
+        if request.method in lifecycle_signals and not isinstance(request_payload, dict):
             raise RpcProtocolError("Peer lifecycle signal payload must be an object.")
+        # 生命周期信号的载荷已在上方校验；非字典载荷不会进入这些分支
+        lifecycle_data = request_payload if isinstance(request_payload, dict) else {}
         if request.method in ("peer.ready", "peer.welcome"):
-            peer_id = request.payload.get("peer_id")
+            peer_id = lifecycle_data.get("peer_id")
             if not isinstance(peer_id, str) or not peer_id:
                 raise RpcProtocolError("Peer lifecycle signal is missing a valid peer ID.")
             if request.source_peer_id != peer_id:
@@ -1182,7 +1185,7 @@ class JobQueueBase:
                     )
                     await cls.transport.send(welcome)
         elif request.method in ("peer.maintenance", "peer.draining", "peer.stopped"):
-            peer_id = request.payload.get("peer_id")
+            peer_id = lifecycle_data.get("peer_id")
             if not isinstance(peer_id, str) or not peer_id:
                 raise RpcProtocolError("Peer lifecycle signal is missing a valid peer ID.")
             if request.source_peer_id != peer_id:
@@ -1198,7 +1201,7 @@ class JobQueueBase:
             signal_payload = announced.snapshot()
             cls._update_peer_cache(signal_payload)
         elif request.method == "peer.resumed":
-            peer_id = request.payload.get("peer_id")
+            peer_id = lifecycle_data.get("peer_id")
             if not isinstance(peer_id, str) or not peer_id:
                 raise RpcProtocolError("Peer lifecycle signal is missing a valid peer ID.")
             if request.source_peer_id != peer_id:
@@ -1213,8 +1216,10 @@ class JobQueueBase:
             *(handler(context, signal_payload) for handler in handlers), return_exceptions=True
         )
         errors = []
+        results: list[JsonValue] = []
         for outcome in outcomes:
             if not isinstance(outcome, BaseException):
+                results.append(outcome)
                 continue
             error_traceback = "".join(
                 traceback.format_exception(type(outcome), outcome, outcome.__traceback__)
@@ -1222,7 +1227,7 @@ class JobQueueBase:
             errors.append(f"{type(outcome).__name__}: {outcome}\n{error_traceback}")
         if errors:
             raise RuntimeError("; ".join(errors))
-        return outcomes
+        return results
 
     @classmethod
     async def _refresh_peer_cache(cls):
@@ -1578,6 +1583,8 @@ class JobQueueBase:
     async def maintenance_window(cls, *, exclusive: bool = True):
         """Drain handlers, optionally excluding polling while the body runs."""
         current = asyncio.current_task()
+        if current is None:
+            raise RuntimeError("maintenance_window must be used within a running event loop")
         if cls._maintenance_owner is current:
             if exclusive and cls._maintenance_exclusive_owner is not current:
                 poll_lock_acquired = await cls._acquire_poll_lock(

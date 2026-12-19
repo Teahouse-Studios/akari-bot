@@ -1,4 +1,5 @@
 from decimal import Decimal, ROUND_UP
+from typing import Annotated
 
 from core.builtins.bot import Bot
 from core.builtins.message.internal import ActionText, I18NContext, ImageElement, Plain
@@ -211,7 +212,8 @@ def _scale_price(price) -> str:
 
 def _build_llm_billing_items(llm_info: dict) -> list:
     items = []
-    billing_config = llm_info.get("billing") if isinstance(llm_info.get("billing"), dict) else {}
+    billing_raw = llm_info.get("billing")
+    billing_config = billing_raw if isinstance(billing_raw, dict) else {}
     billing_type = billing_config.get("type", "token")
     billing = get_llm_billing(llm_info)
     if billing_type != "per_call" and any(billing[price_name] > 0 for price_name in ("input_price", "output_price")):
@@ -287,14 +289,14 @@ def _build_llm_billing_items(llm_info: dict) -> list:
 
 
 @ai.command("llm persona (true|false) {{I18N:ai.help.llm.persona}}", load=persona_path.exists())
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
-    await msg.session_info.sender_union_info.edit_sender_data("ai_enable_persona", status)
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
+    await msg.session_info.require_sender_union_info().edit_sender_data("ai_enable_persona", status)
     await msg.finish(I18NContext("ai.message.llm.persona.enable" if status else "ai.message.llm.persona.disable"))
 
 
 @ai.command("llm instruct [<instructions>] {{I18N:ai.help.llm.instruct}}")
 async def _(msg: Bot.MessageSession, instructions: str | None = None):
-    await msg.session_info.sender_union_info.edit_sender_data("ai_custom_instructions", instructions)
+    await msg.session_info.require_sender_union_info().edit_sender_data("ai_custom_instructions", instructions)
     if instructions:
         await msg.finish(I18NContext("ai.message.llm.instruct.set.success"))
     else:

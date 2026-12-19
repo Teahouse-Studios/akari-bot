@@ -3,6 +3,9 @@
 import re
 import traceback
 
+from collections.abc import Sequence
+from typing import cast
+
 from core.constants.exceptions import InvalidTemplatePattern, InvalidCommandFormatError
 
 # 最大嵌套深度限制 - 防止无限递归
@@ -11,6 +14,8 @@ MAX_NEST_DEPTH = 10
 
 class CommandToken(str):
     # 保留 token 之间的原始空白，末尾值参数才能还原换行
+    gap: str
+
     def __new__(cls, value: str, gap: str = " "):
         token = super().__new__(cls, value)
         token.gap = gap
@@ -84,7 +89,7 @@ class OptionalPattern:
     :param args: 该选项下的模板列表（支持多个可选变体）
     """
 
-    def __init__(self, flag: str, args: list[Template]):
+    def __init__(self, flag: str | None, args: list[Template]):
         self.flag = flag
         self.args = args
 
@@ -398,11 +403,11 @@ def templates_to_str(templates: list[Template], with_desc=False, simplify=True) 
 OPTION_TERMINATOR = "--"
 
 
-def _split_option_terminator(argv: list[str]) -> tuple[list[str], list[str]]:
+def _split_option_terminator(argv: Sequence[str]) -> tuple[list[str], list[str]]:
     if OPTION_TERMINATOR in argv:
         index = argv.index(OPTION_TERMINATOR)
-        return argv[:index], argv[index + 1 :]
-    return argv[:], []
+        return list(argv[:index]), list(argv[index + 1 :])
+    return list(argv), []
 
 
 def _find_option(argv: list[str], flag: str, allow_inline: bool = True) -> tuple[int, str | None] | None:
@@ -431,7 +436,7 @@ def _join_tokens(tokens: list[str], leading_gap: bool = False) -> str:
     return "".join(parts)
 
 
-def parse_argv(argv: list[str], templates: list["Template"]) -> MatchedResult:
+def parse_argv(argv: Sequence[str], templates: list["Template"]) -> MatchedResult:
     """根据给定的模板列表解析命令行参数。
 
     :param argv: 命令行参数列表（不包括命令名本身）
@@ -571,9 +576,10 @@ def parse_argv(argv: list[str], templates: list["Template"]) -> MatchedResult:
                             if template_arguments[-1].name.startswith("<"):
                                 # 最后一个参数是值参数，将剩余参数按原始空白追加到它
                                 argv_keys = list(parsed_argv.keys())
-                                parsed_argv[
-                                    argv_keys[argv_keys.index(template_arguments[-1].name)]
-                                ].value += _join_tokens(argv_copy, leading_gap=True)
+                                last_value = cast(
+                                    Argument, parsed_argv[argv_keys[argv_keys.index(template_arguments[-1].name)]]
+                                )
+                                last_value.value += _join_tokens(argv_copy, leading_gap=True)
                                 # 剩余 token 已并入上一个值参数，清空以避免重复处理
                                 argv_copy.clear()
 

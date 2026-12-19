@@ -1,4 +1,5 @@
 import re
+from typing import Annotated
 
 import orjson
 
@@ -22,7 +23,9 @@ async def _(msg: Bot.MessageSession, k: str, table_name: str | None = None):
     "write <k> <v> [<table_name>] [-s] {{I18N:core.help.config.write}}",
     options_desc={"-s": "{I18N:core.help.config.write.option.s}"},
 )
-async def _(msg: Bot.MessageSession, k: str, v: str, table_name: str | None = None, secret: Param("-s", bool) = False):
+async def _(
+    msg: Bot.MessageSession, k: str, v: str, table_name: str | None = None, secret: Annotated[bool, Param("-s")] = False
+):
     if v.lower() == "true":
         v_ = True
     elif v.lower() == "false":

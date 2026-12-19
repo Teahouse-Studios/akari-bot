@@ -1,6 +1,7 @@
 import html
 import logging
 import re
+from typing import Any, cast
 
 import emoji
 import orjson
@@ -102,78 +103,76 @@ async def message_handler(event: Event):
 
     if sender_id in ignored_sender:
         return
-    string_post = False
-    if isinstance(event.message, str):
-        string_post = True
+    message = cast(str | list[dict[str, Any]], event.message)
 
-    if string_post:
-        match_json = re.match(r"\[CQ:json,data=(.*?)\]", event.message, re.MULTILINE | re.DOTALL)
+    if isinstance(message, str):
+        match_json = re.match(r"\[CQ:json,data=(.*?)\]", message, re.MULTILINE | re.DOTALL)
         if match_json:
             load_json = orjson.loads(html.unescape(match_json.group(1)))
             if load_json.get("app") == "com.tencent.multimsg":
-                event.message = f"[CQ:forward,id={load_json.get('meta', {}).get('detail', {}).get('resid', '')}]"
+                message = f"[CQ:forward,id={load_json.get('meta', {}).get('detail', {}).get('resid', '')}]"
     else:
-        if event.message and event.message[0]["type"] == "json":
-            load_json = orjson.loads(event.message[0]["data"]["data"])
+        if message and message[0]["type"] == "json":
+            load_json = orjson.loads(message[0]["data"]["data"])
             if load_json.get("app") == "com.tencent.multimsg":
-                event.message = [
-                    {
-                        "type": "forward",
-                        "data": {"id": f"{load_json.get('meta', {}).get('detail', {}).get('resid', '')}"},
-                    }
-                ]
+                message = cast(
+                    list[dict[str, Any]],
+                    [
+                        {
+                            "type": "forward",
+                            "data": {"id": f"{load_json.get('meta', {}).get('detail', {}).get('resid', '')}"},
+                        }
+                    ],
+                )
 
     reply_id = None
-    if string_post:
-        match_reply = re.match(r"^\[CQ:reply,id=(-?\d+).*\].*", event.message)
+    if isinstance(message, str):
+        match_reply = re.match(r"^\[CQ:reply,id=(-?\d+).*\].*", message)
         if match_reply:
             reply_id = int(match_reply.group(1))
     else:
-        if event.message and event.message[0]["type"] == "reply":
-            reply_id = int(event.message[0]["data"]["id"])
+        if message and message[0]["type"] == "reply":
+            reply_id = int(message[0]["data"]["id"])
 
     self_id = str(event.self_id)
     at_message = False
-    if string_post:
-        if match_at := re.match(r"^\[CQ:at,qq=(\d+).*\](.*)", event.message):
+    if isinstance(message, str):
+        if match_at := re.match(r"^\[CQ:at,qq=(\d+).*\](.*)", message):
             if match_at.group(1) == self_id:
                 at_message = True
-                event.message = match_at.group(2).strip()
-                if not event.message:
-                    event.message = f"{command_prefix[0]}help"
+                message = match_at.group(2).strip()
+                if not message:
+                    message = f"{command_prefix[0]}help"
             else:
                 return
-        stripped_message = re.sub(rf"\[CQ:at,qq={re.escape(self_id)}(?:,[^\]]*)?\]", "", event.message)
-        if stripped_message != event.message:
-            event.message = stripped_message.strip()
-        if at_message and not event.message:
-            event.message = f"{command_prefix[0]}help"
+        stripped_message = re.sub(rf"\[CQ:at,qq={re.escape(self_id)}(?:,[^\]]*)?\]", "", message)
+        if stripped_message != message:
+            message = stripped_message.strip()
+        if at_message and not message:
+            message = f"{command_prefix[0]}help"
     else:
-        if event.message and event.message[0]["type"] == "at":
-            if event.message[0]["data"]["qq"] == self_id:
+        if message and message[0]["type"] == "at":
+            if message[0]["data"]["qq"] == self_id:
                 at_message = True
-                event.message = event.message[1:]
-                if (
-                    not event.message
-                    or event.message[0]["type"] == "text"
-                    and not event.message[0]["data"]["text"].strip()
-                ):
-                    event.message = [{"type": "text", "data": {"text": f"{command_prefix[0]}help"}}]
+                message = message[1:]
+                if not message or message[0]["type"] == "text" and not message[0]["data"]["text"].strip():
+                    message = cast(
+                        list[dict[str, Any]], [{"type": "text", "data": {"text": f"{command_prefix[0]}help"}}]
+                    )
             else:
                 return
-        event.message = [
+        message = [
             segment
-            for segment in event.message
+            for segment in message
             if not (segment.get("type") == "at" and str(segment.get("data", {}).get("qq")) == self_id)
         ]
-        if at_message and (
-            not event.message or event.message[0]["type"] == "text" and not event.message[0]["data"]["text"].strip()
-        ):
-            event.message = [{"type": "text", "data": {"text": f"{command_prefix[0]}help"}}]
+        if at_message and (not message or message[0]["type"] == "text" and not message[0]["data"]["text"].strip()):
+            message = cast(list[dict[str, Any]], [{"type": "text", "data": {"text": f"{command_prefix[0]}help"}}])
     if mention_required and not at_message and event.detail_type == "group":
         return
 
-    msg_chain = await to_message_chain(event.message)
+    event.message = message
+    msg_chain = await to_message_chain(message)
 
     sender_name = None
 
@@ -295,18 +294,19 @@ async def _(event: Event):
         sender_union_info = await SenderUnionInfo.get_by_sender_id(sender_id)
         target_id = f"{target_group_prefix}|{event.group_id}"
         target_union_info = await TargetUnionInfo.get_by_target_id(target_id)
-        if event.duration > 0:
+        duration = event.duration or 0
+        if duration > 0:
             await UnfriendlyActionRecords.create(
                 target_id=target_id,
                 sender_id=sender_id,
                 target_union_id=target_union_info.union_id,
                 sender_union_id=sender_union_info.union_id,
                 action="restrict",
-                detail=str(event.duration),
+                detail=str(duration),
             )
-            Logger.info(f"Unfriendly action detected: restrict ({event.duration})")
+            Logger.info(f"Unfriendly action detected: restrict ({duration})")
         result = await UnfriendlyActionRecords.check_mute(target_id=target_id)
-        if event.duration >= 259200:  # 3 days
+        if duration >= 259200:  # 3 days
             result = True
         if result and not sender_union_info.superuser:
             Logger.info(f"Ban {sender_id} ({target_id}) by ToS: restrict")
@@ -362,4 +362,4 @@ qq_host = AiocqhttpConfig.qq_host
 if AiocqhttpConfig.enable:
     HyperConfig.startup_timeout = 120
     host, port = qq_host.split(":")
-    aiocqhttp_bot.run(host=host, port=port, debug=False)
+    aiocqhttp_bot.run(host=host, port=int(port), debug=False)

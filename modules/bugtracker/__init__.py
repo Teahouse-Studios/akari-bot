@@ -37,7 +37,9 @@ async def _(msg: Bot.MessageSession, mojiraid: str):
     desc="{I18N:bugtracker.help.regex.desc}",
 )
 async def _(msg: Bot.MessageSession):
-    titles = msg.matched_msg[:5]
-    for title in titles:
+    raw_matched = msg.matched_msg
+    if not isinstance(raw_matched, tuple):
+        return
+    for title in raw_matched[:5]:
         if title != "":
             await query_bugtracker(msg, title)

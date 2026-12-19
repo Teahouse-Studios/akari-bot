@@ -1,4 +1,5 @@
 from datetime import timedelta
+from typing import Annotated
 
 from core.builtins.bot import Bot
 from core.builtins.message.internal import I18NContext, Plain
@@ -51,7 +52,7 @@ async def _(msg: Bot.MessageSession, apilink: str):
 
 
 @wb.command("toggle (true|false)")
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
     await msg.session_info.target_union_info.edit_target_data("use_bot_account", status)
     await msg.finish(
         I18NContext("wiki.message.wiki-bot.toggle.enable" if status else "wiki.message.wiki-bot.toggle.disable")

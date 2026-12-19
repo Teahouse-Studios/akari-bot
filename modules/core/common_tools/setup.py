@@ -1,4 +1,5 @@
 from attrs import define
+from typing import Annotated
 
 from core.builtins.bot import Bot
 from core.builtins.message.elements import ActionTextElement
@@ -12,6 +13,7 @@ from core.types import Choice
 from core.utils.button import arrange_buttons
 from core.utils.cooldown import COMMAND_COOLDOWNS_KEY
 from core.utils.timezone import format_offset, parse_offset
+
 
 setup = module(
     "setup",
@@ -29,13 +31,13 @@ setup = module(
 
 
 @setup.command("sign (true|false) {{I18N:core.help.setup.sign}}", required_admin=True, load=CoreConfig.enable_petal)
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
     await msg.session_info.target_union_info.edit_target_data("petal_sign", status)
     await msg.finish(I18NContext("core.message.setup.sign.enable" if status else "core.message.setup.sign.disable"))
 
 
 @setup.command("emote (true|false) {{I18N:core.help.setup.emote}}", required_admin=True, load=CoreConfig.use_emote)
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
     await msg.session_info.target_union_info.edit_target_data("use_emote", status)
     await msg.finish(I18NContext("core.message.setup.emote.enable" if status else "core.message.setup.emote.disable"))
 
@@ -91,7 +93,7 @@ async def _(msg: Bot.MessageSession, cd: str, module: str | None = None):
 
 
 @setup.command("invalid-module-prompt (true|false) {{I18N:core.help.setup.invalid-module-prompt}}", required_admin=True)
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
     await msg.session_info.target_union_info.edit_target_data("invalid_module_prompt", status)
     await msg.finish(
         I18NContext(
@@ -123,31 +125,31 @@ async def _(msg: Bot.MessageSession, offset: str):
 # 将来其他平台声明了 support_markdown_toggle，面板会出现「有此行、命令却不可用」的死行。
 # 以能力标志作唯一判据可避免该情形，代价是其他平台的帮助列表中仍会列出这条命令。
 @setup.command("markdown (true|false) {{I18N:core.help.setup.markdown}}")
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
     if not msg.session_info.support_markdown_toggle:
         await msg.finish(I18NContext("core.message.setup.markdown.unsupported"))
-    await msg.session_info.sender_union_info.edit_sender_data("use_markdown", status)
+    await msg.session_info.require_sender_union_info().edit_sender_data("use_markdown", status)
     await msg.finish(
         I18NContext("core.message.setup.markdown.enable" if status else "core.message.setup.markdown.disable")
     )
 
 
 @setup.command("check (true|false) {{I18N:core.help.setup.check}}")
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
-    await msg.session_info.sender_union_info.edit_sender_data("typo_check", status)
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
+    await msg.session_info.require_sender_union_info().edit_sender_data("typo_check", status)
     await msg.finish(I18NContext("core.message.setup.check.enable" if status else "core.message.setup.check.disable"))
 
 
 @setup.command("dark (true|false) {{I18N:core.help.setup.dark}}")
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
-    await msg.session_info.sender_union_info.edit_sender_data("dark_mode", status)
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
+    await msg.session_info.require_sender_union_info().edit_sender_data("dark_mode", status)
     await msg.finish(I18NContext("core.message.setup.dark.enable" if status else "core.message.setup.dark.disable"))
 
 
 @setup.command("timezone <offset> {{I18N:core.help.setup.timezone}}")
 async def _(msg: Bot.MessageSession, offset: str):
     if offset.strip().lower() == "reset":
-        await msg.session_info.sender_union_info.edit_sender_data("timezone_offset", None)
+        await msg.session_info.require_sender_union_info().edit_sender_data("timezone_offset", None)
         msg.session_info._display_tz_offset = None
         msg.session_info.display_timezone_offset = None
         await msg.finish(I18NContext("core.message.setup.timezone.reset"))
@@ -155,15 +157,15 @@ async def _(msg: Bot.MessageSession, offset: str):
     if parsed is None:
         await msg.finish(I18NContext("core.message.setup.timezone.invalid"))
     value = format_offset(parsed)
-    await msg.session_info.sender_union_info.edit_sender_data("timezone_offset", value)
+    await msg.session_info.require_sender_union_info().edit_sender_data("timezone_offset", value)
     msg.session_info._display_tz_offset = value
     msg.session_info.display_timezone_offset = parsed
     await msg.finish(I18NContext("core.message.setup.timezone.success", offset="" if value == "+0" else value))
 
 
 @setup.command("typing (true|false) {{I18N:core.help.setup.typing}}")
-async def _(msg: Bot.MessageSession, status: Choice(bool)):
-    await msg.session_info.sender_union_info.edit_sender_data("typing_prompt", status)
+async def _(msg: Bot.MessageSession, status: Annotated[bool, Choice()]):
+    await msg.session_info.require_sender_union_info().edit_sender_data("typing_prompt", status)
     await msg.finish(I18NContext("core.message.setup.typing.enable" if status else "core.message.setup.typing.disable"))
 
 
@@ -284,7 +286,7 @@ def build_sender_rows(msg: Bot.MessageSession) -> list[SettingRow]:
     :return: 设置行列表。
     """
     locale = msg.session_info.locale
-    sender_data = msg.session_info.sender_union_info.sender_data
+    sender_data = msg.session_info.require_sender_union_info().sender_data
     rows = [
         _toggle_row(
             locale,

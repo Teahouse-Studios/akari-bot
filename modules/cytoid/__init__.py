@@ -40,14 +40,13 @@ async def _(msg: Bot.MessageSession, username: str | None = None):
                 )
             )
         query_id = bind_info.username
-    if query:
-        img = await get_rating(msg, query_id, query)
-        if img:
-            if img["status"]:
-                if "path" in img:
-                    await msg.finish(Image(path=img["path"]))
-            elif "text" in img:
-                await msg.finish(img["text"])
+    img = await get_rating(msg, query_id, query)
+    if img:
+        if img["status"]:
+            if "path" in img:
+                await msg.finish(Image(path=img["path"]))
+        elif "text" in img:
+            await msg.finish(img["text"])
     await msg.finish(I18NContext("cytoid.message.fetch_failed"))
 
 
@@ -56,7 +55,7 @@ async def _(msg: Bot.MessageSession, username: str):
     code: str = username.lower()
     getcode = await get_profile_name(code)
     if getcode:
-        await CytoidBindInfo.set_bind_info(msg.session_info.sender_union_id, getcode[0])
+        await CytoidBindInfo.set_bind_info(msg.session_info.sender_union_id or "", getcode[0])
         if getcode[1]:
             m = f"{getcode[1]}({getcode[0]})"
         else:

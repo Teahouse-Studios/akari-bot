@@ -129,6 +129,13 @@ quote-style = "double"
 [tool.pyright]
 reportUndefinedVariable = "error"
 
+[tool.ty]
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+all = "ignore"
+
 #
 #[tool.uv.sources]
 #qq-botpy-sdk = { git = "https://github.com/Teahouse-Studios/qq-botpy-sdk.git" }

@@ -1,7 +1,7 @@
 """机器人内置模块 - 提供核心的机器人功能接口和会话管理。"""
 
 import asyncio
-from typing import Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, cast
 
 from core.alive import Alive
 from core.builtins.message.chain import *
@@ -384,7 +384,7 @@ class Bot:
         return slot_num
 
     @classmethod
-    def register_bot(cls, client_name: str | None = None, private_data_path: str | None = None):
+    def register_bot(cls, client_name: str, private_data_path: str | None = None):
         """注册机器人实例。
 
         :param client_name: 客户端名称（如 "qq"、"discord" 等）
@@ -401,7 +401,7 @@ class Bot:
     @classmethod
     async def send_direct_message(
         cls,
-        target: SessionInfo,
+        target: SessionInfo | FetchedSessionInfo | FetchedMessageSession | MessageSession | str | None,
         message: Chainable,
         disable_secret_check: bool = False,
     ):
@@ -418,11 +418,11 @@ class Bot:
         if isinstance(target, (SessionInfo, FetchedSessionInfo)):
             target = await FetchedMessageSession.from_session_info(target)
 
-        if isinstance(target, (FetchedMessageSession, MessageSession)):
-            ...
-
         if not target:
             raise ValueError("Target not found.")
+
+        if not isinstance(target, (FetchedMessageSession, MessageSession)):
+            raise TypeError("Target must be a SessionInfo, MessageSession or target ID.")
 
         message = get_message_chain(target.session_info, message)
 
@@ -447,7 +447,11 @@ class Bot:
         # 退役客户端停止一切主动推送，滤除与场景组展开一并由 fetch_union_target_list 承担
         for session in await cls.pick_channel_heads(await cls.fetch_union_target_list(union_id)):
             # 消息链类型均无 __call__，可据此与消息工厂相区分
-            chain = await message(session) if callable(message) else message
+            if callable(message):
+                factory = cast(Callable[[FetchedSessionInfo], Awaitable[Chainable | None]], message)
+                chain = await factory(session)
+            else:
+                chain = message
             if chain is None:
                 continue
             await cls.send_direct_message(

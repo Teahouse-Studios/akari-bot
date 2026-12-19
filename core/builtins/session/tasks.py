@@ -74,10 +74,13 @@ class SessionTaskManager:
             cls._task_list[target][sender] = {}
 
         # 使用字符串元组保存回复 ID；平台 ID 自身可能包含逗号，不能依赖分隔符拼接。
+        reply_ids: tuple[str, ...] | None
         if isinstance(reply, list):
-            reply = tuple(str(mid) for mid in reply)
+            reply_ids = tuple(str(mid) for mid in reply)
         elif reply is not None:
-            reply = (str(reply),)
+            reply_ids = (str(reply),)
+        else:
+            reply_ids = None
 
         # 存储任务信息
         cls._task_sequence += 1
@@ -85,7 +88,7 @@ class SessionTaskManager:
             "flag": flag,
             "active": True,
             "type": task_type,
-            "reply": reply,
+            "reply": reply_ids,
             "reply_ready": asyncio.Event(),  # 平台发送完成后才能确定的物理消息 ID
             "ts": time.time(),
             "timeout": timeout,

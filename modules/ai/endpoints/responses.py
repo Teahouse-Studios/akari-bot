@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import orjson
+from typing import Any
 from openai import AsyncOpenAI
 
 from modules.ai.tools import TOOLS
@@ -22,9 +23,11 @@ def _responses_tools(available_tools: list[dict] | None = None) -> list[dict]:
     return tools
 
 
-def _content_to_responses_input(content: str | list) -> list[dict]:
+def _content_to_responses_input(content: str | list | None) -> list[dict]:
     if isinstance(content, str):
         return [{"type": "input_text", "text": content}]
+    if not content:
+        return []
     items = []
     for part in content:
         if not isinstance(part, dict):
@@ -76,7 +79,7 @@ class OpenAIResponsesEndpoint:
         self, messages: list[dict], tool_choice: str, tools: list[dict] | None = None
     ) -> base.ParsedResult:
         instructions, items = _messages_to_responses(messages)
-        kwargs = {
+        kwargs: dict[str, Any] = {
             "model": self.model_name,
             "instructions": instructions,
             "input": items,

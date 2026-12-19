@@ -18,9 +18,12 @@ async def mcmod(keyword: str, detail: bool = False):
         results = bs.find_all("div", class_="result-item")
         if results:
             res = results[0]
-            a = res.find("div", class_="head").find("a", recursive=False)
-            name = a.text
-            url = a["href"]
-            desc = res.find("div", class_="body").text
-            return [Plain(name), Url(url, trusted=True), Plain(desc)]
+            head = res.find("div", class_="head")
+            body = res.find("div", class_="body")
+            a = head.find("a", recursive=False) if head is not None else None
+            if a is not None and body is not None:
+                name = a.text
+                url = a["href"]
+                desc = body.text
+                return [Plain(name), Url(str(url), trusted=True), Plain(desc)]
     return I18NContext("mcmod.message.not_found")

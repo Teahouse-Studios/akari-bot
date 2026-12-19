@@ -57,12 +57,14 @@ def element_style(
     :rtype: dict
     """
     style = parent_style.copy()
-    if "class" in attrs:
-        for css_class in attrs["class"].split():
+    class_attr = attrs.get("class")
+    if class_attr:
+        for css_class in class_attr.split():
             css_style = style_def.get("." + css_class, {})
             style.update(css_style)
-    if "style" in attrs:
-        immediate_style = dumb_property_dict(attrs["style"])
+    style_attr = attrs.get("style")
+    if style_attr:
+        immediate_style = dumb_property_dict(style_attr)
         style.update(immediate_style)
 
     return style
@@ -136,9 +138,10 @@ def list_numbering_start(attrs: dict[str, str | None]) -> int:
 
     :rtype: int or None
     """
-    if "start" in attrs:
+    start_attr = attrs.get("start")
+    if start_attr:
         try:
-            return int(attrs["start"]) - 1
+            return int(start_attr) - 1
         except ValueError:
             pass
 

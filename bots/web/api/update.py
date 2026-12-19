@@ -3,10 +3,10 @@ import codecs
 import locale
 import os
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import aclosing
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import orjson
 from fastapi import HTTPException, Request
@@ -88,7 +88,7 @@ async def _is_git_repository() -> bool:
     return process.returncode == 0 and stdout.strip() == b"true"
 
 
-async def _stream_command(command: list[str], timeout: float) -> AsyncIterator[tuple[str, str | int]]:
+async def _stream_command(command: list[str], timeout: float) -> AsyncGenerator[tuple[str, str | int], None]:
     try:
         process = await asyncio.create_subprocess_exec(
             *command,
@@ -101,13 +101,13 @@ async def _stream_command(command: list[str], timeout: float) -> AsyncIterator[t
         yield "exit", -1
         return
 
-    assert process.stdout is not None
+    stdout = cast(asyncio.StreamReader, process.stdout)
     try:
         async with asyncio.timeout(timeout):
             decoder = codecs.getincrementaldecoder(locale.getpreferredencoding(False))(errors="replace")
             buffer = ""
             while True:
-                chunk = await process.stdout.read(4096)
+                chunk = await stdout.read(4096)
                 if not chunk:
                     break
                 buffer += decoder.decode(chunk)

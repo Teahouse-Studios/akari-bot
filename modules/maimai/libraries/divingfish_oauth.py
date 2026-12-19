@@ -1,7 +1,7 @@
 import asyncio
 import time
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 
 import orjson
@@ -12,6 +12,9 @@ from core.logger import Logger
 from core.utils.http import get_url, post_url
 from modules.maimai.config import MaimaiConfig, MaimaiSecretConfig
 from ..database.models import DivingProberBindInfo
+
+if TYPE_CHECKING:
+    from core.builtins.bot import Bot
 
 # 授权服务器根地址。各端点路径本应从发现文档读取，此处直接写死以简化实现。
 DF_AUTH_SERVER = "https://auth.diving-fish.com"
@@ -451,7 +454,7 @@ async def store_binding(union_id: str, token: dict) -> bool:
     )
 
 
-async def bind_account(msg) -> None:
+async def bind_account(msg: "Bot.MessageSession") -> None:
     """以设备码流程引导用户完成一次水鱼账号绑定。
 
     :param msg: 消息会话。
@@ -497,7 +500,7 @@ async def bind_account(msg) -> None:
         Logger.exception()
         await msg.finish(I18NContext("maimai.message.oauth.failed"))
 
-    union_id = msg.session_info.sender_union_id
+    union_id = msg.session_info.require_sender_union_info().union_id
     # 令牌此刻已经在手，而同一设备码无法换取第二次：先落盘，再做其它事情。
     if not await store_binding(union_id, token):
         await msg.finish(I18NContext("maimai.message.oauth.failed"))

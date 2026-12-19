@@ -5,7 +5,7 @@ import inspect
 import re
 import time
 from types import UnionType
-from typing import TYPE_CHECKING, Union, get_args, get_origin
+from typing import TYPE_CHECKING, Annotated, Union, get_args, get_origin
 
 from core.builtins.message.internal import I18NContext
 from core.builtins.parser.command import CommandParser, command_allows_parallel, command_allows_without_enable
@@ -13,6 +13,7 @@ from core.builtins.parser.hooks import (
     Continue,
     Handled,
     HookPoint,
+    HookResult,
     RecoveryProposal,
     Stop,
     StopScope,
@@ -59,7 +60,7 @@ async def _dispatch_stage(
     module_name: str | None = None,
     command_first_word: str | None = None,
     data: dict | None = None,
-) -> Continue | Stop | RecoveryProposal | Handled:
+) -> HookResult:
     if not has_hook_subscribers(point):
         return Continue()
     outcome = await dispatch_parser_hook(
@@ -118,7 +119,8 @@ async def _validate_recovery_target(
         return False
     # 场景启用：非 base 且要求启用时，确认期间被禁用则放弃。免启用命令不受影响。
     if not module.base and msg.session_info.require_enable_modules:
-        if command_first_word not in msg.session_info.enabled_modules and not command_allows_without_enable(
+        enabled_modules = msg.session_info.enabled_modules or []
+        if command_first_word not in enabled_modules and not command_allows_without_enable(
             msg, module, command_first_word
         ):
             return False
@@ -544,7 +546,7 @@ async def _execute_module(
                 return
         else:
             # 模块没有命令模板，直接将消息传给模块处理
-            msg.parsed_msg = None
+            msg.parsed_msg = {}
             for func in module.command_list.set:
                 if not func.command_template:
                     if getattr(func, "parallel", False):
@@ -940,6 +942,19 @@ def _unwrap_option_value(value):
     return value
 
 
+def _split_annotation(annotation):
+    if get_origin(annotation) is Annotated:
+        base, *metadata = get_args(annotation)
+        return base, metadata
+    return annotation, []
+
+
+def _annotation_runtime_type(annotation):
+    annotation = _unwrap_optional(annotation)
+    origin = get_origin(annotation)
+    return origin if origin is not None else annotation
+
+
 def _resolve_parsed_value(param_name: str, parsed_msg: dict):
     if (key := f"<{param_name}>") in parsed_msg:
         return True, parsed_msg[key]
@@ -986,20 +1001,37 @@ def _build_command_kwargs(command, msg: "Bot.MessageSession", bot) -> dict:
         no_message_session = True
 
         for param_name, param_obj in func_params.items():
-            if param_obj.annotation == bot.MessageSession:
+            raw_annotation = param_obj.annotation
+            if isinstance(raw_annotation, Param):
+                annotation = None
+                param_spec = raw_annotation
+                choice_spec = None
+            elif isinstance(raw_annotation, Choice):
+                annotation = None
+                param_spec = None
+                choice_spec = raw_annotation
+            else:
+                annotation, metadata = _split_annotation(raw_annotation)
+                param_spec = next((item for item in metadata if isinstance(item, Param)), None)
+                choice_spec = next((item for item in metadata if isinstance(item, Choice)), None)
+
+            if annotation == bot.MessageSession:
                 kwargs[param_name] = msg
                 no_message_session = False
                 continue
 
-            if isinstance(param_obj.annotation, Param):
-                if param_obj.annotation.name in parsed_msg_:
-                    if isinstance(parsed_msg_[param_obj.annotation.name], param_obj.annotation.type):
-                        kwargs[param_name] = parsed_msg_[param_obj.annotation.name]
+            if param_spec is not None:
+                expected_type = param_spec.type
+                if expected_type is None and annotation is not None:
+                    expected_type = _annotation_runtime_type(annotation)
+                if param_spec.name in parsed_msg_:
+                    if expected_type is None or isinstance(parsed_msg_[param_spec.name], expected_type):
+                        kwargs[param_name] = parsed_msg_[param_spec.name]
                     else:
-                        Logger.warning(f"{param_obj.annotation.name} is not a {param_obj.annotation.type}")
+                        Logger.warning(f"{param_spec.name} is not a {expected_type}")
                 elif param_obj.default is inspect.Parameter.empty:
                     # 已声明默认值（如可选选项缺席）时无需提示，避免每次执行都告警
-                    Logger.warning(f"{param_obj.annotation.name} is not in parsed_msg")
+                    Logger.warning(f"{param_spec.name} is not in parsed_msg")
                 if param_name not in kwargs:
                     if param_obj.default is not inspect.Parameter.empty:
                         kwargs[param_name] = param_obj.default
@@ -1007,9 +1039,12 @@ def _build_command_kwargs(command, msg: "Bot.MessageSession", bot) -> dict:
                         kwargs[param_name] = None
                 continue
 
-            if isinstance(param_obj.annotation, Choice):
+            if choice_spec is not None:
+                choice_type = choice_spec.type
+                if choice_type is None and annotation is not None:
+                    choice_type = _annotation_runtime_type(annotation)
                 if pending_choices:
-                    kwargs[param_name] = _coerce_choice_value(pending_choices.pop(0), param_obj.annotation.type)
+                    kwargs[param_name] = _coerce_choice_value(pending_choices.pop(0), choice_type)
                 elif param_obj.default is not inspect.Parameter.empty:
                     kwargs[param_name] = param_obj.default
                 else:
@@ -1017,7 +1052,7 @@ def _build_command_kwargs(command, msg: "Bot.MessageSession", bot) -> dict:
                 continue
 
             found, value = _resolve_parsed_value(param_name, parsed_msg_)
-            annotation = _unwrap_optional(param_obj.annotation)
+            annotation = _unwrap_optional(annotation)
 
             # 选项/标志未提供时解析结果为 False，非 bool 参数应回退到默认值
             if found and value is False and annotation is not bool:

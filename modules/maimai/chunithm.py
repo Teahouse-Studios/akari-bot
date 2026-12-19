@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from core.builtins.message.chain import MessageChain
 from core.builtins.message.internal import Plain, Image as BImage
 from core.component import module
@@ -70,9 +72,9 @@ async def _(msg: Bot.MessageSession, constant: float, constant_max: float | None
             )
 
     total_pages = (len(result_set) + SONGS_PER_PAGE - 1) // SONGS_PER_PAGE
-    page = max(min(int(page), total_pages), 1) if page and is_int(page) else 1
-    start_index = (page - 1) * SONGS_PER_PAGE
-    end_index = page * SONGS_PER_PAGE
+    page_num = max(min(int(page), total_pages), 1) if page and is_int(page) else 1
+    start_index = (page_num - 1) * SONGS_PER_PAGE
+    end_index = page_num * SONGS_PER_PAGE
 
     for elem in result_set[start_index:end_index]:
         msg_chain.append(Plain(f"{elem[0]} - {elem[1]} {elem[3]} {elem[4]} ({elem[2]})"))
@@ -81,7 +83,7 @@ async def _(msg: Bot.MessageSession, constant: float, constant_max: float | None
     elif len(result_set) <= SONGS_PER_PAGE:
         await msg.finish(msg_chain)
     else:
-        msg_chain.append(I18NContext("maimai.message.pages", page=page, total_pages=total_pages))
+        msg_chain.append(I18NContext("maimai.message.pages", page=page_num, total_pages=total_pages))
         imgs = await msgchain2image(msg_chain, msg)
         if imgs:
             await msg.finish(imgs)
@@ -108,9 +110,9 @@ async def _(msg: Bot.MessageSession, level: str, page: str | None = None):
                 )
             )
     total_pages = (len(result_set) + SONGS_PER_PAGE - 1) // SONGS_PER_PAGE
-    page = max(min(int(page), total_pages), 1) if page and is_int(page) else 1
-    start_index = (page - 1) * SONGS_PER_PAGE
-    end_index = page * SONGS_PER_PAGE
+    page_num = max(min(int(page), total_pages), 1) if page and is_int(page) else 1
+    start_index = (page_num - 1) * SONGS_PER_PAGE
+    end_index = page_num * SONGS_PER_PAGE
 
     msg_chain = MessageChain.assign(I18NContext("maimai.message.level", level=level))
     for elem in result_set[start_index:end_index]:
@@ -121,7 +123,7 @@ async def _(msg: Bot.MessageSession, level: str, page: str | None = None):
     elif len(result_set) <= SONGS_PER_PAGE:
         await msg.finish(msg_chain)
     else:
-        msg_chain.append(I18NContext("maimai.message.pages", page=page, total_pages=total_pages))
+        msg_chain.append(I18NContext("maimai.message.pages", page=page_num, total_pages=total_pages))
         imgs = await msgchain2image(msg_chain, msg)
         if imgs:
             await msg.finish(imgs)
@@ -140,9 +142,9 @@ async def _(msg: Bot.MessageSession, keyword: str, page: str | None = None):
     for music in sorted(data, key=lambda i: int(i.get("id", 0))):
         result_set.append((music.get("id", ""), music.get("title", "")))
     total_pages = (len(result_set) + SONGS_PER_PAGE - 1) // SONGS_PER_PAGE
-    page = max(min(int(page), total_pages), 1) if page and is_int(page) else 1
-    start_index = (page - 1) * SONGS_PER_PAGE
-    end_index = page * SONGS_PER_PAGE
+    page_num = max(min(int(page), total_pages), 1) if page and is_int(page) else 1
+    start_index = (page_num - 1) * SONGS_PER_PAGE
+    end_index = page_num * SONGS_PER_PAGE
 
     msg_chain = MessageChain.assign(I18NContext("maimai.message.search", keyword=name))
     for elem in result_set[start_index:end_index]:
@@ -150,7 +152,7 @@ async def _(msg: Bot.MessageSession, keyword: str, page: str | None = None):
     if len(data) <= SONGS_PER_PAGE:
         await msg.finish(msg_chain)
     else:
-        msg_chain.append(I18NContext("maimai.message.pages", page=page, total_pages=total_pages))
+        msg_chain.append(I18NContext("maimai.message.pages", page=page_num, total_pages=total_pages))
         imgs = await msgchain2image(msg_chain, msg)
         if imgs:
             await msg.finish(imgs)
@@ -218,7 +220,7 @@ async def _(msg: Bot.MessageSession, song: str):
 
 @chu.command("id <id> {{I18N:maimai.help.id}}")
 @chu.command("song <song> {{I18N:maimai.help.song}}")
-async def _(msg: Bot.MessageSession, song: str, sid: Param("<id>", str) = None):
+async def _(msg: Bot.MessageSession, song: str, sid: Annotated[str | None, Param("<id>")] = None):
     if sid:
         music = (await total_list.get()).by_id(sid)
     else:
@@ -261,7 +263,7 @@ async def _(msg: Bot.MessageSession, song: str, sid: Param("<id>", str) = None):
 
 
 @chu.command("random [<diff+level>] {{I18N:maimai.help.random}}")
-async def _(msg: Bot.MessageSession, condit: Param("<diff+level>", str) = ""):
+async def _(msg: Bot.MessageSession, condit: Annotated[str, Param("<diff+level>")] = ""):
     level = ""
     diff = ""
     try:
@@ -315,7 +317,7 @@ async def _(msg: Bot.MessageSession):
 
 
 @chu.command("switch (df|lx) {{I18N:chunithm.help.switch}}")
-async def _(msg: Bot.MessageSession, source: Choice(str)):
+async def _(msg: Bot.MessageSession, source: Annotated[str, Choice()]):
     prefix = msg.session_info.prefixes[0]
     target = SOURCE_LXNS if source == "lx" else SOURCE_DIVING_FISH
     await switch_source(

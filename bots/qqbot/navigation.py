@@ -74,7 +74,7 @@ def build_navigation() -> tuple[Menu, tuple[Panel, ...]]:
     )
     panels = tuple(
         Panel(
-            f"akari-static-{scope}" + (f"-{group_key}" if group_key else ""),
+            f"akari-static-{scope}-{group_key}",
             scope=scope,
             items=[Panel.command(command, desc=description) for command, description in commands],
         )

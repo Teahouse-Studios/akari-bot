@@ -154,24 +154,27 @@ class SatoriContextManager(ContextManager):
         return account, address, channel_id
 
     @classmethod
-    async def _guild_target(cls, session_info: SessionInfo) -> tuple[Account | None, TargetAddress | None]:
+    async def _guild_target(cls, session_info: SessionInfo) -> tuple[Account, str] | None:
         context = cls.context.get(session_info.session_id)
         address = cls._address(session_info, context)
         if address is None or address.is_private or not address.guild_id:
-            return None, address
+            return None
         account = context.account if context is not None else select_account(address.platform, session_info.bot_id)
-        return account, address
+        if account is None:
+            return None
+        return account, address.guild_id
 
     @classmethod
     async def check_native_permission(cls, session_info: SessionInfo, user_id: str | None = None) -> bool:
         if session_info.is_private:
             return True
-        account, address = await cls._guild_target(session_info)
-        if account is None or address is None:
+        target = await cls._guild_target(session_info)
+        if target is None:
             return False
+        account, guild_id = target
         member_id = common_id(user_id) if user_id else session_info.get_common_sender_id()
         try:
-            member = await account.guild_member_get(address.guild_id, member_id)
+            member = await account.guild_member_get(guild_id, member_id)
         except Exception:
             if user_id is None:
                 raise
@@ -197,12 +200,13 @@ class SatoriContextManager(ContextManager):
                 can_react=True,
                 can_send_private_messages=True,
             )
-        account, address = await cls._guild_target(session_info)
-        if account is None or address is None:
+        target = await cls._guild_target(session_info)
+        if target is None:
             return BotState(available=None, joined=None, error="Satori context is not a group channel")
+        account, guild_id = target
         bot_id = str(session_info.bot_id or account.self_id)
         try:
-            member = await account.guild_member_get(address.guild_id, bot_id)
+            member = await account.guild_member_get(guild_id, bot_id)
         except Exception as exc:
             Logger.exception(f"Failed to check Satori bot state in {session_info.target_id}: ")
             return BotState(available=None, joined=None, error=str(exc))
@@ -331,12 +335,13 @@ class SatoriContextManager(ContextManager):
             user_id = [user_id]
         if not isinstance(user_id, list):
             raise TypeError("User ID must be a list or str")
-        account, address = await cls._guild_target(session_info)
-        if account is None or address is None:
+        target = await cls._guild_target(session_info)
+        if target is None:
             return
+        account, guild_id = target
         for item in user_id:
             try:
-                await account.guild_member_mute(address.guild_id, common_id(item), duration)
+                await account.guild_member_mute(guild_id, common_id(item), duration)
             except Exception:
                 Logger.exception(f"Failed to mute member {item} in {session_info.target_id}: ")
 
@@ -354,12 +359,13 @@ class SatoriContextManager(ContextManager):
             user_id = [user_id]
         if not isinstance(user_id, list):
             raise TypeError("User ID must be a list or str")
-        account, address = await cls._guild_target(session_info)
-        if account is None or address is None:
+        target = await cls._guild_target(session_info)
+        if target is None:
             return
+        account, guild_id = target
         for item in user_id:
             try:
-                await account.guild_member_kick(address.guild_id, common_id(item), permanent=permanent)
+                await account.guild_member_kick(guild_id, common_id(item), permanent=permanent)
             except Exception:
                 Logger.exception(f"Failed to remove member {item} in {session_info.target_id}: ")
 
@@ -406,20 +412,21 @@ class SatoriContextManager(ContextManager):
             permission_group_id = [permission_group_id]
         if not isinstance(user_id, list) or not isinstance(permission_group_id, list):
             raise TypeError("User ID and permission group ID must be a list or str")
-        account, address = await cls._guild_target(session_info)
-        if account is None or address is None:
+        target = await cls._guild_target(session_info)
+        if target is None:
             return
+        account, guild_id = target
         for group in permission_group_id:
-            role_id = await cls._resolve_role_id(account, address.guild_id, str(group))
+            role_id = await cls._resolve_role_id(account, guild_id, str(group))
             if role_id is None:
                 Logger.warning(f"Satori role {group!r} not found in {session_info.target_id}, skipped.")
                 continue
             for item in user_id:
                 try:
                     if enable:
-                        await account.guild_member_role_set(address.guild_id, common_id(item), role_id)
+                        await account.guild_member_role_set(guild_id, common_id(item), role_id)
                     else:
-                        await account.guild_member_role_unset(address.guild_id, common_id(item), role_id)
+                        await account.guild_member_role_unset(guild_id, common_id(item), role_id)
                 except Exception:
                     Logger.exception(f"Failed to change Satori role {role_id} of {item} in {session_info.target_id}: ")
 

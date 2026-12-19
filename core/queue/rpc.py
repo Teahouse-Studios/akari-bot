@@ -170,11 +170,12 @@ class RpcMethod(Generic[P, R]):
     def bind_context(self, peer, resolver) -> None:
         if self.context_method is None:
             raise ValueError(f"Not a context method: {self.name}")
+        context_method = self.context_method
 
         async def dispatch(payload):
             bound = self.decode_arguments(payload)
             context = await resolver(bound.arguments["session_info"])
-            handler = getattr(context, self.context_method)
+            handler = getattr(context, context_method)
             result = handler(*bound.args, **bound.kwargs)
             if inspect.isawaitable(result):
                 result = await result
@@ -246,10 +247,11 @@ def context_method(function: Callable[P, R]) -> RpcMethod[P, R]: ...
 
 
 def context_method(function: Callable) -> RpcMethod:
+    function_name = getattr(function, "__name__")
     return RpcMethod(
         function,
-        name=f"platform.{function.__name__}",
+        name=f"platform.{function_name}",
         target=context_target,
-        context_method=function.__name__,
-        timeout=7200 if function.__name__ in ("send_message", "send_private_msg") else 120,
+        context_method=function_name,
+        timeout=7200 if function_name in ("send_message", "send_private_msg") else 120,
     )

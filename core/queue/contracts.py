@@ -62,13 +62,13 @@ class PlatformAPI:
         session_info: SessionInfo, message: MessageChain | MessageNodes, module_name: str = ""
     ) -> list[str]:
         """Post a channel message, handing failed hops back to the server."""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("platform.call_onebot_api", target=_platform_target)
     async def call_onebot_api(session_info: SessionInfo, api_name: str, **kwargs: Any) -> dict:
         """Call the platform's explicitly supported OneBot extension."""
-        ...
+        raise NotImplementedError
 
 
 class ProcessAPI:
@@ -76,7 +76,7 @@ class ProcessAPI:
     @signal("process.resource_usage", timeout=10)
     async def resource_usage() -> dict[str, int]:
         """Report the responding process's own memory footprint in bytes."""
-        ...
+        raise NotImplementedError
 
 
 class ServerAPI:
@@ -112,72 +112,77 @@ class ServerAPI:
 
     @staticmethod
     @remote("server.get_web_render_status", timeout=30)
-    async def get_web_render_status() -> bool: ...
+    async def get_web_render_status() -> bool:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_runtime_stats", timeout=30)
     async def get_runtime_stats() -> dict:
         """汇总 JobQueue 后端与自服务端启动以来的解析计数，供 WebUI 状态页展示。"""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_active_session_count", timeout=10)
     async def get_active_session_count() -> int:
         """返回服务端正在执行与等待中的会话数量，供重启前判断是否可以安全退出。"""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_process_usage", timeout=15)
     async def get_process_usage() -> dict:
         """汇总各进程内存占用；扇出失败时以 failures 说明，而非抛出异常。"""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_web_render_status_detail", timeout=30)
     async def get_web_render_status_detail() -> dict | None:
         """返回 WebRender 的完整状态详情，已转换为可序列化结构。"""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.control_web_render", timeout=120)
     async def control_web_render(action: Literal["start", "stop", "restart"]) -> dict:
         """启动、关闭或重启服务端的 WebRender 浏览器。"""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.test_web_render", timeout=120)
     async def test_web_render(options: dict) -> dict:
         """按 WebUI 提交的参数执行一次渲染测试，失败以 error 字段回报。"""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.reload_filter_words", timeout=30)
     async def reload_filter_words() -> bool:
         """让持有词库的进程重新读取 data/filter_words，使外部写入立即生效。"""
-        ...
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_modules_list", timeout=30)
-    async def get_modules_list() -> list[str]: ...
+    async def get_modules_list() -> list[str]:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_modules_info", timeout=30)
-    async def get_modules_info(locale: str = "zh_cn") -> dict: ...
+    async def get_modules_info(locale: str = "zh_cn") -> dict:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_module_helpdoc", timeout=30)
-    async def get_module_helpdoc(module: str, locale: str = "zh_cn") -> dict: ...
+    async def get_module_helpdoc(module: str, locale: str = "zh_cn") -> dict:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_module_related", timeout=30)
-    async def get_module_related(module: str) -> list[str]: ...
+    async def get_module_related(module: str) -> list[str]:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.post_module_action", timeout=7200)
-    async def post_module_action(module: str, action: Literal["load", "unload", "reload"]) -> bool: ...
+    async def post_module_action(module: str, action: Literal["load", "unload", "reload"]) -> bool:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.post_next_hop")
-    async def post_next_hop(
-        next_hops: list[str], message: MessageChain | MessageNodes, module_name: str = ""
-    ) -> bool: ...
+    async def post_next_hop(next_hops: list[str], message: MessageChain | MessageNodes, module_name: str = "") -> bool:
+        raise NotImplementedError

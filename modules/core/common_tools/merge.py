@@ -69,6 +69,8 @@ async def _unify_channel(initiator_target_id: str, current_target_id: str) -> in
 @b.command("merge {{I18N:core.help.bind.merge}}", available_for=RETIRED_SOURCES)
 async def _(msg: Bot.MessageSession):
     session_info = msg.session_info
+    sender_union_info = session_info.require_sender_union_info()
+    target_union_info = session_info.target_union_info
     # 迁移码须记下签发方的客户端与场景：前者用于兑换时校验迁移去处，
     # 后者用于迁移完成后统一两侧的消息通道号。
     origin = {"source_client": session_info.client_name, "holder_target_id": session_info.target_id}
@@ -79,11 +81,11 @@ async def _(msg: Bot.MessageSession):
         await issue_code(
             msg,
             _sender_merge_codes,
-            session_info.sender_union_info.union_id,
-            session_info.sender_id,
+            sender_union_info.union_id,
+            session_info.sender_id or "",
             "core.message.bind.merge.start.private.prompt",
             extra={
-                "target_union_id": session_info.target_union_info.union_id,
+                "target_union_id": target_union_info.union_id,
                 "is_private": True,
                 **origin,
             },
@@ -96,7 +98,7 @@ async def _(msg: Bot.MessageSession):
     await issue_code(
         msg,
         _target_merge_codes,
-        session_info.target_union_info.union_id,
+        target_union_info.union_id,
         session_info.target_id,
         "core.message.bind.merge.start.prompt",
         extra={"is_private": False, **origin},
@@ -107,7 +109,7 @@ async def _(msg: Bot.MessageSession):
 
 async def _merge_private(msg: Bot.MessageSession, entry: dict) -> None:
     session_info = msg.session_info
-    sender_current = session_info.sender_union_info
+    sender_current = session_info.require_sender_union_info()
     target_current = session_info.target_union_info
 
     # 签发迁移码的一方为发起方，冲突数据默认以发起方为准。

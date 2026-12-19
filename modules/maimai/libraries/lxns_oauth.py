@@ -303,6 +303,7 @@ async def bind_account(msg, code: str | None = None, cmd=None) -> None:
     """
     if not LXNS_OAUTH_ENABLED:
         await msg.finish(I18NContext("maimai.message.oauth.lx.not_configured"))
+        return
     if not code:
         await msg.finish(
             MessageChain.assign(
@@ -312,6 +313,7 @@ async def bind_account(msg, code: str | None = None, cmd=None) -> None:
                 ]
             )
         )
+        return
     code = _extract_bind_code(code)
     if not code:
         await msg.finish(I18NContext("maimai.message.oauth.lx.code_invalid"))

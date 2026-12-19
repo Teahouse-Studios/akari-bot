@@ -15,6 +15,7 @@ import shutil
 import sys
 import time
 import traceback
+from multiprocessing.process import BaseProcess
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -89,7 +90,7 @@ class RestartBot(Exception):
 
 failed_to_start_attempts = {}
 disabled_bots = []
-processes: list[multiprocessing.Process] = []
+processes: list[BaseProcess] = []
 server_stop_event = None
 jobqueue_hub_stop_event = None
 
@@ -432,7 +433,7 @@ async def run_bot():
 
 
 def terminate_process(
-    process: multiprocessing.Process,
+    process: BaseProcess,
     graceful_event=None,
     graceful_timeout: float = 10,
 ):

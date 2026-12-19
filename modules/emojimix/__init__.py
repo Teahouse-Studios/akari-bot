@@ -128,7 +128,8 @@ async def _(msg: Bot.MessageSession):
     Logger.debug(str(combo))
     result = mixer.mix_emoji(combo)
     Logger.debug(result)
-    await msg.finish([Plain(f"{mixer.str2emoji(combo[0])}+{mixer.str2emoji(combo[1])}"), Image(result)])
+    if result:
+        await msg.finish([Plain(f"{mixer.str2emoji(combo[0])}+{mixer.str2emoji(combo[1])}"), Image(result)])
 
 
 @emojimix.command("<emoji1> [<emoji2>] {{I18N:emojimix.help}}")

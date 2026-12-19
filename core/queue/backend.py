@@ -8,8 +8,12 @@ from .transport import MessageTransport
 
 class JobQueueBackend(Protocol):
     name: str
-    registry: PeerRegistry
-    transport: MessageTransport
+
+    @property
+    def registry(self) -> PeerRegistry: ...
+
+    @property
+    def transport(self) -> MessageTransport: ...
 
     @property
     def ready(self) -> bool: ...

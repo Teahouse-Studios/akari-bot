@@ -29,7 +29,8 @@ class WikiTargetInfo(DBModel):
     headers = fields.JSONField(default={"accept-language": "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6"})
     prefix = fields.CharField(max_length=512, null=True)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}target_set_info"
 
     async def _mutate(self, mutation) -> bool:
@@ -106,7 +107,8 @@ class WikiSiteInfo(DBModel):
     site_info = fields.JSONField(default={})
     timestamp = fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}site_info"
 
     async def update(self, info: dict):
@@ -137,7 +139,8 @@ class WikiBotAccountList(DBModel):
     bot_account = fields.CharField(max_length=512)
     bot_password = fields.CharField(max_length=512)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}bot_account_list"
 
     @classmethod

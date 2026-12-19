@@ -3,6 +3,7 @@ import re
 import urllib.parse
 from copy import deepcopy
 from datetime import datetime, UTC
+from typing import Any
 
 import orjson
 from attrs import define, field
@@ -40,7 +41,9 @@ def _has_manual_anchor(html: str, section: str) -> bool:
     normalized = urllib.parse.unquote(section).replace(" ", "_")
     soup = BeautifulSoup(html, "html.parser")
     for anchor in soup.find_all("span", id=True):
-        if "anchor" in anchor.get("class", []) and anchor["id"].replace(" ", "_") == normalized:
+        classes = anchor.get("class")
+        anchor_id = anchor.get("id")
+        if classes and "anchor" in classes and isinstance(anchor_id, str) and anchor_id.replace(" ", "_") == normalized:
             return True
     return False
 
@@ -107,8 +110,8 @@ class WikiInfo:
     is_blocked: bool = False
     script: str = ""
     logo_url: str = ""
-    lang: str = None
-    wikiid: str = None
+    lang: str | None = None
+    wikiid: str | None = None
     default_skin: str = ""
 
 
@@ -131,18 +134,18 @@ class PageInfo:
     desc: str | None = None
     args: str | None = None
     selected_section: str | None = None
-    sections: list[str] = None
+    sections: list[str] | None = None
     interwiki_prefix: str | None = ""
     status: bool = True
-    templates: list[str] = None
+    templates: list[str] | None = None
     is_disambiguation: bool = False
     disambiguation_blocks: list[DisambiguationBlock] = field(factory=list)
     before_page_property: str = "page"
     page_property: str = "page"
     has_template_doc: bool = False
     invalid_namespace: str | bool = False
-    possible_research_title: list[str] = None
-    body_class: list[str] = None
+    possible_research_title: list[str] | None = None
+    body_class: list[str] | None = None
     invalid_section: bool = False
     is_manual_anchor: bool = False
     is_talk_page: bool = False
@@ -301,6 +304,8 @@ class WikiLib:
             )
             # 萌娘百科强制使用移动版 API
             api_match = re.match(r"(https?://.*?/api.php$)", self.url)
+            if api_match is None:
+                raise ValueError("Invalid wiki API link")
             wiki_api_link = api_match.group(1)
         except Exception:
             try:
@@ -635,7 +640,11 @@ class WikiLib:
         if isinstance(head, dict):
             head = head.get("*", "")
         parse_head_html = BeautifulSoup(head, "html.parser")
-        return parse_head_html.body.get("class", []) if parse_head_html.body else []
+        body = parse_head_html.body
+        if body is None:
+            return []
+        classes = body.get("class")
+        return classes if isinstance(classes, list) else ([classes] if classes else [])
 
     async def check_page_renderable(self, page_name: str, *, content_mode: bool = False) -> bool:
         """Check the rendered page HTML before exposing a WebRender button."""
@@ -661,7 +670,7 @@ class WikiLib:
         text = parsed["text"]
         parse = BeautifulSoup(text.get("*", "") if isinstance(text, dict) else text, "html.parser")
         parse_table = parse.find_all("table", class_="wikitable")[0]
-        parsed_data = {}
+        parsed_data: dict[str, dict[str, Any]] = {}
         label_ = 0
         for tr in parse_table.find_all("tr"):
             if label_ == 0:
@@ -677,9 +686,10 @@ class WikiLib:
             else:
                 for td in tr.find_all("td"):
                     if tdi == 0:
-                        if td.find("a"):
-                            parsed_data[label]["data"].append(td.find("a").text)
-                            parsed_data[label]["text"] = td.find("a").attrs["title"]
+                        anchor = td.find("a")
+                        if anchor:
+                            parsed_data[label]["data"].append(anchor.text)
+                            parsed_data[label]["text"] = anchor.attrs["title"]
                         else:
                             parsed_data[label]["data"].append(td.text)
                     else:
@@ -820,9 +830,11 @@ class WikiLib:
         :param check_render: 是否使用 MediaWiki parse API 预检查 WebRender 目标。
         """
         if title:
-            if m := re.match(r"w:c:.*?:(.*)", title) and self.wiki_info.api.find("fandom.com") != -1:
-                nq = WikiLib("https://community.fandom.com/wiki/" + title, self.headers)
-                return await nq.parse_page_info(m.group(1))
+            if self.wiki_info.api.find("fandom.com") != -1:
+                m = re.match(r"w:c:.*?:(.*)", title)
+                if m:
+                    nq = WikiLib("https://community.fandom.com/wiki/" + title, self.headers)
+                    return await nq.parse_page_info(m.group(1))
         try:
             await self.fixup_wiki_info()
         except BlockedWikiError:
@@ -830,10 +842,10 @@ class WikiLib:
         except InvalidWikiError as e:
             link = None
             if self.url.find("$1") != -1:
-                link = self.url.replace("$1", title)
+                link = self.url.replace("$1", title or "")
             return PageInfo(
-                title=title if title else pageid,
-                id=pageid,
+                title=title if title else (str(pageid) if pageid is not None else None),
+                id=pageid if pageid is not None else -1,
                 link=link,
                 desc=str(I18NContext("message.error")) + str(e),
                 info=self.wiki_info,
@@ -1005,7 +1017,7 @@ class WikiLib:
                 desc=str(I18NContext("wiki.message.utils.wikilib.error.empty")),
                 info=self.wiki_info,
             )
-        if revision_query and interwiki_title and query.get("pages"):
+        if title and revision_query and interwiki_title and query.get("pages"):
             if (revision_info := await self._parse_revision_info(title, session, check_render)) is not None:
                 revision_info.interwiki_prefix = _prefix
                 return revision_info
@@ -1061,14 +1073,11 @@ class WikiLib:
                     if "title" in page_raw:
                         if "known" in page_raw:
                             # if page is known to be missing... return link without desc
-                            full_url = (
-                                re.sub(
-                                    r"\$1",
-                                    urllib.parse.quote(page_info.title.encode("UTF-8"), safe="/:#?="),
-                                    self.wiki_info.articlepath,
-                                )
-                                + page_info.args
-                            )
+                            full_url = re.sub(
+                                r"\$1",
+                                urllib.parse.quote((page_info.title or "").encode("UTF-8"), safe="/:#?="),
+                                self.wiki_info.articlepath,
+                            ) + (page_info.args or "")
                             page_info.link = full_url
                             file = None
                             if "imageinfo" in page_raw:
@@ -1077,7 +1086,7 @@ class WikiLib:
                             page_info.status = True
                         else:
                             # try to reparse the title
-                            split_title = title.split(":")
+                            split_title = (title or "").split(":")
                             reparse = False
                             if (
                                 len(split_title) > 1
@@ -1085,7 +1094,7 @@ class WikiLib:
                                 and self.wiki_info.namespaces_local[split_title[0]] == "Template"
                             ):
                                 # if Template namespace, reparse title without Template namespace
-                                rstitle = ":".join(split_title[1:]) + page_info.args
+                                rstitle = ":".join(split_title[1:]) + (page_info.args or "")
                                 reparse = await self.parse_page_info(rstitle)
                                 page_info.before_page_property = "template"
                             elif (
@@ -1097,7 +1106,7 @@ class WikiLib:
                                 rstitle = (
                                     f"{self.wiki_info.namespacealiases[split_title[0].lower()]}:"
                                     + ":".join(split_title[1:])
-                                    + page_info.args
+                                    + (page_info.args or "")
                                 )
                                 reparse = await self.parse_page_info(rstitle, _search=True)
                             if reparse:  # if reparsed successfully, use the reparsed result
@@ -1129,7 +1138,7 @@ class WikiLib:
                                 async def search_something(srwhat):
                                     try:
                                         research = await self.research_pages(
-                                            page_info.title,
+                                            page_info.title or "",
                                             namespace,
                                             limit=MAX_RESEARCH_SUGGESTIONS,
                                             srwhat=srwhat,
@@ -1169,24 +1178,23 @@ class WikiLib:
 
                     # handling special talk pages and forums
                     try:
-                        page_info.body_class = await self.get_page_body_class(
-                            page_info.title, include_text=check_render
-                        )
-                        if "ns-talk" in page_info.body_class:
+                        body_class = await self.get_page_body_class(page_info.title or "", include_text=check_render)
+                        page_info.body_class = body_class
+                        if "ns-talk" in body_class:
                             page_info.is_talk_page = True
                         stp = special_talk_page_class.get(page_info.info.api, [])
                         for sc in stp:
-                            if sc in page_info.body_class:
+                            if sc in body_class:
                                 page_info.is_talk_page = True
                                 break
                         sfp = forum_class.get(page_info.info.api, [])
                         for fc in sfp:
-                            if fc in page_info.body_class:
+                            if fc in body_class:
                                 page_info.is_forum = True
-                                page_info.forum_data = await self.get_forums_data(page_info.title)
+                                page_info.forum_data = await self.get_forums_data(page_info.title or "")
                                 break
                         if not page_info.is_forum:
-                            for bc in page_info.body_class:
+                            for bc in body_class:
                                 for fc in sfp:
                                     if bc.startswith(fc):
                                         page_info.is_forum_topic = True
@@ -1201,7 +1209,7 @@ class WikiLib:
 
                     # handling special talk page
                     if selected_section or page_info.invalid_section or page_info.is_talk_page:
-                        parse_section = {"parse": await self._get_parsed_page(page_info.title, ["sections"])}
+                        parse_section = {"parse": await self._get_parsed_page(page_info.title or "", ["sections"])}
                         section_list = []
                         if "parse" in parse_section:
                             sections = parse_section["parse"]["sections"]
@@ -1215,7 +1223,7 @@ class WikiLib:
                             ):
                                 page_info.invalid_section = True
                                 try:
-                                    parsed_page = await self._get_parsed_page(page_info.title, ["text"])
+                                    parsed_page = await self._get_parsed_page(page_info.title or "", ["text"])
                                     parsed_text = parsed_page.get("text", "")
                                     if isinstance(parsed_text, dict):
                                         parsed_text = parsed_text.get("*", "")
@@ -1227,14 +1235,11 @@ class WikiLib:
 
                     # handling special pages
                     if "special" in page_raw:
-                        full_url = (
-                            re.sub(
-                                r"\$1",
-                                urllib.parse.quote(title.encode("UTF-8"), safe="/:#?="),
-                                self.wiki_info.articlepath,
-                            )
-                            + page_info.args
-                        )
+                        full_url = re.sub(
+                            r"\$1",
+                            urllib.parse.quote((title or "").encode("UTF-8"), safe="/:#?="),
+                            self.wiki_info.articlepath,
+                        ) + (page_info.args or "")
                         page_info.link = full_url
                         page_info.status = True
                         page_info.invalid_section = False
@@ -1317,7 +1322,8 @@ class WikiLib:
                                     self.wiki_info.interwiki[lang],
                                 )
                                 query_langlinks_ = await query_wiki.parse_page_info(
-                                    get_title_schema.replace("$1", title) + urllib.parse.unquote(page_info.args or ""),
+                                    get_title_schema.replace("$1", title or "")
+                                    + urllib.parse.unquote(page_info.args or ""),
                                     session=session,
                                     check_render=check_render,
                                 )
@@ -1327,7 +1333,7 @@ class WikiLib:
                         if not query_langlinks:  # normal handling
                             title = page_raw["title"]
                             page_desc = ""
-                            split_title = title.split(":")
+                            split_title = (title or "").split(":")
                             get_desc = True
                             # handling documentation subpage for templates
                             if (
@@ -1426,8 +1432,10 @@ class WikiLib:
             # handling interwiki pages
             for i in interwiki_:
                 if i["title"] == page_info.title:
-                    iw_title = re.match(r"^" + i["iw"] + ":(.*)", i["title"])
-                    iw_title = iw_title.group(1)
+                    iw_match = re.match(r"^" + i["iw"] + ":(.*)", i["title"])
+                    if iw_match is None:
+                        continue
+                    iw_title = iw_match.group(1)
                     _iw = True
 
                     # MediaWiki 的 iwurl 会返回已经解析过全域、本地及转发规则的完整 URL。
@@ -1471,11 +1479,12 @@ class WikiLib:
                         t = page_info.title
                         if t:
                             if before_page_info.args or page_info.id == -1 or not page_info.id:  # preserve args if any
-                                page_info.before_title += urllib.parse.unquote(before_page_info.args)
-                                t += urllib.parse.unquote(before_page_info.args)
+                                args_text = urllib.parse.unquote(before_page_info.args or "")
+                                page_info.before_title = (page_info.before_title or "") + args_text
+                                t += args_text
                                 # 参数已由目标 wiki 解析并拼入链接，此处不再重复拼接
                                 if page_info.link and not page_info.args:
-                                    page_info.link += before_page_info.args
+                                    page_info.link += before_page_info.args or ""
                             else:
                                 # else rebuild link by curid
                                 page_info.link = page_info.info.script + f"?curid={page_info.id}"
@@ -1485,11 +1494,11 @@ class WikiLib:
                                 ):  # if lang specified and page exists, set before_title directly
                                     page_info.before_title = page_info.title
                                 else:
-                                    page_info.title = page_info.interwiki_prefix + t
+                                    page_info.title = (page_info.interwiki_prefix or "") + t
                                     # set possible research titles with interwiki prefix
                                     if page_info.possible_research_title:
                                         page_info.possible_research_title = [
-                                            page_info.interwiki_prefix + possible_title
+                                            (page_info.interwiki_prefix or "") + possible_title
                                             for possible_title in page_info.possible_research_title
                                         ]
 
@@ -1511,7 +1520,7 @@ class WikiLib:
             page_info.title = page_info.before_title = ""
             page_info.id = -1
             page_info.desc = ""
-            page_info.link = str(Url(page_info.link, trusted=False))
+            page_info.link = str(Url(page_info.link or "", trusted=False))
         if page_info.desc:
             page_info.desc = page_info.desc.strip()
         return page_info

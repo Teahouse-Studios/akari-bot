@@ -1,7 +1,7 @@
 """配置存取接口。"""
 
 import datetime
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Any, Protocol, runtime_checkable
 
@@ -12,7 +12,8 @@ ALLOWED_TYPES = (bool, datetime.datetime, datetime.date, float, int, list, str)
 class ConfigSource(Protocol):
     """配置来源的读取与写入接口。"""
 
-    readonly: bool
+    @property
+    def readonly(self) -> bool: ...
 
     def has(self, q: str, secret: bool = False, table_name: str | None = None) -> bool: ...
 
@@ -70,7 +71,7 @@ def set_source(source: ConfigSource | None) -> None:
 
 
 @contextmanager
-def use_source(source: ConfigSource) -> Iterator[None]:
+def use_source(source: ConfigSource) -> Generator[None, None, None]:
     """在上下文内替换配置来源。
 
     :param source: 上下文生效期间使用的配置来源。

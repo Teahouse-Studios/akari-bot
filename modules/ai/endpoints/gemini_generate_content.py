@@ -81,7 +81,11 @@ def _messages_to_generate_content(
                 continue
             # generateContent 要求 user/model 交替，工具结果后的图片消息需并入同一轮。
             if contents and contents[-1].role == "user":
-                contents[-1].parts.extend(parts)
+                last_parts = contents[-1].parts
+                if last_parts is not None:
+                    last_parts.extend(parts)
+                else:
+                    contents[-1].parts = parts
             else:
                 contents.append(types.Content(role="user", parts=parts))
         elif role == "assistant":
@@ -115,8 +119,12 @@ def _messages_to_generate_content(
             if info.get("api_id"):
                 function_response.id = info["api_id"]
             part = types.Part(function_response=function_response)
-            if contents and contents[-1].role == "user" and any(p.function_response for p in contents[-1].parts):
-                contents[-1].parts.append(part)
+            if contents and contents[-1].role == "user" and contents[-1].parts is not None:
+                last_parts = contents[-1].parts
+                if any(p.function_response for p in last_parts):
+                    last_parts.append(part)
+                else:
+                    contents.append(types.Content(role="user", parts=[part]))
             else:
                 contents.append(types.Content(role="user", parts=[part]))
     return "\n\n".join(system), contents, has_signatures

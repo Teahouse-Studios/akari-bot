@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
@@ -22,6 +23,9 @@ MAX_REGEX_RULES = 64
 MAX_FILE_BYTES = 64 * 1024
 REGEX_MATCH_TIMEOUT = 0.005
 REGEX_BATCH_TIMEOUT = 0.02
+
+# regex 包未提供类型标注，编译后的模式对象只能以 Any 表示
+_CompiledPattern = Any
 
 _FORBIDDEN_REGEX_TOKENS = ("(?R", "(?0", "(?&", "(?P>", "(?C", "(*", "(?(DEFINE)", "\\g<", "\\g'")
 _NUMERIC_BACKREFERENCE = regex.compile(r"(?<!\\)\\[1-9]", regex.VERSION1)
@@ -55,7 +59,7 @@ class URLPolicyDecision:
 @dataclass(frozen=True)
 class _RuleSnapshot:
     literals: frozenset[str]
-    regexes: tuple[tuple[URLRule, regex.Pattern], ...]
+    regexes: tuple[tuple[URLRule, _CompiledPattern], ...]
     rules: tuple[URLRule, ...]
 
 
@@ -84,7 +88,7 @@ def normalize_url(url: str) -> str:
     return urlunsplit((scheme, netloc, parsed.path or "/", parsed.query, parsed.fragment))
 
 
-def validate_regex_pattern(pattern: str) -> regex.Pattern:
+def validate_regex_pattern(pattern: str) -> _CompiledPattern:
     value = str(pattern).strip()
     if not value or len(value) > MAX_RULE_LENGTH or any(ord(char) < 32 for char in value):
         raise URLRuleError("invalid_regex")
@@ -111,7 +115,7 @@ def serialize_rule(value: str, is_regex: bool = False) -> str:
     return normalize_url(value)
 
 
-def parse_rule(line: str, source: str = "user") -> tuple[URLRule, regex.Pattern | None]:
+def parse_rule(line: str, source: str = "user") -> tuple[URLRule, _CompiledPattern | None]:
     value = line.strip()
     if value.startswith(REGEX_RULE_PREFIX):
         pattern = value.removeprefix(REGEX_RULE_PREFIX).strip()
@@ -169,7 +173,7 @@ class _GlobalURLRuleList:
             return str(path), None, None
 
     @classmethod
-    def _read_rules(cls, path: Path, source: str) -> list[tuple[URLRule, regex.Pattern | None]]:
+    def _read_rules(cls, path: Path, source: str) -> list[tuple[URLRule, _CompiledPattern | None]]:
         try:
             if path.stat().st_size > MAX_FILE_BYTES:
                 Logger.warning(f"Ignored oversized URL {cls.label} file: {path}")

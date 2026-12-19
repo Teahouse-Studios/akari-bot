@@ -19,7 +19,8 @@ class CaptchaTrust(DBModel):
     sender_union_id = fields.CharField(max_length=512, db_index=True)
     created_at = fields.DatetimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = "module_captcha_trust"
 
     @classmethod
@@ -65,7 +66,8 @@ class CaptchaChallenge(DBModel):
     updated_at = fields.DatetimeField(auto_now=True)
     verified_at = fields.DatetimeField(null=True, default=None)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = "module_captcha_challenge"
 
     # timeout 仍需计入活跃状态：成员仍处于验证禁言，Union 解绑或清理前要先解除平台限制。

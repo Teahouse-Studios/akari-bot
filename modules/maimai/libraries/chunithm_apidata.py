@@ -119,7 +119,7 @@ def split_chunithm_best(all_best: list[dict], new_best: list[dict]) -> dict:
 def _cache_file(msg: Bot.MessageSession, name: str):
     cache_dir = cache_path / "maimai-record"
     cache_dir.mkdir(parents=True, exist_ok=True)
-    return cache_dir / f"{msg.session_info.sender_id.replace('|', '_')}_{name}.json"
+    return cache_dir / f"{(msg.session_info.sender_id or '').replace('|', '_')}_{name}.json"
 
 
 def map_df_chunithm_record(item: dict) -> dict:
@@ -209,6 +209,8 @@ async def get_record_df(
     async def fetch():
         if username:
             return await get_record_df_by_username(username)
+        if bind_info is None:
+            raise ConfigValueError("{I18N:error.config.secret.not_found}")
         return await get_record_df_by_token(bind_info)
 
     try:

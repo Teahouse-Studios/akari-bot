@@ -58,7 +58,7 @@ def _generate_token() -> str:
             return token
 
 
-def register_button_rows(button_rows: list[ButtonRows], allowed_sender_id: str) -> list[list[RegisteredButton]]:
+def register_button_rows(button_rows: list[ButtonRows], allowed_sender_id: str | None) -> list[list[RegisteredButton]]:
     """注册按钮行并返回平台可用的短 token。"""
     now = time.time()
     expired_tokens = [token for token, state in _button_registry.items() if now - state.created_at > BUTTON_EXPIRES]

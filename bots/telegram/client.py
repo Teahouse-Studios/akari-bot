@@ -1,3 +1,5 @@
+from typing import Any
+
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.client.telegram import TelegramAPIServer
@@ -9,7 +11,7 @@ api_url = AiogramConfig.telegram_api_url
 token = AiogramSecretConfig.telegram_token
 TELEGRAM_CONNECTION_LIMIT = 16
 
-session_kwargs = {"limit": TELEGRAM_CONNECTION_LIMIT}
+session_kwargs: dict[str, Any] = {"limit": TELEGRAM_CONNECTION_LIMIT}
 if api_url:
     session_kwargs["api"] = TelegramAPIServer.from_base(api_url)
 if proxy:

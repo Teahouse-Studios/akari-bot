@@ -251,7 +251,9 @@ async def _(msg: Bot.MessageSession, pcid: int):
 async def chemical_code(msg: Bot.MessageSession, id: int | None = None, random_mode=True, captcha_mode=False):
     from PIL import Image as PImage
     from rdkit import Chem
-    from rdkit.Chem import AllChem, Draw
+
+    from rdkit.Chem import Draw
+    from rdkit.Chem.rdDepictor import Compute2DCoords
 
     play_state = PlayState("chemical_code", msg)
     if play_state.check():
@@ -271,7 +273,7 @@ async def chemical_code(msg: Bot.MessageSession, id: int | None = None, random_m
             play_state.disable()
             await msg.finish(I18NContext("chemical_code.message.error"))
 
-        AllChem.Compute2DCoords(mol)
+        Compute2DCoords(mol)
 
         num_atoms = mol.GetNumAtoms()
         size = max(num_atoms * 500 // 100, 500)

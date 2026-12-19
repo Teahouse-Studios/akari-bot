@@ -39,7 +39,8 @@ class ContextManager(ABC):
         :param session_info: 会话信息对象
         :param context: 要存储的上下文对象（通常是对应平台框架下的消息实例）
         """
-        cls.context[session_info.session_id] = context
+        session_id = session_info.session_id
+        cls.context[session_id] = context
 
     @classmethod
     def activate_context(cls, session_info: SessionInfo):

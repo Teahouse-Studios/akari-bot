@@ -289,8 +289,6 @@ async def update_database():
     if query_dbver:
         db_version = query_dbver.version
         if db_version < 2:
-            query_dbver = await DBVersion.first()
-
             if db_type == "sqlite":
                 await conn.execute_script("""
                     PRAGMA foreign_keys=off;
@@ -350,47 +348,35 @@ async def update_database():
                                          """)
 
             await query_dbver.delete()
-            await DBVersion.create(version=2)
+            query_dbver = await DBVersion.create(version=2)
         if db_version < 3:
-            query_dbver = await DBVersion.first()
-
             await update_database_to_v3(conn)
 
             await query_dbver.delete()
-            await DBVersion.create(version=3)
+            query_dbver = await DBVersion.create(version=3)
         if db_version < 4:
-            query_dbver = await DBVersion.first()
-
             await update_database_to_v4(conn)
 
             await query_dbver.delete()
-            await DBVersion.create(version=4)
+            query_dbver = await DBVersion.create(version=4)
         if db_version < 5:
-            query_dbver = await DBVersion.first()
-
             await update_database_to_v5(conn)
 
             await query_dbver.delete()
-            await DBVersion.create(version=5)
+            query_dbver = await DBVersion.create(version=5)
         if db_version < 6:
-            query_dbver = await DBVersion.first()
-
             await update_database_to_v6(conn)
 
             await query_dbver.delete()
-            await DBVersion.create(version=6)
+            query_dbver = await DBVersion.create(version=6)
         if db_version < 7:
-            query_dbver = await DBVersion.first()
-
             await update_database_to_v7(conn)
 
             await query_dbver.delete()
-            await DBVersion.create(version=7)
+            query_dbver = await DBVersion.create(version=7)
         if db_version < 8:
-            query_dbver = await DBVersion.first()
-
             await update_database_to_v8(conn)
 
             await query_dbver.delete()
-            await DBVersion.create(version=8)
+            query_dbver = await DBVersion.create(version=8)
     await Tortoise.close_connections()

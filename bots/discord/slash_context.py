@@ -1,4 +1,5 @@
 import asyncio
+from typing import Any, cast
 
 import discord
 
@@ -68,7 +69,7 @@ class DiscordSlashContextManager(DiscordContextManager):
         if msg_ids is None:
             msg_ids = []
         for index, payload in enumerate(payloads):
-            kwargs = {
+            kwargs: dict[str, Any] = {
                 "content": payload.content,
                 "files": payload.files or None,
                 "embeds": payload.embeds or None,
@@ -104,7 +105,7 @@ class DiscordSlashContextManager(DiscordContextManager):
                     ctx: discord.ApplicationContext | None = cls.context.get(session_info.session_id)
                     if not ctx:
                         return
-                    async with ctx.channel.typing():
+                    async with cast(discord.abc.Messageable, ctx.channel).typing():
                         await ctx.defer()
                         Logger.debug(f"Start typing in session: {session_info.session_id}")
                         await flag.wait()

@@ -13,7 +13,11 @@ def get_channel_id(session_info: SessionInfo) -> str:
 
 
 def get_sender_id(session_info: SessionInfo) -> str:
-    parts = session_info.sender_id.split(session_info.sender_from + "|")
+    sender_id = session_info.sender_id
+    sender_from = session_info.sender_from
+    if not sender_id or not sender_from:
+        return ""
+    parts = sender_id.split(sender_from + "|")
     return parts[1] if len(parts) > 1 else ""
 
 

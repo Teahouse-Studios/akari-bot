@@ -169,11 +169,11 @@ class HTML2Text(html.parser.HTMLParser):
 
         return outtext
 
-    def handle_charref(self, c: str) -> None:
-        self.handle_data(self.charref(c), True)
+    def handle_charref(self, name: str) -> None:
+        self.handle_data(self.charref(name), True)
 
-    def handle_entityref(self, c: str) -> None:
-        ref = self.entityref(c)
+    def handle_entityref(self, name: str) -> None:
+        ref = self.entityref(name)
 
         # ref may be an empty string (e.g. for &lrm;/&rlm; markers that should
         # not contribute to the final output).

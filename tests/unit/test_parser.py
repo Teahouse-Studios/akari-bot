@@ -1,6 +1,7 @@
 """core.builtins.parser 命令解析单元测试。"""
 
 from types import SimpleNamespace
+from typing import Annotated
 
 from core.builtins.parser.args import (
     ArgumentPattern,
@@ -17,7 +18,7 @@ from core.builtins.bot import Bot
 from core.constants.exceptions import InvalidCommandFormatError, InvalidTemplatePattern
 from core.i18n import Locale
 from core.tester import func_case, Tester
-from core.types import Choice, Module
+from core.types import Choice, Module, Param
 from core.types.module.component_meta import CommandMeta
 
 
@@ -382,10 +383,18 @@ def _test_build_command_kwargs():
     async def switch(msg: FakeBot.MessageSession, source: Choice(str) = None):
         pass
 
+    async def annotated_toggle(msg: FakeBot.MessageSession, v: Annotated[bool | None, Choice()] = None):
+        pass
+
+    async def mapped(msg: FakeBot.MessageSession, value: Annotated[str | None, Param("<id>")] = None):
+        pass
+
     command_meta = SimpleNamespace(function=command)
     single_meta = SimpleNamespace(function=single)
     toggle_meta = SimpleNamespace(function=toggle)
     switch_meta = SimpleNamespace(function=switch)
+    annotated_toggle_meta = SimpleNamespace(function=annotated_toggle)
+    mapped_meta = SimpleNamespace(function=mapped)
 
     provided = SimpleNamespace(parsed_msg={"-b": True, "--foo": {"<bar>": "baz"}, "-p": {"<page>": "3"}})
     if _build_command_kwargs(command_meta, provided, FakeBot) != {
@@ -422,6 +431,15 @@ def _test_build_command_kwargs():
         return False
     switch_choice = SimpleNamespace(parsed_msg={}, parsed_choices=["lx"])
     if _build_command_kwargs(switch_meta, switch_choice, FakeBot)["source"] != "lx":
+        return False
+    if _build_command_kwargs(annotated_toggle_meta, enabled_choice, FakeBot)["v"] is not True:
+        return False
+    if _build_command_kwargs(annotated_toggle_meta, disabled_choice, FakeBot)["v"] is not False:
+        return False
+    if _build_command_kwargs(annotated_toggle_meta, omitted_choice, FakeBot)["v"] is not None:
+        return False
+    mapped_value = SimpleNamespace(parsed_msg={"<id>": "42"})
+    if _build_command_kwargs(mapped_meta, mapped_value, FakeBot)["value"] != "42":
         return False
 
     return True

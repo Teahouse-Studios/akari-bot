@@ -1,4 +1,5 @@
 from time import monotonic
+from typing import Annotated
 
 from core.builtins.bot import Bot
 from core.builtins.message.chain import MessageChain
@@ -141,7 +142,7 @@ def _song_chain(song_id: str, info: dict) -> MessageChain:
     "bind <sessiontoken> [-i] {{I18N:phigros.help.bind}}",
     options_desc={"-i": "{I18N:phigros.help.option.i}"},
 )
-async def _(msg: Bot.MessageSession, sessiontoken: str, is_international: Param("-i", bool) = False):
+async def _(msg: Bot.MessageSession, sessiontoken: str, is_international: Annotated[bool, Param("-i")] = False):
     if msg.session_info.target_from in PUBLIC_TARGETS:
         await msg.send_message(I18NContext("phigros.message.bind.warning"), quote=False)
         await msg.delete()
@@ -156,7 +157,7 @@ async def _(msg: Bot.MessageSession, sessiontoken: str, is_international: Param(
         await msg.finish(I18NContext("phigros.message.bind.failed"), quote=False)
 
     await PhigrosBindInfo.set_bind_info(
-        union_id=msg.session_info.sender_union_id,
+        union_id=msg.session_info.sender_union_id or "",
         session_token=sessiontoken,
         username=username or "Guest",
         is_international=is_international,
@@ -217,7 +218,7 @@ async def _(msg: Bot.MessageSession):
         await msg.finish(I18NContext("phigros.message.login.failed"), quote=False)
 
     if not await PhigrosBindInfo.set_bind_info(
-        union_id=msg.session_info.sender_union_id,
+        union_id=msg.session_info.sender_union_id or "",
         session_token=session_token,
         username=username or "Guest",
     ):
@@ -242,7 +243,7 @@ async def _(msg: Bot.MessageSession):
         await msg.finish(I18NContext("phigros.message.refresh.failed"))
 
     await PhigrosBindInfo.set_bind_info(
-        union_id=msg.session_info.sender_union_id,
+        union_id=msg.session_info.sender_union_id or "",
         session_token=new_token,
         username=bind_info.username,
         is_international=bind_info.is_international,

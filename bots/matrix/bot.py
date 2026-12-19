@@ -1,6 +1,7 @@
 import asyncio
 import re
 from time import strftime
+from typing import Any, cast
 from uuid import uuid4
 
 import nio
@@ -91,28 +92,37 @@ async def to_message_chain(event: nio.RoomMessageFormatted, reply_id: str | None
                 text = "".join(text.splitlines(keepends=True)[1:])
         return MessageChain.assign(Plain(re.sub(r"@([A-Za-z0-9_.-]+)", rf"{sender_prefix}|\1", text.strip())))
     if msgtype == "m.image":
-        url = None
-        if "url" in content:
-            url = str(content["url"])
-        elif "file" in content:
+        if "url" not in content:
+            if "file" not in content:
+                Logger.error(f"Got invalid m.image message from {target_id}")
             # todo: decrypt image
             return MessageChain.assign([])
-        else:
-            Logger.error(f"Got invalid m.image message from {target_id}")
+        url = str(content["url"])
+        http_url = await matrix_bot.mxc_to_http(url)
+        if http_url is None:
+            Logger.error(f"Failed to resolve m.image url from {target_id}")
             return MessageChain.assign([])
-        return MessageChain.assign(Image(await matrix_bot.mxc_to_http(url)))
+        return MessageChain.assign(Image(http_url))
     if msgtype == "m.audio":
         url = content.get("url")
         if not url:
             Logger.error(f"Got m.audio message without url from {target_id}")
             return MessageChain.assign([])
-        return MessageChain.assign(Audio(await matrix_bot.mxc_to_http(url)))
+        http_url = await matrix_bot.mxc_to_http(str(url))
+        if http_url is None:
+            Logger.error(f"Failed to resolve m.audio url from {target_id}")
+            return MessageChain.assign([])
+        return MessageChain.assign(Audio(http_url))
     if msgtype == "m.video":
         url = content.get("url")
         if not url:
             Logger.error(f"Got m.video message without url from {target_id}")
             return MessageChain.assign([])
-        return MessageChain.assign(Video(await matrix_bot.mxc_to_http(url)))
+        http_url = await matrix_bot.mxc_to_http(str(url))
+        if http_url is None:
+            Logger.error(f"Failed to resolve m.video url from {target_id}")
+            return MessageChain.assign([])
+        return MessageChain.assign(Video(http_url))
     Logger.error(f"Got unknown msgtype: {msgtype}")
     return MessageChain.assign([])
 
@@ -265,15 +275,17 @@ async def _run_client():
             matrix_bot.next_batch = fp.read()
             Logger.info(f"Loaded next sync batch from storage: {matrix_bot.next_batch}")
     except FileNotFoundError:
-        matrix_bot.next_batch = 0
+        # 空串与 0 在 sync 中同样表示尚无同步令牌
+        matrix_bot.next_batch = ""
 
-    matrix_bot.add_response_callback(on_sync, nio.SyncResponse)
-    matrix_bot.add_event_callback(on_invite, nio.InviteEvent)
-    matrix_bot.add_event_callback(on_room_member, nio.RoomMemberEvent)
-    matrix_bot.add_event_callback(on_message, nio.RoomMessageFormatted)
-    matrix_bot.add_event_callback(on_reaction, nio.ReactionEvent)
-    matrix_bot.add_to_device_callback(on_verify, nio.KeyVerificationEvent)
-    matrix_bot.add_event_callback(on_in_room_verify, nio.RoomMessageUnknown)
+    matrix_bot.add_response_callback(cast(Any, on_sync), nio.SyncResponse)
+    # nio 的回调标注要求接收任意 Event；运行期按 filter 分派到具体事件类型
+    matrix_bot.add_event_callback(cast(Any, on_invite), cast(Any, nio.InviteEvent))
+    matrix_bot.add_event_callback(cast(Any, on_room_member), cast(Any, nio.RoomMemberEvent))
+    matrix_bot.add_event_callback(cast(Any, on_message), cast(Any, nio.RoomMessageFormatted))
+    matrix_bot.add_event_callback(cast(Any, on_reaction), cast(Any, nio.ReactionEvent))
+    matrix_bot.add_to_device_callback(cast(Any, on_verify), cast(Any, nio.KeyVerificationEvent))
+    matrix_bot.add_event_callback(cast(Any, on_in_room_verify), cast(Any, nio.RoomMessageUnknown))
 
     if matrix_bot.olm:
         if matrix_bot.should_upload_keys:

@@ -17,6 +17,8 @@ async def file_preview(url: str, session_info) -> MessageChain:
     except Exception:
         Logger.exception("Failed to download Wiki file preview: ")
         return result
+    if path is None:
+        return result
     detected = filetype.guess(path)
     if detected:
         extension = detected.extension

@@ -328,15 +328,18 @@ async def main() -> None:
     exit_code = 0
     try:
         await startup()
+        if app_task is None:
+            raise RuntimeError("Satori client did not start")
+        task = app_task
         fatal_task = asyncio.create_task(_fatal.wait(), name="satori-fatal")
         try:
-            done, _ = await asyncio.wait({app_task, fatal_task}, return_when=asyncio.FIRST_COMPLETED)
-            if app_task in done and (error := app_task.exception()) is not None:
+            done, _ = await asyncio.wait({task, fatal_task}, return_when=asyncio.FIRST_COMPLETED)
+            if task in done and (error := task.exception()) is not None:
                 raise error
         finally:
             fatal_task.cancel()
             await asyncio.gather(fatal_task, return_exceptions=True)
-        if not app_task.done():
+        if not task.done():
             exit_code = 1
     finally:
         await shutdown()

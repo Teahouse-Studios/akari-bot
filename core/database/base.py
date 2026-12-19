@@ -28,7 +28,7 @@ def extract_session_id(value, attr: str) -> str | None:
 class DBModel(Model):
     """Base model for all database models."""
 
-    class Meta:
+    class Meta(Model.Meta):
         abstract = True
 
     @overload

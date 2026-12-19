@@ -1,4 +1,5 @@
 import re
+from typing import Any
 
 import orjson
 
@@ -14,6 +15,16 @@ from .maimaidx import query_alias, query_plate, query_song_score, query_process
 
 total_list = TotalList()
 
+
+def _matched_groups(msg: Bot.MessageSession) -> tuple[Any, ...]:
+    matched = msg.matched_msg
+    if isinstance(matched, re.Match):
+        return matched.groups()
+    if isinstance(matched, tuple):
+        return matched
+    return ()
+
+
 mai_regex = module(
     "maimai-regex",
     desc="{I18N:maimai.help.maimai-regex.desc}",
@@ -28,7 +39,7 @@ mai_regex = module(
 
 @mai_regex.regex(r"(.+)\s?是什[么麼]歌", desc="{I18N:maimai.help.maimai-regex.song}")
 async def _(msg: Bot.MessageSession):
-    name = msg.matched_msg.groups()[0]
+    name = _matched_groups(msg)[0]
     if name[:2].lower() == "id":
         sid = name[2:]
     else:
@@ -86,34 +97,34 @@ async def _(msg: Bot.MessageSession):
 
 @mai_regex.regex(r"(?:id)?(\d+)\s?有什(?:么别|麼別)[名称稱]", flags=re.I, desc="{I18N:maimai.help.maimai-regex.alias}")
 async def _(msg: Bot.MessageSession):
-    sid = msg.matched_msg.groups()[0]
+    sid = _matched_groups(msg)[0]
     await query_alias(msg, sid)
 
 
 @mai_regex.regex(r"(.+)\s?有什[么麼]分", desc="{I18N:maimai.help.maimai-regex.score}")
 async def _(msg: Bot.MessageSession):
-    songname = msg.matched_msg.groups()[0]
+    songname = _matched_groups(msg)[0]
     await query_song_score(msg, songname)
 
 
 @mai_regex.regex(r"(\d+\+?)\s?([a-zA-Z]+\+?)\s?[进進]度", desc="{I18N:maimai.help.maimai-regex.process}")
 async def _(msg: Bot.MessageSession):
-    level = msg.matched_msg.groups()[0]
-    goal = msg.matched_msg.groups()[1]
+    level = _matched_groups(msg)[0]
+    goal = _matched_groups(msg)[1]
     await query_process(msg, level, goal, get_list=False)
 
 
 @mai_regex.regex(r"(\d+\+?)\s?([a-zA-Z]+\+?)\s?完成表", desc="{I18N:maimai.help.maimai-regex.process.list}")
 async def _(msg: Bot.MessageSession):
-    level = msg.matched_msg.groups()[0]
-    goal = msg.matched_msg.groups()[1]
+    level = _matched_groups(msg)[0]
+    goal = _matched_groups(msg)[1]
     await query_process(msg, level, goal, get_list=True)
 
 
 @mai_regex.regex(r"(.?)([極极将將舞神者]舞?)[进進]度", desc="{I18N:maimai.help.maimai-regex.plate}")
 async def _(msg: Bot.MessageSession):
-    version = msg.matched_msg.groups()[0]
-    goal = msg.matched_msg.groups()[1]
+    version = _matched_groups(msg)[0]
+    goal = _matched_groups(msg)[1]
     if version and goal:
         plate = version + goal
         await query_plate(msg, plate, get_list=False)
@@ -121,8 +132,8 @@ async def _(msg: Bot.MessageSession):
 
 @mai_regex.regex(r"(.?)([極极将將舞神者]舞?)完成表", desc="{I18N:maimai.help.maimai-regex.plate.list}")
 async def _(msg: Bot.MessageSession):
-    version = msg.matched_msg.groups()[0]
-    goal = msg.matched_msg.groups()[1]
+    version = _matched_groups(msg)[0]
+    goal = _matched_groups(msg)[1]
     if version and goal:
         plate = version + goal
         await query_plate(msg, plate, get_list=True)
@@ -133,20 +144,20 @@ async def _(msg: Bot.MessageSession):
     desc="{I18N:maimai.help.maimai-regex.random}",
 )
 async def _(msg: Bot.MessageSession):
-    res = msg.matched_msg
+    res = _matched_groups(msg)
     if res:
         try:
-            if res.groups()[0] in ["dx", "DX"]:
+            if res[0] in ["dx", "DX"]:
                 tp = ["DX"]
-            elif res.groups()[0] in ["sd", "SD", "标准", "標準"]:
+            elif res[0] in ["sd", "SD", "标准", "標準"]:
                 tp = ["SD"]
             else:
                 tp = ["SD", "DX"]
-            level = res.groups()[2]
-            if res.groups()[1] == "":
+            level = res[2]
+            if res[1] == "":
                 music_data = (await total_list.get()).filter(level=level, type=tp)
             else:
-                music_data = (await total_list.get()).filter(level=level, diff=[get_diff(res.groups()[1])], type=tp)
+                music_data = (await total_list.get()).filter(level=level, diff=[get_diff(res[1])], type=tp)
             if len(music_data) == 0:
                 await msg.finish(I18NContext("maimai.message.music_not_found"))
             else:
@@ -159,5 +170,5 @@ async def _(msg: Bot.MessageSession):
 
 @mai_regex.regex(r"(.+)\s?段位(?:[认認]定)?列?表", desc="{I18N:maimai.help.maimai-regex.grade}")
 async def _(msg: Bot.MessageSession):
-    grade = msg.matched_msg.groups()[0]
+    grade = _matched_groups(msg)[0]
     await get_grade_info(msg, grade)

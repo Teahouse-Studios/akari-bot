@@ -3,7 +3,7 @@
 import os
 import time
 from contextlib import contextmanager
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from time import sleep
 
@@ -33,7 +33,7 @@ class TomlStore:
         self._lock_depth = 0
 
     @contextmanager
-    def exclusive(self) -> Iterator[None]:
+    def exclusive(self) -> Generator[None, None, None]:
         if self._lock_depth:
             self._lock_depth += 1
             try:

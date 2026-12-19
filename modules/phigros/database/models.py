@@ -23,7 +23,8 @@ class PhigrosBindInfo(DBModel):
     username = fields.CharField(max_length=512)
     is_international = fields.BooleanField(default=False)
 
-    class Meta:
+    class Meta(DBModel.Meta):
+        abstract = False
         table = f"{table_prefix}bind_info"
 
     @classmethod

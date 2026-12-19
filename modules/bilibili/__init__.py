@@ -1,4 +1,5 @@
 import re
+from typing import Annotated
 
 import httpx
 
@@ -26,7 +27,7 @@ bili = module(
     options_desc={"-i": "{I18N:bilibili.help.option.i}"},
     exclude_from=["Discord|Channel"],
 )
-async def _(msg: Bot.MessageSession, bid: str, info: Param("-i", bool) = False):
+async def _(msg: Bot.MessageSession, bid: str, info: Annotated[bool, Param("-i")] = False):
     if bid[:2].upper() == "BV":
         query = f"?bvid={bid}"
     elif bid[:2].upper() == "AV":
@@ -39,8 +40,10 @@ async def _(msg: Bot.MessageSession, bid: str, info: Param("-i", bool) = False):
 
 @bili.regex(r"av(\d+)\b", flags=re.I, mode="A", desc="{I18N:bilibili.help.regex.av}", element_filter=(PlainElement,))
 async def _(msg: Bot.MessageSession):
-    matched = msg.matched_msg[:5]
-    for video in matched:
+    raw_matched = msg.matched_msg
+    if not isinstance(raw_matched, tuple):
+        return
+    for video in raw_matched[:5]:
         if video:
             query = f"?aid={video}"
             output = await get_video_info(msg, query)
@@ -49,8 +52,10 @@ async def _(msg: Bot.MessageSession):
 
 @bili.regex(r"BV[a-zA-Z0-9]{10}", mode="A", desc="{I18N:bilibili.help.regex.bv}", element_filter=(PlainElement,))
 async def _(msg: Bot.MessageSession):
-    matched = msg.matched_msg[:5]
-    for video in matched:
+    raw_matched = msg.matched_msg
+    if not isinstance(raw_matched, tuple):
+        return
+    for video in raw_matched[:5]:
         if video:
             query = f"?bvid={video}"
             output = await get_video_info(msg, query)
@@ -66,8 +71,10 @@ async def _(msg: Bot.MessageSession):
     text_only=False,
 )
 async def _(msg: Bot.MessageSession):
-    matched = msg.matched_msg[:5]
-    for video in matched:
+    raw_matched = msg.matched_msg
+    if not isinstance(raw_matched, tuple):
+        return
+    for video in raw_matched[:5]:
         if video != "":
             query = await parse_shorturl(f"https://b23.tv/{video}")
             if query:

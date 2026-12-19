@@ -1,5 +1,6 @@
 import re
 from collections import deque
+from typing import Annotated
 
 import orjson
 
@@ -94,7 +95,7 @@ async def _(msg: Bot.MessageSession, apilink: str):
     "enable <apilink> <logtype> {{I18N:wikilog.help.enable.logtype}}",
     "disable <apilink> <logtype> {{I18N:wikilog.help.disable.logtype}}",
 )
-async def _(msg: Bot.MessageSession, apilink, logtype: str):
+async def _(msg: Bot.MessageSession, apilink, logtype: str | None):
     logtype = type_map.get(logtype)
     if logtype:
         wiki_info = WikiLib(apilink)
@@ -200,8 +201,8 @@ async def _(msg: Bot.MessageSession, apilink, logtype):
 async def _(
     msg: Bot.MessageSession,
     apilink: str,
-    logtype: str,
-    filters: Param("...", list) = None,
+    logtype: str | None,
+    filters: Annotated[list[str] | None, Param("...")] = None,
 ):
     if "reset" in msg.parsed_msg:
         filters = ["*"]
@@ -278,7 +279,7 @@ async def _(msg: Bot.MessageSession, apilink: str):
 
 @wikilog.command("rcshow set <apilink> ... {{I18N:wikilog.help.rcshow.set}}")
 @wikilog.command("rcshow reset <apilink> {{I18N:wikilog.help.rcshow.reset}}")
-async def _(msg: Bot.MessageSession, apilink: str, rcshow_args: Param("...", list) = None):
+async def _(msg: Bot.MessageSession, apilink: str, rcshow_args: Annotated[list[str] | None, Param("...")] = None):
     rcshows_ = [] if "reset" in msg.parsed_msg else rcshow_args
     if rcshows_ is not None:
         records = await WikiLogTargetSetInfo.get_by_target_id(msg)
@@ -375,7 +376,7 @@ async def _(msg: Bot.MessageSession):
     "note set <apilink> ... {{I18N:wikilog.help.note.set}}",
     "note remove <apilink> {{I18N:wikilog.help.note.remove}}",
 )
-async def _(msg: Bot.MessageSession, apilink: str, note_words: Param("...", list) = None):
+async def _(msg: Bot.MessageSession, apilink: str, note_words: Annotated[list[str] | None, Param("...")] = None):
     records = await WikiLogTargetSetInfo.get_by_target_id(msg)
     infos = records.infos
     wiki_info = WikiLib(apilink)

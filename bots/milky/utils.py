@@ -184,8 +184,9 @@ async def convert_chain_to_segments(
     :return: 出站消息段列表。
     """
     segments: list = []
-    if quote and session_info.messages and str(session_info.message_id or "").isdigit():
-        segments.append(OutgoingReplySegment(data=ReplySegmentData(message_seq=int(session_info.message_id))))
+    message_id = session_info.message_id
+    if quote and session_info.messages and message_id and str(message_id).isdigit():
+        segments.append(OutgoingReplySegment(data=ReplySegmentData(message_seq=int(message_id))))
 
     # 标记是否已写入过元素内容：首个元素直接落段，其后元素均先补齐换行
     has_content = False

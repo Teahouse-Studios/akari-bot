@@ -1,8 +1,10 @@
 """Telegram 按钮组件构建。"""
 
+from typing import cast
+
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup
 
-from core.builtins.message.elements import ActionTextElement
+from core.builtins.message.elements import ActionTextElement, PlainElement
 from core.builtins.message.elements import ButtonRows
 from core.logger import Logger
 from core.utils.button_runtime import register_button_rows
@@ -20,7 +22,7 @@ def _truncate_label(value: str) -> str:
 
 def build_telegram_button_markup(
     button_rows: list[ButtonRows],
-    allowed_sender_id: str,
+    allowed_sender_id: str | None,
     action_texts: list[ActionTextElement] | None = None,
     supports_inline_queries: bool = True,
 ) -> InlineKeyboardMarkup | None:
@@ -38,7 +40,7 @@ def build_telegram_button_markup(
 
     action_buttons = []
     for action_text in action_texts or []:
-        text = action_text.text.text
+        text = cast(PlainElement, action_text.text).text
         if not text:
             continue
         if len(text) > TELEGRAM_ACTION_TEXT_MAX_LENGTH:
