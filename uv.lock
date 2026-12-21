@@ -305,7 +305,7 @@ dependencies = [
     { name = "python-whois" },
     { name = "pywin32", marker = "sys_platform == 'win32'" },
     { name = "pyyaml" },
-    { name = "qq-botpy-sdk" },
+    { name = "qq-botpy-sdk", extra = ["webhook"] },
     { name = "qrcode" },
     { name = "rapidfuzz" },
     { name = "rdkit" },
@@ -389,7 +389,7 @@ requires-dist = [
     { name = "python-whois", specifier = ">=0.9.0,<1.0.0" },
     { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=312,<313" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "qq-botpy-sdk", specifier = "==2.4.0" },
+    { name = "qq-botpy-sdk", extras = ["webhook"], specifier = "==3.0.0" },
     { name = "qrcode", specifier = ">=8.2,<9.0.0" },
     { name = "rapidfuzz", specifier = ">=3.14.5" },
     { name = "rdkit", specifier = ">=2026.9.3,<2026.10.0" },
@@ -3685,18 +3685,20 @@ wheels = [
 
 [[package]]
 name = "qq-botpy-sdk"
-version = "2.4.0"
+version = "3.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "apscheduler" },
-    { name = "cryptography" },
     { name = "httpx" },
     { name = "httpx-ws" },
-    { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/58/bb/fe120c61590a7b001a92d82ec9dc523034f44fe233f2663adb5d1aa8b4a0/qq_botpy_sdk-2.4.0.tar.gz", hash = "sha256:9a03ef7debc063686e89999875bcac4c033afc5ba0013f2ed7813c24c9f94463", size = 167852, upload-time = "2026-11-19T02:41:42.162Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/34/24/d352b4574873f7bd029b26c6f616846222b2ac525c3869230e5f4aa7d161/qq_botpy_sdk-3.0.0.tar.gz", hash = "sha256:22914ec648fb4f34b6956c19c4e34d22319506d2066e8b4ef2a44121b51b01d9", size = 198615, upload-time = "2026-12-21T14:40:10.541Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a3/8a/75e1503b00786c4e8e18065039d7b6f468eaa52ff2d43cd9b7f6a75b8880/qq_botpy_sdk-2.4.0-py3-none-any.whl", hash = "sha256:e29c63717ede2cf50a264806aeeed5c6984a93def3634a0c859c44151bbf0db6", size = 197685, upload-time = "2026-11-19T02:41:40.54Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/67/74cd8991e4583bb53baf77df093d6869e3171b6caadbc8f18684b3a69054/qq_botpy_sdk-3.0.0-py3-none-any.whl", hash = "sha256:4a8dab818c53fdd0b72050fbfc6f0d182d54d321b2598be7c7d4c195a3bb5690", size = 245419, upload-time = "2026-12-21T14:40:08.933Z" },
+]
+
+[package.optional-dependencies]
+webhook = [
+    { name = "cryptography" },
 ]
 
 [[package]]
