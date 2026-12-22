@@ -221,7 +221,7 @@ class DrawBest:
             w = bbox[2] - bbox[0]
             h = bbox[3] - bbox[1]
 
-            star_spacing = max(4, int(star_size * 0.4))
+            star_spacing = max(4, int(star_size * 0.3))
             step_x = w + star_spacing
             step_y = h + star_spacing
 
@@ -230,12 +230,12 @@ class DrawBest:
                     (0, 0),
                 ],
                 2: [
-                    (-0.5, -0.5),
-                    (0.5, 0.5),
+                    (0, -1),
+                    (0, 1),
                 ],
                 3: [
-                    (-1, -1),
-                    (0, 0),
+                    (0, -1),
+                    (-1, 1),
                     (1, 1),
                 ],
                 4: [
