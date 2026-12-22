@@ -221,7 +221,7 @@ class DrawBest:
             w = bbox[2] - bbox[0]
             h = bbox[3] - bbox[1]
 
-            star_spacing = 2
+            star_spacing = 0.8
             step_x = w + star_spacing
             step_y = h + star_spacing
 
