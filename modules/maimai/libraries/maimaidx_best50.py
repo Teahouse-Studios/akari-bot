@@ -150,8 +150,17 @@ class DrawBest:
         text_width = bbox[2] - bbox[0]
         text_height = bbox[3] - bbox[1]
 
-        rect = [x, y, x + text_width + padding * 2, y + text_height + padding * 2]
+        star_count, star_color = DrawBest._get_rating_star_info(rating)
+        star_size = text_height + padding * 2 - 4
+        star_gap = 6 if star_count else 0
 
+        rect = [
+            x,
+            y,
+            x + text_width + padding * 2 + (star_size + star_gap if star_count else 0),
+            y + text_height + padding * 2,
+        ]
+        
         if rating >= 12000:
             gradient_colors = DrawBest._get_rating_color(rating)
             gradient = Image.new("RGB", (rect[2] - rect[0], rect[3] - rect[1]))
@@ -191,6 +200,43 @@ class DrawBest:
 
         text_color = (255, 255, 255) if rating >= 1000 else (0, 0, 0)
         draw.text((x + padding, y + padding - 2), text, fill=text_color, font=font)
+        if star_count:
+            star_font = ImageFont.truetype(
+                noto_sans_symbol_path,
+                star_size,
+                encoding="utf-8",
+            )
+
+            # 骰子点数布局
+            layouts = {
+                1: [(0.5, 0.5)],
+                2: [(0.25, 0.25), (0.75, 0.75)],
+                3: [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)],
+                4: [
+                    (0.25, 0.25),
+                    (0.75, 0.25),
+                    (0.25, 0.75),
+                    (0.75, 0.75),
+                ],
+            }
+
+            star_x = x + padding + text_width + star_gap
+            star_y = y + 2
+
+            for sx, sy in layouts[star_count]:
+                bbox = draw.textbbox((0, 0), "✦", font=star_font)
+                w = bbox[2] - bbox[0]
+                h = bbox[3] - bbox[1]
+
+                draw.text(
+                    (
+                        star_x + star_size * sx - w / 2 - bbox[0],
+                        star_y + star_size * sy - h / 2 - bbox[1],
+                    ),
+                    "✦",
+                    fill=star_color,
+                    font=star_font,
+                )
 
     @staticmethod
     def _get_rating_color(rating: int):
@@ -220,6 +266,44 @@ class DrawBest:
             color = (255, 255, 255)  # 白
         return color
 
+    @staticmethod
+    def _get_rating_star_info(rating: int):
+        if rating >= 16750:
+            count = 4
+        elif rating >= 16500:
+            count = 3
+        elif rating >= 16250:
+            count = 2
+        elif rating >= 16000:
+            count = 1
+        elif rating >= 15750:
+            count = 4
+        elif rating >= 15500:
+            count = 3
+        elif rating >= 15250:
+            count = 2
+        elif rating >= 15000:
+            count = 1
+        elif rating >= 14750:
+            count = 2
+        elif rating >= 14500:
+            count = 1
+        elif rating >= 14250:
+            count = 2
+        elif rating >= 14000:
+            count = 1
+        else:
+            count = 0
+
+        colors = [
+            (69, 193, 36),
+            (255, 186, 1),
+            (255, 90, 102),
+            (134, 49, 200),
+        ]
+
+        return count, colors[count - 1] if count else None
+    
     @staticmethod
     def _get_goal_color(goal: str):
         match goal:
@@ -254,7 +338,7 @@ class DrawBest:
             case _:
                 color = (255, 255, 255)
         return color
-
+    
     def _draw_best_list(self, img: Image.Image, sd_best: BestList, dx_best: BestList):
         item_width = 150
         item_height = 100
