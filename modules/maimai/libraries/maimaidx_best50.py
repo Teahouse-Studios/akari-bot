@@ -139,7 +139,7 @@ class DrawBest:
     @staticmethod
     def _resize_image(img: Image.Image, scale: float) -> Image.Image:
         return img.resize((int(img.width * scale), int(img.height * scale)))
-
+    
     @staticmethod
     def _draw_rating(img, draw, position, rating, font):
         x, y = position
@@ -151,25 +151,28 @@ class DrawBest:
         text_height = bbox[3] - bbox[1]
 
         star_count, star_color = DrawBest._get_rating_star_info(rating)
-        star_size = text_height + padding * 2 - 4
-        star_gap = 6 if star_count else 0
+
+        star_size = max(1, int((text_height + padding * 2 - 4) * 0.4))
+        star_gap = 8 if star_count else 0
 
         rect = [
             x,
             y,
-            x + text_width + padding * 2 + (star_size + star_gap if star_count else 0),
+            x + text_width + padding * 2,
             y + text_height + padding * 2,
         ]
-        
+
         if rating >= 12000:
             gradient_colors = DrawBest._get_rating_color(rating)
             gradient = Image.new("RGB", (rect[2] - rect[0], rect[3] - rect[1]))
             grad_draw = ImageDraw.Draw(gradient)
             width = gradient.width
+
             for i, color in enumerate(gradient_colors[:-1]):
                 next_color = gradient_colors[i + 1]
                 for x_pos in range(
-                    int(i * width / (len(gradient_colors) - 1)), int((i + 1) * width / (len(gradient_colors) - 1))
+                    int(i * width / (len(gradient_colors) - 1)),
+                    int((i + 1) * width / (len(gradient_colors) - 1))
                 ):
                     r = int(
                         color[0]
@@ -190,9 +193,14 @@ class DrawBest:
                         / (width / (len(gradient_colors) - 1))
                     )
                     grad_draw.line([(x_pos, 0), (x_pos, gradient.height)], fill=(r, g, b))
+
             mask = Image.new("L", gradient.size, 0)
             mask_draw = ImageDraw.Draw(mask)
-            mask_draw.rounded_rectangle([0, 0, gradient.width, gradient.height], radius=10, fill=255)
+            mask_draw.rounded_rectangle(
+                [0, 0, gradient.width, gradient.height],
+                radius=10,
+                fill=255
+            )
             img.paste(gradient, (rect[0], rect[1]), mask)
         else:
             color = DrawBest._get_rating_color(rating)
@@ -200,6 +208,7 @@ class DrawBest:
 
         text_color = (255, 255, 255) if rating >= 1000 else (0, 0, 0)
         draw.text((x + padding, y + padding - 2), text, fill=text_color, font=font)
+
         if star_count:
             star_font = ImageFont.truetype(
                 noto_sans_symbol_path,
@@ -207,7 +216,6 @@ class DrawBest:
                 encoding="utf-8",
             )
 
-            # 骰子点数布局
             layouts = {
                 1: [(0.5, 0.5)],
                 2: [(0.25, 0.25), (0.75, 0.75)],
@@ -220,9 +228,8 @@ class DrawBest:
                 ],
             }
 
-            star_x = x + padding + text_width + star_gap
-            star_y = y + 2
-
+            star_x = rect[2] + star_gap
+            star_y = y + padding + (text_height - star_size) // 2
             for sx, sy in layouts[star_count]:
                 bbox = draw.textbbox((0, 0), "✦", font=star_font)
                 w = bbox[2] - bbox[0]
