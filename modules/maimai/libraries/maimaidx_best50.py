@@ -216,31 +216,50 @@ class DrawBest:
                 encoding="utf-8",
             )
 
+            symbol = "✦"
+            bbox = draw.textbbox((0, 0), symbol, font=star_font)
+            w = bbox[2] - bbox[0]
+            h = bbox[3] - bbox[1]
+
+            star_spacing = max(4, int(star_size * 0.4))
+            step_x = w + star_spacing
+            step_y = h + star_spacing
+
             layouts = {
-                1: [(0.5, 0.5)],
-                2: [(0.25, 0.25), (0.75, 0.75)],
-                3: [(0.25, 0.25), (0.5, 0.5), (0.75, 0.75)],
+                1: [
+                    (0, 0),
+                ],
+                2: [
+                    (-0.5, -0.5),
+                    (0.5, 0.5),
+                ],
+                3: [
+                    (-1, -1),
+                    (0, 0),
+                    (1, 1),
+                ],
                 4: [
-                    (0.25, 0.25),
-                    (0.75, 0.25),
-                    (0.25, 0.75),
-                    (0.75, 0.75),
+                    (0, -1),
+                    (1, 0),
+                    (0, 1),
+                    (-1, 0),
                 ],
             }
 
-            star_x = rect[2] + star_gap
-            star_y = y + padding + (text_height - star_size) // 2
-            for sx, sy in layouts[star_count]:
-                bbox = draw.textbbox((0, 0), "✦", font=star_font)
-                w = bbox[2] - bbox[0]
-                h = bbox[3] - bbox[1]
+            layout = layouts[star_count]
 
+            min_dx = min(sx for sx, sy in layout)
+
+            center_x = rect[2] + star_gap + w / 2 - min_dx * step_x
+            center_y = y + padding + text_height / 2
+
+            for sx, sy in layout:
                 draw.text(
                     (
-                        star_x + star_size * sx - w / 2 - bbox[0],
-                        star_y + star_size * sy - h / 2 - bbox[1],
+                        center_x + sx * step_x - w / 2 - bbox[0],
+                        center_y + sy * step_y - h / 2 - bbox[1],
                     ),
-                    "✦",
+                    symbol,
                     fill=star_color,
                     font=star_font,
                 )
