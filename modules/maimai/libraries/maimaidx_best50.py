@@ -139,7 +139,7 @@ class DrawBest:
     @staticmethod
     def _resize_image(img: Image.Image, scale: float) -> Image.Image:
         return img.resize((int(img.width * scale), int(img.height * scale)))
-    
+
     @staticmethod
     def _draw_rating(img, draw, position, rating, font):
         x, y = position
@@ -171,8 +171,7 @@ class DrawBest:
             for i, color in enumerate(gradient_colors[:-1]):
                 next_color = gradient_colors[i + 1]
                 for x_pos in range(
-                    int(i * width / (len(gradient_colors) - 1)),
-                    int((i + 1) * width / (len(gradient_colors) - 1))
+                    int(i * width / (len(gradient_colors) - 1)), int((i + 1) * width / (len(gradient_colors) - 1))
                 ):
                     r = int(
                         color[0]
@@ -196,11 +195,7 @@ class DrawBest:
 
             mask = Image.new("L", gradient.size, 0)
             mask_draw = ImageDraw.Draw(mask)
-            mask_draw.rounded_rectangle(
-                [0, 0, gradient.width, gradient.height],
-                radius=10,
-                fill=255
-            )
+            mask_draw.rounded_rectangle([0, 0, gradient.width, gradient.height], radius=10, fill=255)
             img.paste(gradient, (rect[0], rect[1]), mask)
         else:
             color = DrawBest._get_rating_color(rating)
@@ -247,9 +242,10 @@ class DrawBest:
 
             layout = layouts[star_count]
 
-            min_dx = min(sx for sx, sy in layout)
+            max_dx = max(abs(sx) for item in layouts.values() for sx, _ in item)
+            slot_width = (max_dx * 2 + 1) * step_x
 
-            center_x = rect[2] + star_gap + w / 2 - min_dx * step_x
+            center_x = rect[2] + star_gap + slot_width / 2
             center_y = y + padding + text_height / 2
 
             for sx, sy in layout:
@@ -328,7 +324,7 @@ class DrawBest:
         ]
 
         return count, colors[count - 1] if count else None
-    
+
     @staticmethod
     def _get_goal_color(goal: str):
         match goal:
@@ -363,7 +359,7 @@ class DrawBest:
             case _:
                 color = (255, 255, 255)
         return color
-    
+
     def _draw_best_list(self, img: Image.Image, sd_best: BestList, dx_best: BestList):
         item_width = 150
         item_height = 100
