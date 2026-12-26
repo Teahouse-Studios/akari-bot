@@ -21,6 +21,13 @@ PETAL_STORE_SCOPE = "Union"
 PETAL_CYCLE_STORE_KEY = f"{PETAL_STORE_SCOPE}|petalcycle"
 _petal_mutation_lock = asyncio.Lock()
 
+DEFAULT_SIGN_DISTRIBUTION = "uniform"
+SIGN_DISTRIBUTION_ALIASES = {
+    "u": "uniform",
+    "g": "geometry",
+    "b": "binomial",
+}
+
 
 def _next_local_midnight(now: datetime) -> datetime:
     return datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=now.tzinfo)
@@ -179,6 +186,49 @@ async def cost_petal(msg: Bot.MessageSession, amount: int, send_prompt: bool = T
     return True
 
 
+def _sign_probability() -> float:
+    try:
+        return min(max(float(CoreConfig.petal_sign_rate), 0.0), 1.0)
+    except (TypeError, ValueError):
+        Logger.warning("Invalid petal sign rate, fallback to 0.5.")
+        return 0.5
+
+
+def _sample_uniform_sign(low: int, high: int) -> int:
+    return min(low + int(Random.random() * (high - low + 1)), high)
+
+
+def _sample_geometric_sign(low: int, high: int) -> int:
+    p = _sign_probability()
+    value = low
+    while value < high and Random.random() < p:
+        value += 1
+    return value
+
+
+def _sample_binomial_sign(low: int, high: int) -> int:
+    p = _sign_probability()
+    if p == 0:
+        return low
+    if p == 1:
+        return high
+    return low + sum(1 for _ in range(high - low) if Random.random() < p)
+
+
+def _roll_sign_amount(low: int, high: int) -> int:
+    _SIGN_DISTRIBUTIONS = {
+        "uniform": _sample_uniform_sign,
+        "geometry": _sample_geometric_sign,
+        "binomial": _sample_binomial_sign,
+    }
+    raw = str(CoreConfig.petal_sign_distribution).strip().lower()
+    name = SIGN_DISTRIBUTION_ALIASES.get(raw, raw)
+    if name not in _SIGN_DISTRIBUTIONS:
+        Logger.warning(f"Unknown petal sign distribution {raw}, fallback to {DEFAULT_SIGN_DISTRIBUTION}.")
+        name = DEFAULT_SIGN_DISTRIBUTION
+    return _SIGN_DISTRIBUTIONS[name](low, high)
+
+
 async def sign_get_petal(msg: Bot.MessageSession) -> int | None:
     if CoreConfig.enable_petal:
         petal_sign_min = CoreConfig.petal_sign_min
@@ -186,10 +236,8 @@ async def sign_get_petal(msg: Bot.MessageSession) -> int | None:
         if petal_sign_min > petal_sign_max:
             petal_sign_min, petal_sign_max = petal_sign_max, petal_sign_min
 
-        sign_rate = min(max(float(CoreConfig.petal_sign_rate), 0.0), 1.0)
-        amount = petal_sign_min
-        while amount < petal_sign_max and Random.random() < sign_rate:
-            amount += 1
+        amount = _roll_sign_amount(petal_sign_min, petal_sign_max)
+        amount = 1 if amount == 0 else amount
         sender_union_info = msg.session_info.sender_union_info
         union_id = msg.session_info.sender_union_id
         if not sender_union_info or not union_id:

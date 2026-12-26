@@ -2,6 +2,7 @@
 
 import time
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from core.config.core import CoreConfig
 from core.tester import func_case, Tester, mock_config
@@ -249,12 +250,92 @@ async def _test_petal_reset_runs_once_per_cycle():
         await StoredData.filter(stored_key=PETAL_CYCLE_STORE_KEY).delete()
 
 
+def _test_sample_uniform_sign():
+    from core.utils.petal import _sample_uniform_sign
+
+    with patch("core.utils.petal.Random.random", side_effect=[0.0, 0.999999, 0.5]):
+        return (
+            _sample_uniform_sign(2, 12) == 2 and _sample_uniform_sign(2, 12) == 12 and _sample_uniform_sign(5, 5) == 5
+        )
+
+
+def _test_sample_geometric_sign():
+    from core.utils.petal import _sample_geometric_sign
+
+    with mock_config(CoreConfig, petal_sign_rate=0.0):
+        zero = _sample_geometric_sign(2, 12)
+    with mock_config(CoreConfig, petal_sign_rate=0.5), patch("core.utils.petal.Random.random", side_effect=[0.1, 0.9]):
+        one_step = _sample_geometric_sign(2, 12)
+    with mock_config(CoreConfig, petal_sign_rate=1.0):
+        same_bounds = _sample_geometric_sign(5, 5)
+    return zero == 2 and one_step == 3 and same_bounds == 5
+
+
+def _test_sample_binomial_sign():
+    from core.utils.petal import _sample_binomial_sign
+
+    with mock_config(CoreConfig, petal_sign_rate=0.0):
+        zero = _sample_binomial_sign(2, 12)
+    with mock_config(CoreConfig, petal_sign_rate=1.0):
+        one = _sample_binomial_sign(2, 12)
+    with (
+        mock_config(CoreConfig, petal_sign_rate=0.5),
+        patch("core.utils.petal.Random.random", side_effect=[0.1, 0.6, 0.4]),
+    ):
+        trials = _sample_binomial_sign(2, 5)
+    return zero == 2 and one == 12 and trials == 4
+
+
+async def _test_sign_distribution_selection():
+    from core.utils.petal import sign_get_petal
+
+    await TestDataFactory.ensure_sender(petal=0)
+    msg = MockMessageSession("~test")
+    await msg.async_init("~test")
+
+    async def sign_with(**overrides):
+        await _delete_store("Union|signedpetal")
+        config = dict(enable_petal=True, petal_sign_min=2, petal_sign_max=12)
+        config.update(overrides)
+        with mock_config(CoreConfig, **config):
+            return await sign_get_petal(msg)
+
+    try:
+        with patch("core.utils.petal.Random.random", return_value=0.0):
+            default = await sign_with()
+            uniform = await sign_with(petal_sign_distribution="uniform")
+            uniform_alias = await sign_with(petal_sign_distribution="U")
+            binomial_alias = await sign_with(petal_sign_distribution="B", petal_sign_rate=1.0)
+            binomial = await sign_with(petal_sign_distribution="binomial", petal_sign_rate=1.0)
+            unknown = await sign_with(petal_sign_distribution="unknown", petal_sign_rate=1.0)
+        with patch("core.utils.petal.Random.random", side_effect=[0.1, 0.9]):
+            geometric_alias = await sign_with(petal_sign_distribution="G", petal_sign_rate=0.5)
+        with patch("core.utils.petal.Random.random", side_effect=[0.1, 0.9]):
+            geometry = await sign_with(petal_sign_distribution="geometry", petal_sign_rate=0.5)
+        return (
+            default == 2
+            and uniform == 2
+            and uniform_alias == 2
+            and binomial_alias == 12
+            and binomial == 12
+            and unknown == 2
+            and geometric_alias == 3
+            and geometry == 3
+        )
+    finally:
+        await _delete_store("Union|signedpetal")
+
+
 @func_case
 async def test_petal(tester: Tester):
     """core.utils.petal: 花瓣系统测试"""
     await tester.test(_test_cost_petal_insufficient_with_mock, "cost_petal 花瓣不足 Mock 测试")
+    await tester.test(_test_sample_uniform_sign, "均匀分布采样测试")
+    await tester.test(_test_sample_geometric_sign, "几何分布采样测试")
+    await tester.test(_test_sample_binomial_sign, "二项分布采样测试")
     await tester.test(_test_petal_session_balance_stays_in_sync, "花瓣变更后会话余额同步测试")
     await tester.test(_test_sign_petal_once_per_day, "签到每日仅一次且跨日重置测试")
+    await tester.test(_test_sign_distribution_selection, "签到分布选择测试")
     await tester.test(_test_sign_is_shared_across_scenes, "签到记录跨场景共享")
     await tester.test(_test_sign_target_offset_change_rolls, "改场景时区后首个周期按 24 小时滚动")
     await tester.test(_test_gained_lost_limits_follow_target_offset, "获取与失去上限按场景时区刷新")
