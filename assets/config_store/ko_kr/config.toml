@@ -49,6 +49,7 @@ petal_gained_limit = 0 # 하루에 획득할 수 있는 페탈(petal)의 최대 
 petal_lost_limit = 0 # 하루에 잃을 수 있는 페탈(petal)의 최대 수.
 petal_sign_min = 2 # 하루에 출석하여 획득할 수 있는 페탈(petal)의 최소 수.
 petal_sign_max = 12 # 하루에 출석하여 획득할 수 있는 페탈(petal)의 최대 수.
+petal_sign_distribution = "uniform" # 签到获取花瓣数量使用的概率分布。（支持“uniform”“geometry”与“binomial”）
 petal_sign_rate = 0.5 # 출석 시 페탈(petal)을 획득할 확률. 범위는 0에서 1 사이의 값이며, 획득량은 기하 분포로 감소합니다.
 petal_reset_crontab = "0 0 1 * *" # 페탈(petal) 주기에 대한 Cron 표현식.
 petal_keep_rate = 0.1 # 페탈(petal) 주기의 끝에 유지되는 비율. 범위는 0에서 1 사이입니다.

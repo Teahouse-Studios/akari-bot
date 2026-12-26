@@ -49,6 +49,7 @@ petal_gained_limit = 0 # The maximum number of petals users can get per day.
 petal_lost_limit = 0 # The maximum number of petals users can lose per day.
 petal_sign_min = 2 # The minimum number of petals users can get from signing in per day.
 petal_sign_max = 12 # The maximum number of petals users can get from signing in per day.
+petal_sign_distribution = "uniform" # 签到获取花瓣数量使用的概率分布。（支持“uniform”“geometry”与“binomial”）
 petal_sign_rate = 0.5 # The probability of getting petals by signing in. Ranges from 0 to 1, with a geometric distribution in the number of petals to be obtained.
 petal_reset_crontab = "0 0 1 * *" # Cron expression for the petal cycle.
 petal_keep_rate = 0.1 # The ratio of petals retained at the end of the petal cycle. Ranges from 0 to 1.

@@ -49,6 +49,7 @@ petal_gained_limit = 0 # 1 日に獲得できるペタルの最大数。
 petal_lost_limit = 0 # 1 日に失われるペタルの最大数。
 petal_sign_min = 2 # 1 日にサインインすることで獲得できるペタルの最小数。
 petal_sign_max = 12 # 1 日にサインインすることで獲得できるペタルの最大数。
+petal_sign_distribution = "uniform" # 签到获取花瓣数量使用的概率分布。（支持“uniform”“geometry”与“binomial”）
 petal_sign_rate = 0.5 # サインインすることでペタルを獲得できる確率、範囲は 0 ～ 1 で、獲得できるペタルの数は幾何分布的に減少します。
 petal_reset_crontab = "0 0 1 * *" # ペタル サイクルの Cron 式。
 petal_keep_rate = 0.1 # ペタル サイクルの終わりに保持される割合。範囲は 0 ～ 1 です。
