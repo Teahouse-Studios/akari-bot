@@ -9,6 +9,15 @@ from core.utils.image_table import image_table_render, ImageTable
 from modules.core.common_tools.setup import setup
 
 
+def _alias_matches(command: str, pattern: str) -> bool:
+    if not command.startswith(pattern):
+        return False
+    # 别名以空白结尾时词间分隔符已包含在模式中，无需再看后继字符
+    if pattern[-1:].isspace():
+        return True
+    return len(command) == len(pattern) or command[len(pattern)].isspace()
+
+
 def transform_alias(command: str, aliases: dict[str, str], prefix: str) -> str:
     """按场景自定义规则改写命令文本。"""
     matched_aliases = []
@@ -29,8 +38,10 @@ def transform_alias(command: str, aliases: dict[str, str], prefix: str) -> str:
         return prefix + StringTemplate(replacement).safe_substitute(values)
 
     for pattern, replacement in aliases.items():
-        if not re.search(r"\${[^}]*}", pattern) and command.startswith(pattern):
-            return command.replace(pattern, prefix + replacement, 1)
+        if re.search(r"\${[^}]*}", pattern):
+            continue
+        if _alias_matches(command, pattern):
+            return prefix + replacement + command[len(pattern) :]
     return command
 
 
