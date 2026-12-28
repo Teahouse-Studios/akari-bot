@@ -40,7 +40,7 @@ akaribot tui --mascot-placement floating
 
 ### 通用页内键位
 
-同一语义在各页面仅使用 1 个键位，页面按需绑定。
+相同含义的操作在各页面仅使用 1 个键位，页面按需绑定。
 
 <FactList source="tui.key_syntax" />
 
@@ -175,7 +175,7 @@ akaribot tui --mascot-placement floating
 
 角色装饰的核心交互如下：
 
-- **显示模式**：支持外层停靠（`shell`）、页内渲染（`page`）、自由浮层（`floating`）与底部桌宠 4 种形态。按 `F9` 键、画布聚焦时按 `f` 键或拖拽标题栏切换。 <DocHint label="模式说明" kind="detail" text="拖向空白中央设为浮层，拖至底部切换为桌宠。\n隐藏页面会自动暂停动画。" />
+- **显示模式**：支持外层停靠（`shell`）、页内渲染（`page`）、自由浮层（`floating`）与底部桌宠 4 种模式。按 `F9` 键、画布聚焦时按 `f` 键或拖拽标题栏切换。 <DocHint label="模式说明" kind="detail" text="拖向空白中央设为浮层，拖至底部切换为桌宠。\n隐藏页面会自动暂停动画。" />
 - **浮层操作**：按住标题栏移动并可重新停靠边缘，拖拽右下角或聚焦时按 `+`、`-`、`0` 与滚轮缩放。
 - **渲染方式**：支持 `auto`、`image`、`block` 与 `half` 4 种方式，右键点击、按 `F7` 键或按 `m` 键切换。 <DocHint label="原生协议" kind="detail" text="支持 Kitty、iTerm2 与 Sixel，弹窗时避让，不支持时回退至字符渲染。" />
 - **角色互动**：单击或按 `F6` 键互动，双击或按 `p` 键表演。

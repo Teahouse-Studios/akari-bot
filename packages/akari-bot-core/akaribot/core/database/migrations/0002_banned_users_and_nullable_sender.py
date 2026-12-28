@@ -61,10 +61,9 @@ ALTER TABLE _new_analytics_data RENAME TO analytics_data;
 PRAGMA foreign_keys=on;
 """
 
-MYSQL_TARGET_ALTER = """
-ALTER TABLE target_info
-    ADD COLUMN banned_users JSON DEFAULT NULL AFTER custom_admins;
+MYSQL_TARGET_ADD_COLUMN = "ALTER TABLE target_info ADD COLUMN banned_users JSON DEFAULT NULL AFTER custom_admins;"
 
+MYSQL_TARGET_MIGRATE_BAN = """
 UPDATE target_info
 SET banned_users =
         IF(
@@ -94,7 +93,8 @@ async def _add_banned_users(ctx: MigrationContext) -> None:
     if ctx.db_type == "sqlite":
         await ctx.execute_script(SQLITE_TARGET_REBUILD)
         return
-    await ctx.conn.execute_query(MYSQL_TARGET_ALTER)
+    await ctx.execute(MYSQL_TARGET_ADD_COLUMN)
+    await ctx.execute(MYSQL_TARGET_MIGRATE_BAN)
 
 
 async def _make_sender_id_nullable(ctx: MigrationContext) -> None:

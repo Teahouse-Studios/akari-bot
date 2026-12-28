@@ -25,8 +25,7 @@ LXNS_CLIENT_ID = MaimaiConfig.lxns_client_id
 LXNS_CLIENT_SECRET = MaimaiSecretConfig.lxns_client_secret
 LXNS_OAUTH_ENABLED = bool(LXNS_CLIENT_ID)
 
-# 开发者令牌属于应用自身，与特定用户无关。
-# 配置该令牌后才能按好友码查询任意玩家的成绩。
+# 应用级开发者令牌，配置后可按好友码查询任意玩家的成绩。
 LXNS_DEVELOPER_TOKEN = MaimaiSecretConfig.lxns_developer_token
 LXNS_DEVELOPER_ENABLED = bool(LXNS_DEVELOPER_TOKEN)
 

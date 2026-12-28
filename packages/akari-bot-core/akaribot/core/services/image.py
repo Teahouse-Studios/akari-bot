@@ -85,8 +85,7 @@ async def msgchain2image(
     if isinstance(message_chain, list):
         message_chain = MessageChain.assign(message_chain)
 
-    # MessageSession 本身不持有 locale，需要先读取其 session_info。
-    # SessionInfo 未包含该属性，原样返回。
+    # 传入 MessageSession 时提取其 session_info 以获取 locale，传入 SessionInfo 时原样保留。
     resolved_session = cast("SessionInfo", getattr(session, "session_info", session)) if session is not None else None
 
     # 图片不支持可点击的行内交互元素，关闭 Markdown 渲染可将操作文本等元素转换为纯文本，避免模板无法识别而丢失内容。

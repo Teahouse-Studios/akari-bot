@@ -7,8 +7,8 @@ import wikitextparser as wtp
 
 from akaribot.core.api import Logger
 
-# 引用来源、图库、代码块等标签的内容不属于正文。
-# wikitextparser 的 plain_text() 会保留标签内部文本，因此必须预先清除。
+# 摘要提取前需要清除的辅助标签（引用来源、图库、代码块等），
+# 因为 wikitextparser 的 plain_text() 会保留标签内部文本。
 NOISE_TAGS = frozenset(
     {
         "div",
@@ -28,7 +28,7 @@ NOISE_TAGS = frozenset(
 _HEADING = re.compile(r"^={2,6}.*?={2,6}$")
 
 # MediaWiki 行为开关，例如 `__TOC__`、`__NOTOC__`、`__NOEDITSECTION__`。
-# 行为开关仅控制页面渲染而非正文内容，且 plain_text() 会将其原样保留。
+# 行为开关仅用于控制页面渲染，plain_text() 会将其原样保留，提取摘要前需要清除。
 _BEHAVIOR_SWITCH = re.compile(r"__[A-Z][A-Z_]*__")
 
 # 分类链接与跨语言链接的目标前缀，例如 `Category:`、`分类:`、`de:`、`zh-hans:`。

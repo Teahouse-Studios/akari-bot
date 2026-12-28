@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, patch
 
+import orjson
 import tortoise.context as tortoise_context
 from tortoise import Tortoise
 from tortoise.context import TortoiseContext
@@ -24,7 +25,7 @@ from akaribot.core.database.migration import (
 from akaribot.core.database.models import DBVersion, SchemaMigration
 from akaribot.core.registry import PackageRegistry
 from akaribot.testing import Tester, func_case
-from akaribot.core.utils.url_audit import GlobalURLAllowlist, GlobalURLBlocklist
+from akaribot.core.utils.url_audit import GlobalURLAllowlist, GlobalURLBlocklist, URLRuleError
 
 # 样本数据库随 core 包提供，与当前用例属于同一成员包，按照测试文件位置定位即可。
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "db"
@@ -253,14 +254,86 @@ async def _test_core_revisions_upgrade_v1_shaped_tables():
             )
 
 
+async def _columns(conn, table: str) -> set[str]:
+    return {row["name"] for row in await conn.execute_query_dict(f'PRAGMA table_info("{table}");')}
+
+
+async def _indexes(conn, table: str) -> set[tuple[str, ...]]:
+    result = set()
+    for index in await conn.execute_query_dict(f'PRAGMA index_list("{table}");'):
+        columns = await conn.execute_query_dict(f'PRAGMA index_info("{index["name"]}");')
+        result.add(tuple(column["name"] for column in columns))
+    return result
+
+
+async def _verify_latest_fixture_state(conn, version: int) -> bool:
+    ctx = MigrationContext(conn)
+    analytics_cols = {
+        row["name"]: row["notnull"] for row in await conn.execute_query_dict('PRAGMA table_info("analytics_data");')
+    }
+    target_rows = await conn.execute_query_dict('SELECT "banned_users", "target_data" FROM "target_union_info";')
+    target_data = [
+        orjson.loads(row["target_data"]) if isinstance(row["target_data"], (str, bytes)) else row["target_data"]
+        for row in target_rows
+    ]
+    job_cols = await _columns(conn, "job_queues")
+    job_indexes = await _indexes(conn, "job_queues")
+    diving_cols = await _columns(conn, DIVING_TABLE)
+    lxns_cols = await _columns(conn, LXNS_TABLE)
+    phigros_cols = await _columns(conn, "module_phigros_bind_info")
+    cytoid_cols = await _columns(conn, "module_cytoid_bind_info")
+    wiki_cols = await _columns(conn, "module_wiki_target_set_info")
+    wikilog_cols = await _columns(conn, "module_wikilog_target_set_info")
+    target_bind_cols = await _columns(conn, "target_union_bind")
+    captcha_cols = await _columns(conn, "module_captcha_challenge")
+    senders = sorted(
+        row["union_id"] for row in await conn.execute_query_dict('SELECT "union_id" FROM "sender_union_info";')
+    )
+    sender_binds = sorted(
+        row["sender_id"] for row in await conn.execute_query_dict('SELECT "sender_id" FROM "sender_union_bind";')
+    )
+    target_binds = sorted(
+        row["target_id"] for row in await conn.execute_query_dict('SELECT "target_id" FROM "target_union_bind";')
+    )
+    url_rules_migrated = True
+    if version <= 3:
+        url_rules_migrated = GlobalURLAllowlist.is_allowed(
+            "https://allowed.example/api.php"
+        ) and GlobalURLBlocklist.is_blocked("https://blocked.example/api.php")
+    return (
+        senders == ["sender|1", "sender|2"]
+        and sender_binds == ["sender|1", "sender|2"]
+        and target_binds == ["target|1"]
+        and {"channel_id", "push_priority"} <= target_bind_cols
+        and bool(target_rows)
+        and all("bots_id" not in item for item in target_data)
+        and analytics_cols.get("sender_id") == 0
+        and {"target_union_id", "sender_union_id"} <= set(analytics_cols)
+        and "target_client" not in job_cols
+        and {"target_peer", "correlation_id", "claimed_by"} <= job_cols
+        and {("target_peer", "status"), ("status", "timestamp")} <= job_indexes
+        and {"union_id", "refresh_token", "subject"} <= diving_cols
+        and {"union_id", "refresh_token"} <= lxns_cols
+        and "friend_code" not in lxns_cols
+        and {"union_id", "is_international"} <= phigros_cols
+        and "union_id" in cytoid_cols
+        and "union_id" in wiki_cols
+        and "union_id" in wikilog_cols
+        and not await ctx.has_table("module_wiki_allow_list")
+        and not await ctx.has_table("module_wiki_block_list")
+        and "reminder_stage" in captcha_cols
+        and url_rules_migrated
+    )
+
+
 async def _test_legacy_fixtures_reach_latest_schema():
     with TemporaryDirectory() as temp_dir:
         root = Path(temp_dir)
-        _patch_rule_paths(root)
-        GlobalURLAllowlist.clear_cache()
-        GlobalURLBlocklist.clear_cache()
         results = []
         for version in range(1, LATEST_LEGACY_VERSION + 1):
+            _patch_rule_paths(root / f"rules_v{version}")
+            GlobalURLAllowlist.clear_cache()
+            GlobalURLBlocklist.clear_cache()
             path = root / f"upgrade_v{version}.db"
             # 仅复制文件内容，避免包目录为只读时继承源样本数据库的只读权限。
             shutil.copyfile(FIXTURES / f"legacy_v{version}.db", path)
@@ -274,11 +347,7 @@ async def _test_legacy_fixtures_reach_latest_schema():
                 pending_after = await MigrationRunner.pending()
                 stamped = await SchemaMigration.all().count()
                 legacy = await DBVersion.first()
-                senders = sorted(
-                    row["union_id"]
-                    for row in await conn.execute_query_dict('SELECT "union_id" FROM "sender_union_info";')
-                )
-                remaining = await SchemaMigration.all().count()
+                state_ok = await _verify_latest_fixture_state(conn, version)
                 converted_again = await convert_legacy_version()
                 applied_again = await MigrationRunner.upgrade()
                 results.append(
@@ -287,9 +356,9 @@ async def _test_legacy_fixtures_reach_latest_schema():
                     and not applied_again
                     and pending_after == {}
                     and stamped == total
-                    and remaining == stamped
-                    and (legacy is None or legacy.version == LATEST_LEGACY_VERSION)
-                    and senders == ["sender|1", "sender|2"]
+                    and legacy is not None
+                    and legacy.version == version
+                    and state_ok
                 )
         GlobalURLAllowlist.clear_cache()
         GlobalURLBlocklist.clear_cache()
@@ -475,6 +544,259 @@ async def _test_sqlite_rebuild_revisions_remain_atomic():
             return True
 
 
+async def _find_revision(package: str, revision: str) -> MigrationModule:
+    discovered = await MigrationRunner.discover()
+    for module in discovered[package]:
+        if module.revision == revision:
+            return module
+    raise AssertionError(f"Revision {package}/{revision} not found.")
+
+
+async def _test_wiki_url_rules_revision_and_invalid_rule():
+    migration = await _find_revision("akari-bot-module-wiki", "0003_url_rules_to_global")
+    with TemporaryDirectory() as temp_dir:
+        root = Path(temp_dir)
+        _patch_rule_paths(root / "valid")
+        GlobalURLAllowlist.clear_cache()
+        GlobalURLBlocklist.clear_cache()
+        async with _isolated_db(root / "wiki_rules.db"):
+            conn = Tortoise.get_connection("default")
+            ctx = MigrationContext(conn)
+            await ctx.execute('CREATE TABLE "module_wiki_allow_list" ("api_link" VARCHAR(512) PRIMARY KEY);')
+            await ctx.execute('CREATE TABLE "module_wiki_block_list" ("api_link" VARCHAR(512) PRIMARY KEY);')
+            await ctx.execute(
+                "INSERT INTO \"module_wiki_allow_list\" VALUES ('https://allowed.example/api.php'), "
+                "('regex:https://[a-z]{2}\\.allowed\\.example/w/api\\.php');"
+            )
+            await ctx.execute(
+                "INSERT INTO \"module_wiki_block_list\" VALUES ('https://blocked.example/api.php'), "
+                "('regex:https://[a-z]{2}\\.blocked\\.example/w/api\\.php');"
+            )
+            await migration.upgrade(ctx)
+            await migration.upgrade(ctx)
+            valid_ok = (
+                not await ctx.has_table("module_wiki_allow_list")
+                and not await ctx.has_table("module_wiki_block_list")
+                and GlobalURLAllowlist.is_allowed("https://allowed.example/api.php")
+                and GlobalURLAllowlist.is_allowed("https://zh.allowed.example/w/api.php")
+                and GlobalURLBlocklist.is_blocked("https://blocked.example/api.php")
+                and GlobalURLBlocklist.is_blocked("https://en.blocked.example/w/api.php")
+            )
+
+            _patch_rule_paths(root / "invalid")
+            GlobalURLAllowlist.clear_cache()
+            await ctx.execute('CREATE TABLE "module_wiki_allow_list" ("api_link" VARCHAR(512) PRIMARY KEY);')
+            await ctx.execute("INSERT INTO \"module_wiki_allow_list\" VALUES ('regex:.*');")
+            try:
+                await migration.upgrade(ctx)
+            except URLRuleError as exc:
+                invalid_ok = exc.reason == "broad_regex" and await ctx.has_table("module_wiki_allow_list")
+            else:
+                invalid_ok = False
+        GlobalURLAllowlist.clear_cache()
+        GlobalURLBlocklist.clear_cache()
+        return valid_ok and invalid_ok
+
+
+async def _test_jobqueue_rebuild_revision():
+    migration = await _find_revision("core", "0005_rebuild_job_queues")
+    with TemporaryDirectory() as temp_dir:
+        async with _isolated_db(Path(temp_dir) / "jobqueue.db"):
+            conn = Tortoise.get_connection("default")
+            await conn.execute_query("""
+                CREATE TABLE "job_queues" (
+                    "task_id" CHAR(36) PRIMARY KEY,
+                    "target_client" VARCHAR(512) NOT NULL,
+                    "action" VARCHAR(512) NOT NULL,
+                    "args" JSON NOT NULL DEFAULT '{}',
+                    "status" VARCHAR(32) NOT NULL DEFAULT 'pending',
+                    "result" JSON NOT NULL DEFAULT '{}',
+                    "timestamp" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+            await conn.execute_query(
+                'INSERT INTO "job_queues" ("task_id", "target_client", "action") '
+                "VALUES ('00000000-0000-0000-0000-000000000001', 'client:test', 'legacy.action');"
+            )
+            await migration.upgrade(MigrationContext(conn))
+            columns = await _columns(conn, "job_queues")
+            indexes = await _indexes(conn, "job_queues")
+            rows = await conn.execute_query_dict('SELECT * FROM "job_queues";')
+            return (
+                not rows
+                and "target_client" not in columns
+                and {
+                    "task_id",
+                    "correlation_id",
+                    "source_peer_id",
+                    "target_peer",
+                    "message_kind",
+                    "expects_response",
+                    "action",
+                    "args",
+                    "status",
+                    "claimed_by",
+                    "result",
+                    "timestamp",
+                }
+                <= columns
+                and {("target_peer", "status"), ("status", "timestamp")} <= indexes
+            )
+
+
+async def _test_maimai_oauth_columns_revision():
+    migration = await _find_revision(MAIMAI_PACKAGE, "0003_oauth_columns")
+    with TemporaryDirectory() as temp_dir:
+        async with _isolated_db(Path(temp_dir) / "maimai_oauth.db"):
+            conn = Tortoise.get_connection("default")
+            ctx = MigrationContext(conn)
+            await ctx.execute(
+                f'CREATE TABLE "{DIVING_TABLE}" ("union_id" VARCHAR(512) PRIMARY KEY, "username" VARCHAR(512) NOT NULL);'
+            )
+            await ctx.execute(f"INSERT INTO \"{DIVING_TABLE}\" VALUES ('sender|1', 'legacy');")
+            await ctx.execute(
+                f'CREATE TABLE "{LXNS_TABLE}" ("union_id" VARCHAR(512) PRIMARY KEY, "friend_code" VARCHAR(512) NOT NULL);'
+            )
+            await ctx.execute(f"INSERT INTO \"{LXNS_TABLE}\" VALUES ('sender|2', '1234567890');")
+            await migration.upgrade(ctx)
+            await migration.upgrade(ctx)
+            diving_cols = await _columns(conn, DIVING_TABLE)
+            lxns_cols = await _columns(conn, LXNS_TABLE)
+            diving_rows = await conn.execute_query_dict(f'SELECT * FROM "{DIVING_TABLE}";')
+            lxns_rows = await conn.execute_query_dict(f'SELECT * FROM "{LXNS_TABLE}";')
+            return (
+                {"union_id", "username", "refresh_token", "subject"} <= diving_cols
+                and {"union_id", "refresh_token"} <= lxns_cols
+                and "friend_code" not in lxns_cols
+                and len(diving_rows) == 1
+                and diving_rows[0]["refresh_token"] is None
+                and len(lxns_rows) == 1
+                and lxns_rows[0]["refresh_token"] is None
+            )
+
+
+async def _test_push_priority_and_reminder_stage_revisions():
+    push_migration = await _find_revision("core", "0006_push_priority")
+    captcha_migration = await _find_revision("akari-bot-module-captcha", "0001_reminder_stage")
+    with TemporaryDirectory() as temp_dir:
+        async with _isolated_db(Path(temp_dir) / "columns.db"):
+            conn = Tortoise.get_connection("default")
+            ctx = MigrationContext(conn)
+            # 验证码表不存在时迁移静默跳过。
+            await captcha_migration.upgrade(ctx)
+            await ctx.execute(
+                'CREATE TABLE "target_union_bind" ('
+                '"target_id" VARCHAR(512) PRIMARY KEY, '
+                '"union_id" VARCHAR(512) NOT NULL, '
+                '"bound_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, '
+                '"channel_id" INT NOT NULL DEFAULT 1);'
+            )
+            await ctx.execute(
+                'INSERT INTO "target_union_bind" ("target_id", "union_id") VALUES (\'T|1\', \'target|1\');'
+            )
+            await ctx.execute(
+                'CREATE TABLE "module_captcha_challenge" ('
+                '"challenge_id" VARCHAR(64) NOT NULL PRIMARY KEY, '
+                "\"status\" VARCHAR(32) NOT NULL DEFAULT 'preparing');"
+            )
+            await ctx.execute('INSERT INTO "module_captcha_challenge" ("challenge_id") VALUES (\'c1\');')
+
+            executed_sql: list[str] = []
+            original_execute = ctx.execute
+
+            async def record_execute(sql: str, params=None) -> None:
+                executed_sql.append(sql)
+                await original_execute(sql, params)
+
+            with patch.object(ctx, "execute", side_effect=record_execute):
+                await captcha_migration.upgrade(ctx)
+            await captcha_migration.upgrade(ctx)
+            await push_migration.upgrade(ctx)
+            await push_migration.upgrade(ctx)
+
+            bind_rows = await conn.execute_query_dict('SELECT * FROM "target_union_bind";')
+            captcha_rows = await conn.execute_query_dict('SELECT * FROM "module_captcha_challenge";')
+            return (
+                len(executed_sql) == 1
+                and "NULL" in executed_sql[0]
+                and "NOT NULL DEFAULT 0 NULL" not in executed_sql[0]
+                and "push_priority" in await _columns(conn, "target_union_bind")
+                and "reminder_stage" in await _columns(conn, "module_captcha_challenge")
+                and len(bind_rows) == 1
+                and bind_rows[0]["push_priority"] == 0
+                and len(captcha_rows) == 1
+                and captcha_rows[0]["reminder_stage"] == 0
+            )
+
+
+async def _test_module_union_id_backfills_orphan_bind():
+    migration = await _find_revision("akari-bot-module-cytoid", "0002_union_id")
+    with TemporaryDirectory() as temp_dir:
+        async with _isolated_db(Path(temp_dir) / "orphan_bind.db"):
+            conn = Tortoise.get_connection("default")
+            await Tortoise.generate_schemas(safe=True)
+            await conn.execute_query('DROP TABLE IF EXISTS "module_cytoid_bind_info";')
+            await conn.execute_query(
+                'CREATE TABLE "module_cytoid_bind_info" ('
+                '"sender_id" VARCHAR(512) NOT NULL PRIMARY KEY, '
+                '"username" VARCHAR(512) NOT NULL);'
+            )
+            await conn.execute_query("INSERT INTO \"module_cytoid_bind_info\" VALUES ('orphan|1', 'u1');")
+            await migration.upgrade(MigrationContext(conn))
+            binds = await conn.execute_query_dict(
+                'SELECT "sender_id", "union_id" FROM "sender_union_bind" WHERE "sender_id" = \'orphan|1\';'
+            )
+            return binds == [{"sender_id": "orphan|1", "union_id": "orphan|1"}]
+
+
+async def _test_sqlite_missing_column_index_is_dropped_before_upgrade():
+    with TemporaryDirectory() as temp_dir:
+        path = Path(temp_dir) / "broken_index.db"
+        shutil.copyfile(FIXTURES / "legacy_v1.db", path)
+        async with _isolated_db(path):
+            conn = Tortoise.get_connection("default")
+            await Tortoise.generate_schemas(safe=True)
+            # 在尚未重命名的旧表上创建指向缺失列的索引，模拟 SQLite 解析整个数据库 DDL 失败的场景。
+            await conn.execute_query('CREATE INDEX "idx_broken_missing_col" ON "target_info" ("missing_col");')
+            await convert_legacy_version()
+            applied = await MigrationRunner.upgrade()
+            indexes = await conn.execute_query_dict(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_broken_missing_col';"
+            )
+            return bool(applied) and not indexes and await MigrationRunner.pending() == {}
+
+
+async def _test_staged_upgrade_from_v2_fixture():
+    with TemporaryDirectory() as temp_dir:
+        root = Path(temp_dir)
+        _patch_rule_paths(root / "rules")
+        GlobalURLAllowlist.clear_cache()
+        GlobalURLBlocklist.clear_cache()
+        path = root / "staged_v2.db"
+        shutil.copyfile(FIXTURES / "legacy_v2.db", path)
+        async with _isolated_db(path):
+            conn = Tortoise.get_connection("default")
+            await Tortoise.generate_schemas(safe=True)
+            with patch.object(PackageRegistry, "migration_dirs", new=classmethod(lambda cls: [])):
+                await convert_legacy_version()
+                core_applied = await MigrationRunner.upgrade()
+                core_only_pending = await MigrationRunner.pending()
+            module_applied = await MigrationRunner.upgrade()
+            state_ok = await _verify_latest_fixture_state(conn, 2)
+            result = (
+                bool(core_applied)
+                and all(package == "core" for package, _ in core_applied)
+                and core_only_pending == {}
+                and bool(module_applied)
+                and all(package != "core" for package, _ in module_applied)
+                and await MigrationRunner.pending() == {}
+                and state_ok
+            )
+        GlobalURLAllowlist.clear_cache()
+        GlobalURLBlocklist.clear_cache()
+        return result
+
+
 @func_case
 async def test_database_migration(tester: Tester):
     await tester.test(_test_discovery_covers_legacy_map, "迁移发现结果与旧版本号对照表一致")
@@ -492,4 +814,17 @@ async def test_database_migration(tester: Tester):
     await tester.test(_test_sqlite_upgrade_and_stamp_roll_back_together, "SQLite 升级与版本记录失败同时回滚")
     await tester.test(_test_sqlite_downgrade_and_stamp_roll_back_together, "SQLite 回退与版本删除失败同时回滚")
     await tester.test(_test_sqlite_rebuild_revisions_remain_atomic, "SQLite 实际表重建 revision 记录失败时完整回滚")
+    await tester.test(_test_wiki_url_rules_revision_and_invalid_rule, "Wiki URL 名单迁移具备幂等性且失败保留原表")
+    await tester.test(_test_jobqueue_rebuild_revision, "JobQueue 重建迁移丢弃旧任务并建立当前结构与索引")
+    await tester.test(_test_maimai_oauth_columns_revision, "maimai OAuth 迁移补列、删旧好友码列并保留历史行")
+    await tester.test(
+        _test_push_priority_and_reminder_stage_revisions,
+        "推送优先级与验证提醒阶段迁移跳过缺失表并保留历史行",
+    )
+    await tester.test(_test_module_union_id_backfills_orphan_bind, "模块 Union 迁移为孤立记录补齐映射行")
+    await tester.test(
+        _test_sqlite_missing_column_index_is_dropped_before_upgrade,
+        "SQLite 迁移前自动清理指向缺失列的索引",
+    )
+    await tester.test(_test_staged_upgrade_from_v2_fixture, "v2 旧数据库支持先升级 core 再分阶段升级模块")
     return tester

@@ -158,7 +158,7 @@ async def run_with_timeout(awaitable: Awaitable[Any], timeout: float) -> None:
         async with scope:
             await awaitable
     except TimeoutError:
-        # 测试自身抛出的 TimeoutError 不属于测试超时，仅当该上下文到期时才判定。
+        # 仅当计时器到期时才转换为 TestTimeout，用例自身抛出的 TimeoutError 原样向上抛出。
         if scope.expired():
             raise TestTimeout(timeout) from None
         raise

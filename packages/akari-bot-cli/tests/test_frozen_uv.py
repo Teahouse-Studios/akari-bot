@@ -154,7 +154,7 @@ async def test_frozen_uv(tester: Tester):
     """cli.venv 打包产物内置 uv 解析测试"""
     _use_cli_locale()
     await tester.test(_test_windows_prefers_exe_name, "Windows 平台优先查找 uv.exe")
-    await tester.test(_test_executable_requires_a_real_file, "目录与不存在的路径不视作可执行文件")
+    await tester.test(_test_executable_requires_a_real_file, "is_executable 对目录与不存在的路径返回 False")
     await tester.test(_test_missing_execute_bit_is_repaired, "缺少可执行权限位时自动补充权限")
     await tester.test(_test_non_frozen_never_reports_bundled, "非打包运行环境不返回内置 uv")
     await tester.test(_test_frozen_locates_bundled_uv_in_candidate_dirs, "打包运行环境下按候选目录定位内置 uv")

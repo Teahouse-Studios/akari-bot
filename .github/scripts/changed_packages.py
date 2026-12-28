@@ -14,15 +14,15 @@
 
 未指定 `--base` 或该引用无法解析为提交时，输出全部成员并将 `full` 设为 `true`，适用于 `workflow_dispatch` 等手动触发场景。
 
-拉取请求（PR）与 push 事件传入的基准是目标分支的最新提交而非共同祖先，因此先获取 merge-base 再比对。
+拉取请求（PR）与 push 事件传入的 `base` 是目标分支的最新提交而非共同祖先，因此先计算 merge-base 再比对。
 直接双点对比会将目标分支自身的改动误判定为 head 的改动。
 
-当基准为 head 的祖先时，merge-base 即基准本身，结果与双点对比等价。
+当 `base` 是 `head` 的祖先时，merge-base 就是 `base` 本身，结果与双点对比等价。
 
 用法：
     uv run python .github/scripts/changed_packages.py --base <sha> --json   # PR base / push before
     uv run python .github/scripts/changed_packages.py --base <sha>          # 常规文本输出
-    uv run python .github/scripts/changed_packages.py --json                # 无基准时返回全部成员且 full=true
+    uv run python .github/scripts/changed_packages.py --json                # 无起始提交时返回全部成员且 full=true
 
 退出码为 0 表示正常，2 表示 workspace 成员无法解析。git 调用失败按全量处理并返回 0。
 """
@@ -83,7 +83,7 @@ class Matrix:
     :param member_files: 包名到包内改动文件数的映射，仅定向构建时有意义。
     :param doc_files: 判定为无构建影响的文档类路径数。
     :param total_files: 改动路径总数。
-    :param base: 实际使用的比较基准 SHA。未比对时为 None。
+    :param base: 实际使用的起始提交 SHA。未比对时为 None。
     :param head: 比较终点引用。
     """
 
@@ -198,8 +198,8 @@ def build_matrix(paths: list[str], members: list[Member], note: str | None, base
 
     :param paths: 改动路径清单。
     :param members: workspace 成员清单。
-    :param note: 未比对的原因（未提供基准、基准无法解析、git 失败）。非空时触发全量构建。
-    :param base: 实际使用的比较基准 SHA，未比对时为 None。
+    :param note: 未比对的原因（未提供起始提交、起始提交无法解析、git 失败）。非空时触发全量构建。
+    :param base: 实际使用的起始提交 SHA，未比对时为 None。
     :param head: 比较终点引用。
     :return: 构建矩阵。
     """
@@ -244,7 +244,7 @@ def build_matrix(paths: list[str], members: list[Member], note: str | None, base
 
 def print_matrix(matrix: Matrix) -> None:
     """输出常规文本格式结果。"""
-    scope = f"{matrix.base}..{matrix.head}" if matrix.base else "无基准"
+    scope = f"{matrix.base}..{matrix.head}" if matrix.base else "无起始提交"
     print(f"比较范围：{scope}，改动路径 {matrix.total_files} 个，其中文档类 {matrix.doc_files} 个。")
     if matrix.full:
         print(f"构建矩阵：全量（full=true），共 {len(matrix.packages)} 个包。")
@@ -273,7 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "--base", metavar="REV", help="比较基准。省略或无法解析为提交时，输出全部成员并将 full 设为 true"
+        "--base", metavar="REV", help="对比起始提交。省略或无法解析为提交时，输出全部成员并将 full 设为 true"
     )
     parser.add_argument("--head", metavar="REV", default="HEAD", help="比较终点，默认为 HEAD")
     parser.add_argument("--json", action="store_true", help='以 JSON 格式输出 {"packages": [...], "full": bool}')

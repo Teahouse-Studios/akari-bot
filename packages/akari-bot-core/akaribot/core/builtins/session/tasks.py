@@ -461,12 +461,12 @@ class SessionTaskManager:
         if session.session_info.reply_id is None:
             return False
 
-        # 先按真实或虚拟消息 ID 执行精确匹配。`bot_id` 回退仅在当前作用域与发送者下唯一时可用，
-        # 否则无法按注册顺序推断当前引用消息对应哪一次发送。
+        # 先按真实或虚拟消息 ID 执行精确匹配。`bot_id` 回退仅在当前作用域与发送者下匹配唯一回调时生效，
+        # 以确保引用消息与目标发送记录一一对应。
         exact_matches = []
         fallback_matches = []
         for callback_key, callback_info in list(cls._callback_list.items()):
-            # bg_check() 仅用于周期清理而非授权边界，回调必须在尝试匹配时按自身 timeout 立即判定是否失效。
+            # 匹配前先按回调自身的 timeout 检查是否过期，bg_check() 仅负责定时清理。
             if cls._callback_expired(callback_info):
                 cls._callback_list.pop(callback_key, None)
                 continue
@@ -486,8 +486,8 @@ class SessionTaskManager:
             elif reply_id in callback_info.get("fallback_ids", ()):
                 fallback_matches.append(candidate)
 
-        # 真实或虚拟主 ID 优先级高于 `bot_id` 回退。同等级存在多个候选时，
-        # 无法确定当前回复对应哪一次发送，因此必须保留全部注册记录，避免按字典顺序盲目推断。
+        # 真实或虚拟主 ID 优先级高于 `bot_id` 回退。同等级存在多个候选时无法确定目标发送记录，
+        # 此处保留全部注册记录并跳过本次匹配。
         matched = None
         if len(exact_matches) == 1:
             matched = exact_matches[0]

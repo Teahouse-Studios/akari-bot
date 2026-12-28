@@ -13,17 +13,17 @@ from unittest.mock import patch
 
 from PIL import Image, ImageChops, ImageFilter, ImageSequence
 
-from characters.akari import _figure, _has_face_transform, akari
-from characters.akari.features import eye
-from characters.akari.gestures import book, gesture_pose
-from characters.akari.ink import PAD, Ink
-from characters.akari.scenes import SCENES, clips, compact_jump, preview_scene
-from characters.akari.stories import STORIES, Stage
-from characters.akari.stories_comedy import COMEDY_ALLOW_SCALING, COMEDY_RESTING_START_MS
-from characters.akari.stories_entrances import ENTRANCE_RESTING_START_MS, ENTRANCE_SCALING_END_MS
-from characters.akari.stories_playful import PLAYFUL_RESTING_START_MS
-from characters.akari.stories_poetic import POETIC_ALLOW_SCALING, POETIC_RESTING_START_MS
-from characters.akari.stories_portals import (
+from characters.akaribot import _figure, _has_face_transform, akaribot
+from characters.akaribot.features import eye
+from characters.akaribot.gestures import book, gesture_pose
+from characters.akaribot.ink import PAD, Ink
+from characters.akaribot.scenes import SCENES, clips, compact_jump, preview_scene
+from characters.akaribot.stories import STORIES, Stage
+from characters.akaribot.stories_comedy import COMEDY_ALLOW_SCALING, COMEDY_RESTING_START_MS
+from characters.akaribot.stories_entrances import ENTRANCE_RESTING_START_MS, ENTRANCE_SCALING_END_MS
+from characters.akaribot.stories_playful import PLAYFUL_RESTING_START_MS
+from characters.akaribot.stories_poetic import POETIC_ALLOW_SCALING, POETIC_RESTING_START_MS
+from characters.akaribot.stories_portals import (
     PORTAL_EMPTY_START_MS,
     PORTAL_RESTING_START_MS,
     PORTAL_SCALING_END_MS,
@@ -43,7 +43,7 @@ from preview import render_angles_raw, render_frame_raw, render_request, runtime
 
 BASE = Path(__file__).parent
 OUTPUT = BASE / "review"
-RENDERER = Renderer(akari)
+RENDERER = Renderer(akaribot)
 PALETTE = {(*color, 255) for color in COLORS.values()} | {(0, 0, 0, 0)}
 IRIS = {COLORS[key] for key in "ijk"}
 BOW = {COLORS[key] for key in "pPrR"}
@@ -201,7 +201,7 @@ def _static():
             _same(image.crop(tip), image.transpose(Image.Transpose.FLIP_LEFT_RIGHT).crop(tip), (size, "sidelocks"))
             fronts[size] = image
             if size in (25, 50, 100):
-                _same(image, Image.open(BASE / f"akari_{size}.png"), size)
+                _same(image, Image.open(BASE / f"akaribot_{size}.png"), size)
             edges = []
             for side, start in enumerate(grid.pair(grid.eye, grid.eye_width)):
                 half = (size + 1) // 2 * side
@@ -250,7 +250,7 @@ def _time():
         ("recovered", 1360),
     ]
     assert all(pose.head == 0 for pose, _, _ in sequence if pose.action == "jump")
-    actor = Animator(akari)
+    actor = Animator(akaribot)
     actor.jump()
     initial = actor.advance_to(120)[0]
     actor.jump()
@@ -267,25 +267,25 @@ def _time():
     assert pose.action == "walk" and pose.head == 2
     assert [event.kind for event in events] == ["takeoff", "apex", "land", "recovered"]
     assert not actor.advance_to(1700)[1]
-    for name in akari.expressions:
-        actor = Animator(akari, seed=17)
+    for name in akaribot.expressions:
+        actor = Animator(akaribot, seed=17)
         actor.express(name, 3400)
         actor.advance_to(2700)
         current = actor.advance_to(2780)[0].face
         actor.express("angry")
         assert actor.advance_to(2780)[0].face == current
-    actors = [Animator(akari, seed=7) for _ in range(2)]
+    actors = [Animator(akaribot, seed=7) for _ in range(2)]
     for actor in actors:
         actor.express("happy", 3900)
     for moment in range(0, 5200, 20):
         actors[0].advance_to(moment)
     assert actors[0].advance_to(5200) == actors[1].advance_to(5200)
-    actor = Animator(akari, automatic=False)
+    actor = Animator(akaribot, automatic=False)
     actor.turn("back")
     assert [actor.advance_to(moment)[0].head for moment in (0, 100, 200, 300, 400)] == [0, 1, 2, 3, 4]
     actor.jump()
     assert actor.advance_to(800)[0].action == "jump"
-    actor = Animator(akari)
+    actor = Animator(akaribot)
     actor.move("left")
     actor.advance_to(70)
     actor.move("right")
@@ -321,7 +321,7 @@ def _ribbon_edge(image, direction):
 def _motion():
     for size in range(25, 101):
         for direction in ("right", "left"):
-            actor = Animator(akari, automatic=False, direction=direction, walking=True)
+            actor = Animator(akaribot, automatic=False, direction=direction, walking=True)
             first = RENDERER.render(actor.advance_to(0)[0], size)
             for moment in range(0, 641, 20):
                 pose, _ = actor.advance_to(moment)
@@ -337,7 +337,7 @@ def _motion():
                     planted = world
                 assert abs(world - planted) <= 1, (size, moment)
             _same(first.image, frame.image, (size, direction))
-        actor = Animator(akari, automatic=False)
+        actor = Animator(akaribot, automatic=False)
         first = RENDERER.render(actor.advance_to(0)[0], size)
         inhale = RENDERER.render(actor.advance_to(1300)[0], size)
         assert first.image.tobytes() != inhale.image.tobytes() and first.soles == inhale.soles
@@ -346,7 +346,7 @@ def _motion():
         actor.blink()
         closed = RENDERER.render(actor.advance_to(3280)[0], size)
         assert not any(color[:3] in IRIS for color in closed.image.get_flattened_data())
-        actor = Animator(akari, automatic=False)
+        actor = Animator(akaribot, automatic=False)
         actor.jump()
         for moment in range(0, 721, 20):
             pose, _ = actor.advance_to(moment)
@@ -361,7 +361,7 @@ def _replay(size):
     samples = clips(size)
     with tempfile.TemporaryDirectory() as temporary:
         folder = Path(temporary)
-        export_library(folder, akari, samples)
+        export_library(folder, akaribot, samples)
         for name, clip in samples.items():
             animation(folder / f"{name}.apng", clip.samples, plays=0 if clip.loop else 1)
         manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
@@ -415,7 +415,7 @@ def _replay(size):
         player.queue("walk_jump")
         player.queue("idle")
         frame, events = player.advance_to(640)
-        assert frame.offset == (pixel(size * akari.stride), 0)
+        assert frame.offset == (pixel(size * akaribot.stride), 0)
         assert [event["time_ms"] for event in events] == [0, 320]
         before, _ = player.advance_to(2200)
         after, _ = player.advance_to(2240)
@@ -480,17 +480,17 @@ def _preview():
     scene, markers = preview_scene("random", seed=0)
     assert (scene, markers) == preview_scene("random", seed=0)
     assert markers != preview_scene("random", seed=8)[1]
-    moves = set(SCENES) - set(akari.expressions) - {"expressions"}
+    moves = set(SCENES) - set(akaribot.expressions) - {"expressions"}
     combinations = set()
     orders = set()
-    for seed in range(len(akari.expressions)):
+    for seed in range(len(akaribot.expressions)):
         _, group = preview_scene("random", seed=seed)
-        assert {face for _, _, face in group} == set(akari.expressions)
+        assert {face for _, _, face in group} == set(akaribot.expressions)
         assert {move for _, move, _ in group} == moves
         orders.add(tuple(move for _, move, _ in group if move in ("mirror_in", "mirror_out")))
         combinations.update((move, face) for _, move, face in group)
     assert len(orders) == 2
-    assert combinations == {(move, face) for move in moves for face in akari.expressions}
+    assert combinations == {(move, face) for move in moves for face in akaribot.expressions}
     poses = list(scene.poses())
     assert all(abs(pose.position) < 0.001 and pose.head == 0 for pose, _, _ in (poses[0], poses[-1]))
     for start, move, face in markers:
@@ -588,7 +588,7 @@ def _preview():
     bundle = runtime_bundle_bytes()
     with zipfile.ZipFile(BytesIO(bundle)) as archive:
         names = set(archive.namelist())
-        assert {"preview.py", "draw.py", "characters/akari/__init__.py", "pixel_actor/render.py"} <= names
+        assert {"preview.py", "draw.py", "characters/akaribot/__init__.py", "pixel_actor/render.py"} <= names
         assert not ({"build.py", "verify.py", "terminal_preview.py"} & names)
     with tempfile.TemporaryDirectory() as folder:
         exported = build_web(Path(folder), pyodide_url="https://example.invalid/pyodide/v0.29.5/full/")
@@ -602,7 +602,7 @@ def _eye_highlights(grid):
     width, height = grid.eye_width, grid.eye_bottom - grid.eye_top + 1
     starts = grid.pair(grid.eye, width)
     iris = tuple(ord(key) for key in "ijk")
-    for name, face in akari.expressions.items():
+    for name, face in akaribot.expressions.items():
         if max(face.heart, face.star, face.spiral) >= 0.5 or face.eye_style in ("tight", "dull", "dot"):
             continue
         bright = (
@@ -635,12 +635,12 @@ def _symbol_eyes(grid):
         assert shift in (0, 1 if side else -1), (context, side, "eye center")
         stamps[side] = image.crop((left, upper, right, lower))
 
-    with patch("characters.akari.features.eye", measure), patch("characters.akari.views.eye", measure):
+    with patch("characters.akaribot.features.eye", measure), patch("characters.akaribot.views.eye", measure):
         for direction in ("front", "front_right", "front_left"):
             for name in ("love", "sparkle", "dizzy"):
                 context = grid.size, direction, name
                 stamps = {}
-                face = replace(akari.expressions[name], blush=0)
+                face = replace(akaribot.expressions[name], blush=0)
                 _figure(grid, replace(Pose.standing(direction), face=face))
                 _same(stamps[0], stamps[1], (context, "eye symbols"))
 
@@ -918,7 +918,7 @@ def _check_size_guarded(size):
             _body_seams(local, image, context)
         return image, overflow, soles
 
-    with patch.object(Stage, "sleeve", _checked_sleeve), patch("characters.akari._figure", checked_figure):
+    with patch.object(Stage, "sleeve", _checked_sleeve), patch("characters.akaribot._figure", checked_figure):
         _check_size(size)
 
 
@@ -939,7 +939,7 @@ def _check_size(size):
     _page_turn(grid)
     still = RENDERER.render(Pose(), size).image
     for direction in DIRECTIONS:
-        for name, face in akari.expressions.items():
+        for name, face in akaribot.expressions.items():
             pose = replace(Pose.standing(direction), face=face, breath=1, inhale=1)
             frame = RENDERER.render(pose, size)
             assert not frame.overflow, (size, direction, name)
@@ -974,7 +974,7 @@ def _check_size(size):
             _body_seams(grid, body, (size, name, pose.time_ms), check_ref)
     jump = list(compact_jump(size))
     assert all(image.size == (size, size) for image, _ in jump)
-    assert jump[0][0].getbbox()[3] - jump[8][0].getbbox()[3] == pixel(size * akari.peak)
+    assert jump[0][0].getbbox()[3] - jump[8][0].getbbox()[3] == pixel(size * akaribot.peak)
 
 
 if __name__ == "__main__":

@@ -401,7 +401,7 @@ async def _(ctx: Bot.ModuleHookContext):
         for wiki in data_[union_id]:
             if not data_[union_id][wiki].get("keep_alive"):
                 continue
-            # 登录状态检查结果与目标会话无关，每个 Wiki 仅查询 1 次，再交由组内推送按消息通道分发。
+            # 每个 Wiki 仅查询 1 次登录状态，再交由组内推送按消息通道分发。
             try:
                 wiki_ = WikiLib(wiki)
                 await wiki_.fixup_wiki_info()

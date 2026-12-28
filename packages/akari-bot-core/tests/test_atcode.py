@@ -176,7 +176,7 @@ async def test_atcode(tester: Tester):
     await tester.test(_test_iter_supports_alternate_marker, "`<@:` 标记形式")
     await tester.test(_test_iter_supports_extra_fields, "冗余中间字段形式")
     await tester.test(_test_broadcast_detection, "全体提及识别")
-    await tester.test(_test_adjacent_at_codes_follow_legacy_pattern, "相邻 AT 码沿用既有正则语义")
+    await tester.test(_test_adjacent_at_codes_follow_legacy_pattern, "相邻 AT 码沿用既有正则匹配规则")
     await tester.test(_test_roundtrip_preserves_text, "切分后可还原原文")
     await tester.test(_test_render_platform_syntax, "各平台渲染语法")
     await tester.test(_test_render_keeps_foreign_atcode, "非本平台 AT 码保留")

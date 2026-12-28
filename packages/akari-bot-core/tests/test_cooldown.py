@@ -12,7 +12,7 @@ async def _test_cooldown_init():
         msg = MockMessageSession("~test")
         await msg.async_init("~test")
         cd = CoolDown("test_cmd", msg, delay=60)
-        # 场景维度按消息通道、发送者维度按 Union，确保切换平台账号仍受同一份冷却约束，
+        # 场景冷却按消息通道划分、发送者冷却按 Union 划分，确保切换平台账号仍受同一份冷却约束，
         # 且仅共享 Union 而通道编号不同的场景互不影响。
         return (
             cd.key == "test_cmd"

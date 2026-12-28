@@ -342,7 +342,7 @@ class Bot:
             )
             if isinstance(stop_send, Stop):
                 continue
-            # 改写后的最终消息需要重新执行完整的发送规范化，语义与 MessageSession.send_message 相同。
+            # 改写后的最终消息需要重新执行完整的发送规范化，处理规则与 MessageSession.send_message 相同。
             post_message = await normalize_outgoing_chain(session_, outgoing_payload.chain, False)
             if post_message is None:
                 continue

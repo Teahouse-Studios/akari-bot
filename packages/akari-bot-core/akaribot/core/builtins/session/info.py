@@ -136,7 +136,7 @@ class EventInfo:
     target_id: str | None = None
     target_from: str | None = None
     client_name: str | None = None
-    # 多实例的平台标识字段，语义与 SessionInfo 相同。默认实例下分别等于 client_name 与 target_from。
+    # 多实例的平台标识字段，含义与 SessionInfo 相同。默认实例下分别等于 client_name 与 target_from。
     platform_name: str = ""
     platform_from: str = ""
     owner_peer_id: str | None = None

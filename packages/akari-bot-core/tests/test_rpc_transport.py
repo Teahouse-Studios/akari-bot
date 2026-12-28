@@ -607,7 +607,7 @@ async def test_rpc_transport(tester: Tester):
     await tester.test(_test_shutdown_failure_wakes_remote_caller, "接收方关闭唤醒调用方")
     await tester.test(_test_stopping_result_pump_wakes_local_waiters, "结果接收器关闭释放进程内等待对象")
     await tester.test(_test_maintenance_pumps_nested_results_before_entering, "维护前处理完双向执行中的调用")
-    await tester.test(_test_bad_protocol_and_late_success_are_not_silent, "旧协议明确失败且完成状态不被覆盖")
+    await tester.test(_test_bad_protocol_and_late_success_are_not_silent, "旧协议明确失败并保留已完成状态")
     await tester.test(_test_ambiguous_send_failure_discards_possible_insert, "投递结果未知时清理可能已写入的任务")
     await tester.test(_test_response_cleanup_failure_does_not_hide_result, "结果删除失败不掩盖已读取结果")
     await tester.test(_test_nested_maintenance_window_is_reentrant_for_owner, "同任务嵌套维护窗口避免死锁")

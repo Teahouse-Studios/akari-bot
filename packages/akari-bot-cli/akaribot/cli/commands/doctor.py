@@ -40,7 +40,7 @@ from akaribot.cli.adapter_store import (
 )
 from akaribot.cli.ui import emit_json, open_adapter_instance as open_instance
 
-# 参与登录信息比对时排除的配置键，这些键不属于账号登录信息，多实例取值相同属于正常情况。
+# 检查账号配置冲突时排除的常规配置键（例如开关项），多个实例取值相同属于正常情况。
 CREDENTIAL_EXCLUDED_KEYS = frozenset({"enable"})
 
 

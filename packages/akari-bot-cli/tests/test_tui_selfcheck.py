@@ -352,7 +352,7 @@ def _headless_exit_code_checks() -> bool:
         and ok_lines[0] != modules
         and ok_lines[1] == modules
         and ok_lines[2] == summary
-        # 空清单不代表读取失败。调用数据源后返回 0 行也应通过。
+        # 数据源正常返回 0 行时同样判定为通过。
         and empty_code == 0
         and empty_lines[1] == i18n.t("cli.tui_cmd.headless_modules_empty", calls=1)
         and first_code == 1

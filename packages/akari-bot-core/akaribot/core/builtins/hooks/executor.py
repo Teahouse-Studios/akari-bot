@@ -60,7 +60,7 @@ def platform_allows(
     platform_from: str | None = None,
     platform_name: str | None = None,
 ) -> bool:
-    """按四元组条件匹配一组平台声明。语义与模块、命令的 ``available_for`` 一致。"""
+    """按四元组条件匹配一组平台声明，规则与模块、命令的 ``available_for`` 一致。"""
     if not target_from:
         return True
     return scope_allows(

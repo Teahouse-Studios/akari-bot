@@ -671,7 +671,7 @@ class LogsPage(compat.Vertical):
     def _on_highlighted(self, event: compat.ListView.Highlighted) -> None:
         index = compat.highlighted_index(event.list_view)
         if index is None:
-            # 重建列表时 clear() 会清空高亮状态，此处并非主动选择操作，保持当前进程过滤不变。
+            # 重建列表时 clear() 会清空高亮，属于内部重绘事件，直接跳过。
             return
         process = self._process_at(index)
         if process != self._selected:

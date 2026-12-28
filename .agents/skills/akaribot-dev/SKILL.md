@@ -29,7 +29,7 @@ description: AkariBot 开发指南。用于修改核心框架、消息与会话�
 | 公开 API 与版本约束 | `packages/akari-bot-core/akaribot/core/docs/public-api.md` |
 | i18n 与占位符 | `packages/akari-bot-core/akaribot/core/docs/i18n.md`、`packages/akari-bot-core/akaribot/core/docs/placeholders.md` |
 | 测试框架与用例写法 | `packages/akari-bot-testing/akaribot/testing/docs/index.md`、`packages/akari-bot-testing/akaribot/testing/docs/writing-tests.md` |
-| 环境、检查、基准、分支与提交、文档工具链 | `packages/akari-bot-core/akaribot/core/docs/development-workflow.md` |
+| 环境、检查、已知失败清单、分支与提交、文档工具链 | `packages/akari-bot-core/akaribot/core/docs/development-workflow.md` |
 | 构建阶段生成的文档内容与组件 | `docs/agents/generated-content.md` |
 
 ## 强制规则
@@ -41,7 +41,7 @@ description: AkariBot 开发指南。用于修改核心框架、消息与会话�
 - `Features(...)` 仅在 `features.py` 中创建实例（通过独立实例声明，而非在 `ContextManager` 中子类化）。
 - `SessionInfo` 必须可序列化，仅包含基础类型。构造时传入 `ctx_slot`、`message_id`、`reply_id` 等字段。
 - 跨进程通信仅通过 JobQueue 完成。CLI 与 core 之间仅通过子进程交互。
-- 全量测试必须设置 `CI=1`，常规测试轮次的失败清单必须与基准按名称一一对应，参见开发流程页。
+- 全量测试必须设置 `CI=1`，常规测试轮次的失败用例必须与已知失败清单（`test_baseline.txt`）完全一致，参见开发流程页。
 - 注释、文档与配置说明仅描述当前状态，使用中文书面语并遵守排版检查规则。
 - 禁止擅自提交。新功能分支使用 `dev/` 前缀，修复分支使用 `fix/` 前缀。
 

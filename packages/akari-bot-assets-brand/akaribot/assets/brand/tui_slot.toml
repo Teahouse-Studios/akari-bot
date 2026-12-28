@@ -2,7 +2,7 @@
 
 [descriptor]
 slot = "mascot"
-provider_id = "akari"
+provider_id = "akaribot"
 title = "小可"
 min_size = 25
 max_size = 100

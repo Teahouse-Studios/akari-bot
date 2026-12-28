@@ -20,9 +20,9 @@ V5 针对用 Nuitka 打包后的产物。Nuitka onefile 不包含 `.dist-info`�
 
 用法：
     uv run python .agents/scripts/lint_versions.py                  # 全量检查
-    uv run python .agents/scripts/lint_versions.py --diff HEAD~1    # 仅报告该基准之后改动涉及的违规项
+    uv run python .agents/scripts/lint_versions.py --diff HEAD~1    # 仅报告该提交之后改动涉及的告警
 
-无 error 级违规时返回退出码 0（warn 不影响退出码），存在 error 级违规时返回 1，工具运行出错时返回 2。
+无 error 级告警时返回退出码 0（warn 不影响退出码），存在 error 级告警时返回 1，工具运行出错时返回 2。
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ from packaging.version import InvalidVersion, Version
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 ROOT_PYPROJECT = PROJECT_ROOT / "pyproject.toml"
 
-# V2 仅约束对 core 的写法。名称以规范化形式比较，大小写与下划线差异不参与判断。
+# V2 仅约束对 core 的写法。包名按 PEP 503 规范化后比较，忽略大小写与连字符、下划线差异。
 CORE_DISTRIBUTION = "akari-bot-core"
 CORE_NAME = canonicalize_name(CORE_DISTRIBUTION)
 
@@ -118,13 +118,13 @@ class Dependency:
 
 @dataclass(frozen=True, order=True)
 class Violation:
-    """一处约束违规。
+    """一条版本约束告警。
 
     :param path: 相对仓库根目录的 POSIX 路径。
     :param line: 行号，从 1 开始。
     :param rule: 规则编号。
     :param detail: 追加在结论之后的证据与建议，可包含多行。
-    :param scope: 触发该违规的 pyproject.toml 路径集合，仅供 --diff 过滤使用。
+    :param scope: 触发该告警的 pyproject.toml 路径集合，仅供 --diff 过滤使用。
     """
 
     path: str
@@ -296,7 +296,7 @@ def collect_dependencies(
 ) -> tuple[list[Violation], dict[str, list[tuple[Member, Dependency]]], int]:
     """遍历全部成员，执行 V1、V3 与 V4 检查，同时收集对 core 的约束写法。
 
-    :return: 由违规列表、core 约束比较键到 `(来源成员, 条目)` 列表的映射以及内部依赖边总数组成的三元组。
+    :return: 由告警列表、core 约束比较键到 `(来源成员, 条目)` 列表的映射以及内部依赖边总数组成的三元组。
     """
     violations: list[Violation] = []
     core_specs: dict[str, list[tuple[Member, Dependency]]] = collections.defaultdict(list)
@@ -364,9 +364,9 @@ def collect_dependencies(
 def check_core_consistency(core_specs: dict[str, list[tuple[Member, Dependency]]]) -> list[Violation]:
     """规则 V2，要求对 core 的约束字符串在整个仓库内保持一致。
 
-    比较时使用 packaging 规范化后的版本约束字符串（书写顺序与空白差异不视为不一致），选取出现次数最多的写法为基准（并列时选取字典序最小项），其余写法逐个报告 error。
+    比较时先通过 packaging 规范化版本约束字符串，将出现次数最多的写法作为标准写法（并列时取字典序最小项），其余写法逐个报 error。
 
-    报告输出各成员包的实际书写形式，extra 部分不参与比较。基准写法由全体成员包共同确定，scope 包含全部相关文件，任一成员包改动引起基准变化时，指定 `--diff` 即可报告受影响条目。
+    报告输出各成员包的实际书写形式，仅比较依赖的版本区间（忽略 extra）。标准写法由全体成员包共同确定，scope 包含全部相关文件，任一成员包改动引起标准写法变化时，指定 `--diff` 即可报告受影响条目。
     """
     if len(core_specs) < 2:
         return []
@@ -394,7 +394,7 @@ def check_core_consistency(core_specs: dict[str, list[tuple[Member, Dependency]]
 def changed_pyprojects(base_ref: str) -> set[str] | None:
     """获取 `git diff <base_ref>` 与未跟踪文件中改动过的 pyproject.toml。
 
-    :param base_ref: 比较基准，例如 `HEAD~1` 或提交 SHA。
+    :param base_ref: 对比起始提交，例如 `HEAD~1` 或提交 SHA。
     :return: 相对仓库根目录的 POSIX 路径集合。git 调用失败时返回 None，调用方回退至全量检查。
     """
     commands = (
@@ -427,7 +427,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--diff",
         metavar="BASE_REF",
-        help="仅报告该基准之后改动的 pyproject.toml 涉及的违规项（包含受 core 版本变化影响的下游包）",
+        help="仅报告该提交之后改动的 pyproject.toml 涉及的告警（包含受 core 版本变化影响的下游包）",
     )
     return parser
 
@@ -435,7 +435,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     """命令行主入口。
 
-    :return: 进程退出码。0 表示无 error 级违规项，1 表示存在 error 级违规项，2 表示工具运行出错。
+    :return: 进程退出码。0 表示无 error 级告警，1 表示存在 error 级告警，2 表示工具运行出错。
     """
     args = build_parser().parse_args()
 
@@ -466,13 +466,13 @@ def main() -> int:
     warns = [v for v in reported if RULE_LEVELS[v.rule] == LEVEL_WARN]
     specs = "，".join(f"{edges[0][1].display()}×{len(edges)}" for _, edges in sorted(core_specs.items()))
 
-    scope_note = f"，范围为 {args.diff} 之后改动的 pyproject.toml 涉及的违规项" if args.diff else ""
-    print(f"规则违规统计（本次报告/全量）：{detail}。")
+    scope_note = f"，范围为 {args.diff} 之后改动的 pyproject.toml 涉及的告警" if args.diff else ""
+    print(f"各规则检查结果（本次/全量）：{detail}。")
     print(
         f"已检查 {len(members)} 个成员、{internal_edges} 条内部依赖边，其中 {core_edges} 条指向 {CORE_DISTRIBUTION}：{specs}。"
     )
     print(f"检查结果{scope_note}：error {len(errors)}，warn {len(warns)}。")
-    print("仅 error 级违规会导致检查失败。固定具体版本仅影响下游跟随升级，因此归为 warn 级。")
+    print("仅 error 级告警会导致检查失败。固定具体版本仅影响下游跟随升级，因此归为 warn 级。")
     return 1 if errors else 0
 
 

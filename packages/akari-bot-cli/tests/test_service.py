@@ -434,7 +434,7 @@ async def _test_supervise_keeps_crashed_instance_without_policy():
 
 
 async def _test_supervise_does_not_restore_without_autostart():
-    # 自动启动为逐实例配置项，上次处于运行状态不代表本次要启动，停用自动启动后不应由服务恢复。
+    # 自动启动为逐实例配置项，服务仅恢复启用自动启动的实例。
     with TemporaryDirectory() as raw:
         rig = _Rig(Path(raw))
         rig.add("alpha", autostart=False)
@@ -614,7 +614,7 @@ async def test_service(tester: Tester):
     await tester.test(
         _test_systemd_install_calls_user_systemctl, "systemd 安装先执行 daemon-reload 再执行 enable --now"
     )
-    await tester.test(_test_install_dry_run_writes_nothing, "试运行模式保持文件不变并跳过系统工具调用")
+    await tester.test(_test_install_dry_run_writes_nothing, "试运行模式仅生成预览，跳过写入文件与调用系统命令")
     await tester.test(_test_install_refuses_existing_without_force, "已存在单元文件时要求 --force")
     await tester.test(_test_uninstall_removes_unit, "卸载注销并删除单元文件")
     await tester.test(_test_uninstall_when_absent_is_not_an_error, "卸载未安装的服务视作成功")

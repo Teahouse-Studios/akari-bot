@@ -601,7 +601,7 @@ def _guard_mount(page: Widget) -> None:
 
 
 def _guarded(page: Widget, method: Callable[..., Any]) -> Callable[..., Any]:
-    # 实例属性不参与描述符绑定，闭包必须保留页面对象与已绑定方法。
+    # 直接赋给实例属性的函数不会自动绑定 self，因此通过闭包保存页面对象与已绑定方法。
     name = getattr(method, "__name__", "")
 
     @functools.wraps(method)
@@ -738,7 +738,7 @@ class ButtonFlow(Grid):
         return widest
 
     def _pack(self, width: int) -> tuple[tuple[str, ...], ...]:
-        # 优先保留语义分组。单个分组超出宽度时允许在组内换行。
+        # 优先保留按钮分组。单个分组超出宽度时允许在组内换行。
         rows: list[list[str]] = []
         current: list[str] = []
         used = 0

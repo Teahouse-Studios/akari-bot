@@ -103,8 +103,8 @@ async def upgrade(ctx):
 | 类别 | 方法 | 用途 |
 | --- | --- | --- |
 | 检查结构 | `has_table()`、`has_column()`、`column_is_nullable()`、`has_index()` | 执行 DDL 前检查数据表、列、可空性与索引是否存在 |
-| 修改结构 | `add_column()`、`drop_column()`、`rename_table()`、`rename_column()`、`create_index()`、`generate_schemas()` | 新增列、删除列、重命名数据表、重命名列、创建索引或补充创建缺失的数据表 |
-| 执行 SQL | `quote()`、`execute()`、`execute_script()`、`fetch_all()` | 标识符转义与直接执行原生 SQL 查询或脚本 |
+| 修改结构 | `add_column()`、`drop_column()`、`rename_table()`、`rename_column()`、`create_index()`、`generate_schemas()`、`backfill_union_binds()` | 新增列、删除列、重命名数据表、重命名列、创建索引、补充创建缺失的数据表或填充 Union 映射记录 |
+| 执行 SQL | `placeholder`、`quote()`、`execute()`、`execute_script()`、`fetch_all()` | 位置参数占位符、标识符转义与直接执行原生 SQL 查询或脚本 |
 
 ## 热重载
 

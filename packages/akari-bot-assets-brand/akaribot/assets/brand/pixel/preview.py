@@ -11,8 +11,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 
-from characters.akari import akari
-from characters.akari.scenes import SCENES, preview_scene
+from characters.akaribot import akaribot
+from characters.akaribot.scenes import SCENES, preview_scene
 from pixel_actor.export import animation, gif_animation, pack_library, webp_animation
 from pixel_actor.layout import layout, pixel
 from pixel_actor.model import DIRECTIONS, Pose
@@ -21,8 +21,8 @@ from pixel_actor.render import Renderer
 
 BASE = Path(__file__).parent
 ROOT = BASE / "review"
-ICON = BASE / "akari_50.png"
-_RENDERER = Renderer(akari)
+ICON = BASE / "akaribot_50.png"
+_RENDERER = Renderer(akaribot)
 _RUNTIME_EXCLUDED = frozenset(("build.py", "verify.py", "terminal_preview.py"))
 
 
@@ -126,7 +126,7 @@ def _parse_clip_params(params):
     seed = int(params.get("seed", "0"))
     if name != "random" and name not in SCENES:
         raise ValueError(name)
-    if face != "auto" and (name == "random" or face not in akari.expressions):
+    if face != "auto" and (name == "random" or face not in akaribot.expressions):
         raise ValueError(face)
     if not 0 <= seed <= 2**32 - 1:
         raise ValueError(seed)
@@ -163,7 +163,7 @@ def render_angles_raw(params):
 
 def render_request(path, params):
     if path == "/api/catalog":
-        return _json({"clips": [*SCENES, "random"], "faces": list(akari.expressions), "step_ms": 40})
+        return _json({"clips": [*SCENES, "random"], "faces": list(akaribot.expressions), "step_ms": 40})
     size = int(params.get("size", "50"))
     layout(size)
     output = BytesIO()
@@ -181,7 +181,7 @@ def render_request(path, params):
     clip = scene.clip(size)
     one_shot = "empty" in (clip.entry, clip.exit)
     if path == "/api/animation.gif":
-        gif_animation(output, akari, clip.samples, loop=not one_shot)
+        gif_animation(output, akaribot, clip.samples, loop=not one_shot)
         return "image/gif", output.getvalue()
     if path == "/api/animation.webp":
         webp_animation(output, clip.samples, plays=1 if one_shot else 0)
@@ -189,7 +189,7 @@ def render_request(path, params):
     if path == "/api/animation.apng":
         animation(output, clip.samples, plays=1 if one_shot else 0)
         return "image/apng", output.getvalue()
-    data, atlas, _ = pack_library(akari, {name: clip})
+    data, atlas, _ = pack_library(akaribot, {name: clip})
     return _json(
         {
             "size": size,

@@ -45,6 +45,8 @@ def _with_registry(entry: PackageEntry):
 
 
 def _purge_patches(existing: list[bool], executed: list[str]):
+    states = iter(existing)
+
     class _Context:
         def __init__(self, conn, db_type=None) -> None:
             self.conn = conn
@@ -52,13 +54,15 @@ def _purge_patches(existing: list[bool], executed: list[str]):
         def quote(self, ident: str) -> str:
             return f'"{ident}"'
 
+        async def has_table(self, table: str) -> bool:
+            return next(states)
+
         async def execute(self, sql: str, params=None) -> None:
             executed.append(sql)
 
     return (
         patch("akaribot.core.database.init_db", AsyncMock()),
         patch("akaribot.core.database.close_db", AsyncMock()),
-        patch("akaribot.core.database.legacy.has_table", AsyncMock(side_effect=existing)),
         patch("akaribot.core.database.migration.MigrationContext", _Context),
         patch("tortoise.Tortoise.get_connection", return_value=object()),
     )
@@ -96,7 +100,6 @@ async def _test_purge_drops_only_existing_declared_tables():
         patches[1],
         patches[2],
         patches[3],
-        patches[4],
         patch.object(db, "_owned_tables", return_value=("module_present", "module_absent")),
     ):
         result = await db._purge(KNOWN_DIST)
@@ -115,7 +118,6 @@ async def _test_missing_tables_are_idempotent_success():
         patches[1],
         patches[2],
         patches[3],
-        patches[4],
         patch.object(db, "_owned_tables", return_value=("module_gone",)),
         redirect_stdout(stdout),
     ):

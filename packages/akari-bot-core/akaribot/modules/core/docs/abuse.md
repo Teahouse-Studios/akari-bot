@@ -111,7 +111,7 @@ order: 15
 
 <CommandUsage usage="abuse trust <user>" :params="['user=带平台前缀的用户完整 ID']" permission="superuser" :aliases="['ae trust']" />
 
-将用户加入白名单。<DocHint kind="rule" label="白名单效果" text="同时将用户移出黑名单。白名单中的用户豁免因警告触发的封禁。" />
+将用户加入白名单。<DocHint kind="rule" label="白名单效果" text="同时将用户移出黑名单。白名单中的用户不会因警告被封禁。" />
 
 <ChatExample
   :messages="[

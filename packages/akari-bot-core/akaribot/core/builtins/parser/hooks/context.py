@@ -116,7 +116,7 @@ class OutgoingPayload:
             return chain
         if isinstance(chain, list):
             return [OutgoingPayload._clone_chain(item) for item in chain]
-        # 其他提供 copy 方法的元素级对象按自身语义复制，复制失败时拒绝生成快照，避免共享引用。
+        # 其他提供 copy 方法的元素级对象直接调用该方法复制，失败时拒绝生成快照，避免共享引用。
         if hasattr(chain, "copy"):
             return chain.copy()
         return deepcopy(chain)

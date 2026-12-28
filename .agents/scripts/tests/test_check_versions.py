@@ -1,6 +1,6 @@
-""".agents/scripts/check_versions.py 的版本检查豁免解析测试。
+""".agents/scripts/check_versions.py 的 Skip-Version 标记解析测试。
 
-仅提交信息最后一段中的独立尾注（trailer）视为有效豁免声明，避免正文中的说明文字意外跳过整段区间的检查。豁免支持指定具体包名。
+仅提交信息最后一段中独立成行的 Skip-Version 尾注生效，避免正文中的说明文字意外跳过整段区间的版本检查。该标记支持指定具体包名。
 """
 
 import importlib.util
@@ -17,7 +17,7 @@ TOOL_PATH = REPO_ROOT / ".agents" / "scripts" / "check_versions.py"
 TOKEN = "Skip-Version"
 # 回归测试使用的真实提交哈希，其提交正文 2 次提及 `[skip-version]`，未包含独立尾注。
 POISONED_COMMIT = "b337364d3"
-# 版本检查依赖真实历史时易受区间内的豁免声明影响，因此用例创建独立仓库测试数据。
+# 版本检查依赖真实历史时易受区间内 Skip-Version 尾注影响，因此用例创建独立仓库测试数据。
 FIXTURE_ROOT_PYPROJECT = '[tool.uv.workspace]\nmembers = ["packages/*"]\n'
 FIXTURE_MEMBER_PYPROJECT = '[project]\nname = "example"\nversion = "0.1.0"\ndependencies = []\n'
 
@@ -171,13 +171,15 @@ def _test_downgrade_is_a_violation():
 
 @func_case
 async def test_check_versions(tester: Tester):
-    """check_versions 版本检查豁免解析测试。"""
-    await tester.test(_test_prose_mention_is_not_an_exemption, "正文中提及豁免标记不视为有效声明")
-    await tester.test(_test_real_guard_commit_is_not_an_exemption, "正文包含 [skip-version] 的真实提交不触发豁免")
+    """check_versions 的 Skip-Version 标记解析测试。"""
+    await tester.test(_test_prose_mention_is_not_an_exemption, "忽略正文段落中提及的 Skip-Version 标记")
+    await tester.test(_test_real_guard_commit_is_not_an_exemption, "正文包含 [skip-version] 的真实提交仍执行版本检查")
     await tester.test(_test_only_last_paragraph_counts, "仅识别最后一段中的尾注")
-    await tester.test(_test_exemption_can_name_packages, "豁免可绑定至具体包名")
+    await tester.test(_test_exemption_can_name_packages, "Skip-Version 标记可指定具体包名")
     await tester.test(_test_empty_exemption_value_is_an_error, "尾注缺少取值时抛出异常")
-    await tester.test(_test_guard_reports_unbumped_packages_after_split, "区间检查可识别未升级版本的包并支持豁免")
+    await tester.test(
+        _test_guard_reports_unbumped_packages_after_split, "区间检查能找出未升级版本的包并按 Skip-Version 跳过指定包"
+    )
     await tester.test(_test_new_packages_do_not_count_as_unbumped, "新增成员包无需升级版本")
-    await tester.test(_test_downgrade_is_a_violation, "版本下调时判定为违规")
+    await tester.test(_test_downgrade_is_a_violation, "版本下调时判定检查失败")
     return tester

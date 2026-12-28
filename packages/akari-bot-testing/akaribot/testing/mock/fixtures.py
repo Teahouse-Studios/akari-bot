@@ -12,7 +12,7 @@ from typing import Any
 from akaribot.core.paths import Paths
 from akaribot.testing.mock.http import HTTPMock, MockHTTPResponse, digest_request_body
 
-# 默认录制数据目录，用于兼容未显式传入 fixture_dir 的调用方。
+# 默认录制数据目录，用于兼容未明确传入 fixture_dir 的调用方。
 FIXTURE_DIR = Paths.tests / "fixtures" / "http"
 
 

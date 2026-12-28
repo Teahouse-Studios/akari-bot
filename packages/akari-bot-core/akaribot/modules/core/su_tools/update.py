@@ -27,7 +27,7 @@ upd = module("update", required_superuser=True, base=True)
 CLI_PATH_ENV = "AKARIBOT_CLI_PATH"
 CLI_NAMES = ("akaribot", "akaribot.exe", "akari.exe")
 
-# 只读标记与实例根目录的环境变量名。两者不属于 core 公开接口，因此直接定义为字面量。
+# 控制只读模式与实例根目录的环境变量名，直接以常量定义。
 CONFIG_READONLY_ENV = "AKARI_CONFIG_READONLY"
 INSTANCE_DIR_ENV = "AKARI_INSTANCE_DIR"
 

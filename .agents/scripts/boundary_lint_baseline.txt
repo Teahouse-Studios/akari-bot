@@ -1,7 +1,7 @@
-# 导入分层检查（.agents/scripts/lint_boundaries.py）的基准豁免清单。
-# 每行一条，格式为 `<路径>\t<规则编号>\t<被导入的路径或名称>`，不包含行号，代码移动后豁免仍然有效。
+# 导入分层检查（.agents/scripts/lint_boundaries.py）的历史告警清单。
+# 每行一条，格式为 `<路径>\t<规则编号>\t<被导入的路径或名称>`，不包含行号，代码移动后条目仍然有效。
 # 每条记录由 .agents/scripts/lint_boundaries.py --generate-baseline 生成，随清理逐步减少。
-# 生成时的违规总数：18（B1 warn 0，B2 error 0，B3 error 0，B4 error 0，B5 error 0，B6 error 0，B7 error 0，B8 warn 18，B9 error 0，B10 error 0，B11 error 0，B12 error 0，B13 error 0，B14 error 0）。
+# 生成时的告警总数：18（B1 warn 0，B2 error 0，B3 error 0，B4 error 0，B5 error 0，B6 error 0，B7 error 0，B8 warn 18，B9 error 0，B10 error 0，B11 error 0，B12 error 0，B13 error 0，B14 error 0）。
 
 packages/akari-bot-core/akaribot/modules/core/admin_tools/modules.py	B8	akaribot.core.utils.platform_scope.platform_fields
 packages/akari-bot-core/akaribot/modules/core/common_tools/_union_merge.py	B8	akaribot.core.constants.path.union_merge_logs_path

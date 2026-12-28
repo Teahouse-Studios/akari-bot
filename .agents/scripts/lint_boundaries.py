@@ -5,8 +5,8 @@
 - B1（warn/error）：模块包导入其他模块包的非 .api 内部路径（packages/modules 下的官方包为 error）。
 - B2（error）：模块包导入 akaribot.adapters.*（平台能力仅能通过 SessionInfo 与 Features 声明式获取）。
 - B3（error）：模块包导入 akaribot.core.api.adapters（该接口仅供适配器使用）。
-- B4（error）：akaribot.core.* 导入 akaribot.modules.* 或 akaribot.adapters.*（core 不依赖可选包）。
-- B5（error）：适配器包导入 akaribot.modules.*（适配器不依赖具体模块）。
+- B4（error）：akaribot.core.* 导入 akaribot.modules.* 或 akaribot.adapters.*（core 独立于可选包）。
+- B5（error）：适配器包导入 akaribot.modules.*（适配器独立于具体模块）。
 - B6（error）：模块包导入其他模块包，但未在自身 pyproject.toml 的 dependencies 中声明该分发名。
 - B7（error）：包含 akaribot/{,modules/,adapters/}__init__.py（命名空间污染）。
 - B8（warn）：模块包或适配器包导入的 akaribot.core 深路径符号未收录在 akaribot.core.api（包含 akaribot.core.api.adapters）中。
@@ -17,7 +17,7 @@
 - B13（error）：TUI 模块（_compat.py 与 _compat/ 除外）直接导入 textual、rich、typer，或任一 TUI 模块导入 akaribot.core.*。
 - B14（error）：CLI 非入口模块导入 akaribot.cli.commands.*（跨命令复用必须提取至独立模块）。
 
-B7 检查文件是否存在，B9 读取 `pyproject.toml`，违规位置对应 `__init__.py` 第 1 行与 entry point 定义行。因此指定 `--diff` 时也会覆盖 `pyproject.toml`。
+B7 检查文件是否存在，B9 读取 `pyproject.toml`，报错行号分别记在 `__init__.py` 第 1 行与 entry point 所在行。因此指定 `--diff` 时也会覆盖 `pyproject.toml`。
 
 B1 与 B10 相互独立，官方模块包的非 `.api` 跨模块导入会同时触发 2 条规则。
 
@@ -25,7 +25,7 @@ B8 仅按被导入的符号判定，导出符号集合通过 AST 静态解析获
 
 解析来源为 `api/__init__.py`、`api/base.py` 与 `api/adapters.py` 中 3 处 `__all__` 字面量的并集。
 
-通过 `akaribot.core.api` 及其子模块导入一律豁免。深路径导入公开接口已导出的符号属于接口迁移范畴，同样豁免。
+通过 `akaribot.core.api` 及其子模块导入直接放行。深路径导入公开接口已导出的符号属于接口迁移过渡写法，同样跳过报错。
 
 B6 与 B10 并存。B6 要求扫描到的所有模块包均遵循“使用即声明”原则，B10 仅约束 `packages/modules/` 下的官方模块包不得互相依赖。
 
@@ -33,15 +33,15 @@ B6 将 `akaribot.modules.<x>` 按源码目录与 entry point 双重索引映射�
 
 依赖声明解析支持可选依赖组（extra，例如 `akari-bot-core[s3]`）、`>=`、`==` 与直接引用等形式。星号导入（`from x import *`）与动态导入超出 AST 静态分析范围，均跳过检查。
 
-既有违规由 `.agents/scripts/boundary_lint_baseline.txt` 豁免，默认报告全部基准外违规，指定 `--diff` 时仅检查新增与修改的行。
+已记录在 `.agents/scripts/boundary_lint_baseline.txt` 中的历史告警默认忽略，仅报告新增告警，指定 `--diff` 时仅检查新增与修改的行。
 
-基准键为 `<路径>\t<规则>\t<被导入的路径或名称>`（省略行号）。
+条目格式为 `<路径>\t<规则>\t<被导入的路径或名称>`（省略行号）。
 
 用法：
-    uv run python .agents/scripts/lint_boundaries.py                      # 全量检查，仅报告基准外违规
-    uv run python .agents/scripts/lint_boundaries.py --diff HEAD~1        # 仅检查该基准之后的新增或修改行
-    uv run python .agents/scripts/lint_boundaries.py --generate-baseline  # 重建基准
-    uv run python .agents/scripts/lint_boundaries.py --show-baseline      # 同时输出基准内违规
+    uv run python .agents/scripts/lint_boundaries.py                      # 全量检查，仅报告新增告警
+    uv run python .agents/scripts/lint_boundaries.py --diff HEAD~1        # 仅检查该提交之后的新增或修改行
+    uv run python .agents/scripts/lint_boundaries.py --generate-baseline  # 重建历史告警清单
+    uv run python .agents/scripts/lint_boundaries.py --show-baseline      # 同时输出历史告警
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ RULE_LEVELS = {
 class Location:
     """文件所属的架构分层与成员包信息。
 
-    :param relative: 相对仓库根目录的 POSIX 路径，绝对路径中的 `.worktrees/` 等目录名不参与判断。
+    :param relative: 相对仓库根目录的 POSIX 路径，仅基于该相对路径判断文件所属的分层与成员包。
     :param layer: 分层名称，取值为 LAYER_CORE、LAYER_MODULES 或 LAYER_ADAPTERS，位于命名空间外时为空字符串。
     :param owner: akaribot.modules.<x> 或 akaribot.adapters.<x> 的 <x>，位于这 2 层之外时为 None。
     :param package: 文件所属的点分包路径，用于解析相对导入。
@@ -175,14 +175,14 @@ class ImportRef:
 
 @dataclass(frozen=True, order=True)
 class Violation:
-    """一处分层违规。
+    """一条导入分层告警。
 
     :param path: 相对仓库根目录的 POSIX 路径。
     :param line: 行号，从 1 开始。B7 固定在文件第 1 行。
     :param rule: 规则编号。
     :param target: 被导入的绝对点分路径、entry point 名称或命名空间路径。
-    :param level: 该违规项的级别，B1 随所属包类型变化，因此由违规记录直接携带。
-    :param detail: 追加说明，例如 B8 触发违规的符号名称与深路径来源。
+    :param level: 告警级别，B1 随所属包类型变化，因此由告警记录直接携带。
+    :param detail: 追加说明，例如 B8 触发报错的符号名称与深路径来源。
     """
 
     path: str
@@ -193,7 +193,7 @@ class Violation:
     detail: str = ""
 
     def key(self) -> str:
-        """基准文件的固定键（不包含行号，代码位置变动后仍能匹配豁免项）。"""
+        """生成历史告警清单使用的唯一键（省略行号，代码移动后仍能匹配）。"""
         return f"{self.path}\t{self.rule}\t{self.target}"
 
     def __str__(self) -> str:
@@ -513,7 +513,7 @@ def check_declared_dependency(
 def check_core_symbol(location: Location, ref: ImportRef, workspace: Workspace) -> list[Violation]:
     """规则 B8，检查模块包或适配器包深路径导入的符号是否在 akaribot.core.api 公开接口集合内。
 
-    按符号而非模块路径判定，深路径导入公开接口已导出的名称视为尚未迁移的写法，跳过报告。
+    仅按被导入的符号名称判定，深路径导入已在公开接口中导出的名称时跳过报告。
 
     导出符号集合为空（`akaribot.core.api` 缺失或解析失败）时整条规则不生效，避免所有深路径导入均触发告警。
     """
@@ -600,7 +600,7 @@ SYS_EXECUTABLE_ALLOWED = (
     "akaribot/cli/invocation.py",  # CLI 子进程自调用的 argv 构造。
     "akaribot/cli/instance.py",  # system_python() 在未打包状态下返回当前解释器，打包后查找系统解释器。
 )
-# CLI 的 tests/ 位于 wheel 之外（hatchling 仅收录 akaribot/），随二进制打包时会自动排除，豁免该规则。
+# CLI 的 tests/ 位于 wheel 之外（hatchling 仅收录 akaribot/），随二进制打包时会自动排除，跳过该规则。
 SYS_EXECUTABLE_EXEMPT_SEGMENTS = ("/tests/",)
 
 
@@ -613,7 +613,7 @@ def check_cli_sys_executable(location: Location, tree: ast.AST) -> list[Violatio
 
     :param location: 文件位置。
     :param tree: 已解析的语法树。
-    :return: 违规列表。
+    :return: 告警列表。
     """
     if not location.relative.startswith("packages/akari-bot-cli/"):
         return []
@@ -643,7 +643,7 @@ def check_cli_sys_executable(location: Location, tree: ast.AST) -> list[Violatio
 def check_file(path: Path, workspace: Workspace) -> tuple[list[Violation], bool, int]:
     """检查单个文件。
 
-    :return: 由违规列表、文件是否解析成功，以及未通过公开接口的 core 深路径导入数量（仅作观察指标）组成的三元组。
+    :return: 由告警列表、文件是否解析成功，以及未通过公开接口的 core 深路径导入数量（仅作观察指标）组成的三元组。
     """
     location = locate(path, workspace)
     try:
@@ -669,7 +669,7 @@ def check_namespace_pollution(paths: list[Path], workspace: Workspace) -> list[V
 
     仅识别包源码根目录下的路径（`<dist>/src/akaribot` 或平铺布局的 `<dist>/akaribot`），避免将 `tests/fixtures` 下的同名目录误判定为命名空间污染。
 
-    由于违规在于文件存在，违规位置固定为第 1 行。
+    只要存在该文件即触发 B7，报错行号固定记在第 1 行。
     """
     found: list[Violation] = []
     for path in paths:
@@ -706,7 +706,7 @@ def check_adapter_entry_points(workspace: Workspace) -> list[Violation]:
 def check_files(files: list[Path], workspace: Workspace) -> tuple[list[Violation], int, int]:
     """检查全部文件。
 
-    :return: 由违规列表、因无法解析而跳过的文件数，以及 core 深路径导入数量（观察指标）组成的三元组。
+    :return: 由告警列表、因无法解析而跳过的文件数，以及 core 深路径导入数量（观察指标）组成的三元组。
     """
     violations: list[Violation] = []
     unparsed = 0
@@ -720,7 +720,7 @@ def check_files(files: list[Path], workspace: Workspace) -> tuple[list[Violation
 
 
 def load_baseline() -> set[str]:
-    """读取基准豁免键。"""
+    """读取历史告警清单。"""
     if not BASELINE_PATH.is_file():
         return set()
     keys: set[str] = set()
@@ -736,10 +736,10 @@ def diff_scope(base_ref: str) -> set[tuple[str, int]] | None:
 
     相比 `.agents/scripts/lint_comments.py` 的 `changed_lines`，此处额外收录未跟踪的新文件，以覆盖尚未提交的新模块源码。
 
-    B9 的违规位置位于 entry point 定义行，因此同步纳入 `pyproject.toml`。
+    B9 的报错位置位于 entry point 定义行，因此同步纳入 `pyproject.toml`。
 
-    :param base_ref: 比较基准，例如 `HEAD~1` 或提交 SHA。
-    :return: `(相对仓库根目录的 POSIX 路径, 行号)` 集合。git 调用失败时返回 `None`，调用方回退至全量检查。返回空集表示基准之后无改动。
+    :param base_ref: 对比起始提交，例如 `HEAD~1` 或提交 SHA。
+    :return: `(相对仓库根目录的 POSIX 路径, 行号)` 集合。git 调用失败时返回 `None`，调用方回退至全量检查。返回空集表示起始提交之后无改动。
     """
     try:
         result = subprocess.run(
@@ -806,20 +806,20 @@ def untracked_scope() -> set[tuple[str, int]]:
 
 
 def level_label(rule: str, violations: list[Violation]) -> str:
-    """获取规则的级别标签，返回静态级别或该规则违规项中实际出现的级别（B1 可能包含 2 种级别）。"""
+    """获取规则的级别标签，返回静态级别或该规则实际出现的级别（B1 可能同时包含 error 与 warn）。"""
     levels = sorted({violation.level for violation in violations if violation.rule == rule})
     return "/".join(levels) if levels else RULE_LEVELS[rule]
 
 
 def generate_baseline(violations: list[Violation]) -> None:
-    """将当前全部违规项写入基准文件。"""
+    """将当前全部告警写入历史告警清单。"""
     keys = sorted({v.key() for v in violations})
     counts = collections.Counter(key.split("\t")[1] for key in keys)
     header = [
-        "# 导入分层检查（.agents/scripts/lint_boundaries.py）的基准豁免清单。",
-        "# 每行一条，格式为 `<路径>\\t<规则编号>\\t<被导入的路径或名称>`，不包含行号，代码移动后豁免仍然有效。",
+        "# 导入分层检查（.agents/scripts/lint_boundaries.py）的历史告警清单。",
+        "# 每行一条，格式为 `<路径>\\t<规则编号>\\t<被导入的路径或名称>`，不包含行号，代码移动后条目仍然有效。",
         "# 每条记录由 .agents/scripts/lint_boundaries.py --generate-baseline 生成，随清理逐步减少。",
-        "# 生成时的违规总数："
+        "# 生成时的告警总数："
         + str(len(keys))
         + "（"
         + "，".join(f"{rule} {level_label(rule, violations)} {counts.get(rule, 0)}" for rule in RULE_LEVELS)
@@ -827,18 +827,18 @@ def generate_baseline(violations: list[Violation]) -> None:
         "",
     ]
     BASELINE_PATH.write_text("\n".join(header + keys) + "\n", encoding="utf-8")
-    print(f"基准已写入 {BASELINE_PATH.relative_to(PROJECT_ROOT)}，共 {len(keys)} 条。")
+    print(f"历史告警清单已写入 {BASELINE_PATH.relative_to(PROJECT_ROOT)}，共 {len(keys)} 条。")
 
 
 def main() -> int:
     """命令行主入口。
 
-    :return: 进程退出码。0 表示不存在基准外的 error 级违规项，1 表示存在 error 级违规项。
+    :return: 进程退出码。0 表示无新增 error 级告警，1 表示存在 error 级告警。
     """
     parser = argparse.ArgumentParser(description="导入分层检查")
-    parser.add_argument("--diff", metavar="BASE_REF", help="仅检查该基准之后新增或修改的行")
-    parser.add_argument("--generate-baseline", action="store_true", help="重建基准豁免文件")
-    parser.add_argument("--show-baseline", action="store_true", help="同时输出基准内的违规项")
+    parser.add_argument("--diff", metavar="BASE_REF", help="仅检查该提交之后新增或修改的行")
+    parser.add_argument("--generate-baseline", action="store_true", help="重建历史告警清单")
+    parser.add_argument("--show-baseline", action="store_true", help="同时输出历史告警清单中的条目")
     args = parser.parse_args()
 
     workspace = load_workspace()
@@ -881,14 +881,14 @@ def main() -> int:
 
     scope_note = f"，范围为 {args.diff} 之后新增或修改的行" if args.diff else ""
     unparsed_note = f"，跳过 {unparsed} 个无法解析的文件" if unparsed else ""
-    print(f"规则违规统计（本次检查/全量）：{detail}。")
+    print(f"各规则检查结果（本次/全量）：{detail}。")
     print(
         f"已检查 {len(files)} 个文件{scope_note}{unparsed_note}："
-        f"error {len(errors)}，warn {len(warns)}，基准豁免 {baselined}。"
+        f"error {len(errors)}，warn {len(warns)}，忽略已知项 {baselined}。"
     )
-    print(f"观察（不属于任何规则）：按 B8 标准，模块包与适配器包仍有 {deep_core} 处 core 深路径导入未通过公开接口。")
+    print(f"观察指标：按 B8 标准，模块包与适配器包仍有 {deep_core} 处 core 深路径导入未通过公开接口。")
     print(
-        "仅 error 级违规会导致检查失败。B1（针对第三方包）与 B8（公开接口尚未收录的符号）保留为 warn，既有违规项由基准豁免。"
+        "仅 error 级告警会导致检查失败。B1（针对第三方包）与 B8（公开接口尚未收录的符号）保留为 warn，历史告警默认忽略。"
     )
     return 1 if errors else 0
 

@@ -78,7 +78,7 @@ def _test_constant_under_tests_is_ignored():
 @func_case
 async def test_lint_versions(tester: Tester):
     """lint_versions 版本常量一致性测试。"""
-    await tester.test(_test_mismatched_constant_is_reported, "包内常量与包版本不一致时报告违规")
+    await tester.test(_test_mismatched_constant_is_reported, "包内常量与包版本不一致时报告错误")
     await tester.test(_test_matching_constant_passes, "包内常量与包版本一致时通过")
     await tester.test(_test_constant_under_tests_is_ignored, "忽略 tests 目录下的常量")
     return tester

@@ -223,6 +223,6 @@ async def test_queue_lifecycle(tester: Tester):
     await tester.test(_test_cancelled_fire_and_forget_task_is_deleted, "取消的免响应任务及时删除测试")
     await tester.test(_test_completed_task_is_deleted_after_response_consumption, "等待型结果读取后删除测试")
     await tester.test(_test_concurrent_consumers_claim_once, "并发接收节点仅认领 1 次任务")
-    await tester.test(_test_trigger_hook_result_is_not_overwritten, "trigger_hook 返回值不被覆盖测试")
+    await tester.test(_test_trigger_hook_result_is_not_overwritten, "保留 trigger_hook 原始返回值测试")
     await tester.test(_test_fire_and_forget_finish_only_deletes_claimed_task, "免响应完成仅删除已认领任务")
     return tester

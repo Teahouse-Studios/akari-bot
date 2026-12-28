@@ -1,19 +1,19 @@
 """版本检查，当包内源码有改动但未更新 `[project].version` 时判定失败。
 
-通过 `git diff --name-only <base>..<head>` 获取改动路径，识别受影响的成员包并对比提交前后的 `[project].version`。若包内源码有改动但未升级版本，则判定违规并返回退出码 1。
+通过 `git diff --name-only <base>..<head>` 获取改动路径，识别受影响的成员包并对比提交前后的 `[project].version`。若包内源码有改动但未升级版本，则判定检查失败并返回退出码 1。
 
 包内的 `tests/` 与缓存目录未打包进 wheel，改动这些目录默认无需升级版本。指定 `--strict` 时，包内任意文件改动均需要升级版本。
 
 `pyproject.toml` 的依赖与入口点会写入 wheel 元数据，因此修改该文件同样按源码改动处理。
 
-若 `base..head` 区间内有提交在末尾包含独立的 `Skip-Version` 提交尾注（trailer），则按声明范围豁免检查：
+若 `base..head` 区间内有提交在末尾包含独立的 `Skip-Version` 提交尾注（trailer），则按声明范围跳过检查：
 
-- `Skip-Version: true`：豁免全部成员。
-- `Skip-Version: <包名>[, <包名>]`：仅豁免列出的成员。
+- `Skip-Version: true`：跳过全部成员。
+- `Skip-Version: <包名>[, <包名>]`：仅跳过列出的成员。
 
-有效声明必须是在行首书写的独立整行，正文中提及该标记不视为豁免声明。
+有效声明必须作为提交信息最后一段中的独立整行书写。
 
-未提供基准或无法将基准解析为提交时，工具会跳过检查，输出提示信息后返回退出码 0。工具自身运行出错时返回退出码 2。
+未提供起始提交或无法将其解析为提交时，工具会跳过检查，输出提示信息后返回退出码 0。工具自身运行出错时返回退出码 2。
 
 成员清单按根目录 `pyproject.toml` 的 `[tool.uv.workspace].members` 展开，判定标准与 `.agents/scripts/lint_versions.py` 一致。
 
@@ -23,7 +23,7 @@
     uv run python .agents/scripts/check_versions.py --base <sha>              # PR base / push before
     uv run python .agents/scripts/check_versions.py --base <sha> --warn-only  # 仅输出报告并返回退出码 0
     uv run python .agents/scripts/check_versions.py --base <sha> --strict     # tests/ 改动也要求升级版本
-    uv run python .agents/scripts/check_versions.py                           # 无基准时跳过检查并提示，退出码为 0
+    uv run python .agents/scripts/check_versions.py                           # 无起始提交时跳过检查并提示，退出码为 0
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ ROOT_PYPROJECT = PROJECT_ROOT / "pyproject.toml"
 
 DEFAULT_SKIP_TRAILER = "Skip-Version"
 
-# tests/ 与缓存目录未打包进 wheel，改动这些目录默认无需升级版本，指定 --strict 时该豁免失效。
+# tests/ 与缓存目录未打包进 wheel，改动这些目录默认无需升级版本，指定 --strict 时同样检查。
 # pyproject.toml 的依赖与入口点会写入 wheel 元数据，因此修改该文件同样需要升级版本。
 NON_SHIPPED_SEGMENTS = {"tests", "__pycache__", ".pytest_cache"}
 
@@ -76,11 +76,11 @@ class Finding:
     """一个包的检查结论。
 
     :param name: 包名。
-    :param base_version: 基准提交中的版本，新增包或动态版本时为 None。
+    :param base_version: 起始提交中的版本，新增包或动态版本时为 None。
     :param head_version: 当前版本。动态版本时为 None。
     :param files: 触发结论的包内改动路径。
     :param conclusion: 结论文本。
-    :param is_violation: 是否为违规（用于确定退出码）。
+    :param is_violation: 是否未通过版本检查（用于确定退出码）。
     """
 
     name: str
@@ -175,14 +175,14 @@ def changed_files(base: str, head: str) -> list[str]:
 
 
 def skip_commits(base: str, head: str, trailer: str) -> list[tuple[str, str, tuple[str, ...]]]:
-    """返回区间内包含豁免 trailer 的提交。
+    """返回区间内带有 Skip-Version 标记的提交。
 
     仅识别位于行首的独立 trailer 行（`Token: 值` 或 `Token #值`），避免正文中提及该标记时误关闭整段区间的检查。取值含义参见 `parse_exemption`。
 
     :param base: 区间起点（不包含）。
     :param head: 区间终点（包含）。
     :param trailer: trailer 的 token，例如 `Skip-Version`。
-    :return: 由短 SHA、标题与该提交豁免的包名元组组成的三元组列表（空元组表示豁免全部）。
+    :return: 由短 SHA、标题与该提交跳过版本检查的包名元组组成的三元组列表（空元组表示跳过全部成员包）。
     """
     output = git_text(["log", "--format=%h%x1f%s%x1f%B%x1e", f"{base}..{head}"])
     hits: list[tuple[str, str, tuple[str, ...]]] = []
@@ -213,15 +213,15 @@ def trailer_block(message: str) -> list[str]:
 
 
 def parse_exemption(message: str, trailer: str) -> tuple[str, ...] | None:
-    """从提交信息的 trailer 段中解析豁免声明。
+    """从提交信息的尾注段解析 Skip-Version 标记。
 
-    填写 `Token: true` 时豁免全部成员，填写 `Token: <包名>[, <包名>]` 时仅豁免列出的成员。全局标记会豁免整个区间的全部成员，绑定至具体包可将豁免范围限定于目标成员。
+    填写 `Token: true` 时跳过全部成员包，填写 `Token: <包名>[, <包名>]` 时仅跳过列出的成员包。全局标记会跳过整个区间内所有成员包的版本检查，指定包名则仅对这些成员包生效。
 
     仅识别位于行首的独立整行（`Token: 值` 或 `Token #值`），避免正文或缩进内容中提及该字样时误关闭整段区间的检查。
 
     :param message: 提交信息全文。
     :param trailer: trailer 的 token。
-    :return: 豁免的包名元组，空元组表示全部，未包含该 trailer 时返回 `None`。
+    :return: 跳过版本检查的包名元组，空元组表示跳过全部，未找到标记时返回 `None`。
     :raises ConfigError: trailer 存在但取值为空。
     """
     pattern = re.compile(rf"{re.escape(trailer)}\s*[:#]\s*(.*)$", re.IGNORECASE)
@@ -285,9 +285,9 @@ def inspect_member(member: Member, files: list[str], base: str, strict: bool) ->
 
     :param member: 成员。
     :param files: 区间内该成员目录下的改动路径。
-    :param base: 基准提交 SHA。
+    :param base: 起始提交 SHA。
     :param strict: 为 True 时 tests/ 等非发布目录的改动也需要升级版本。
-    :return: 该成员的检查结论（新增包、动态版本与仅改动非发布目录时均返回非违规结论）。
+    :return: 该成员的检查结论（新增包、动态版本与仅改动非发布目录时均返回通过结论）。
     """
     sources = sorted(path for path in files if is_source_change(member, path, strict))
     if not sources:
@@ -306,7 +306,7 @@ def inspect_member(member: Member, files: list[str], base: str, strict: bool) ->
             base_version=None,
             head_version=member.version,
             files=sources,
-            conclusion="基准提交中无此包（新增成员），无需升级版本",
+            conclusion="起始提交中无此包（新增成员），无需升级版本",
         )
     if base_version is None or member.version is None:
         return Finding(
@@ -314,7 +314,7 @@ def inspect_member(member: Member, files: list[str], base: str, strict: bool) ->
             base_version=base_version,
             head_version=member.version,
             files=sources,
-            conclusion="基准提交或当前工作树的 version 为动态声明或缺失，无法对比，已跳过",
+            conclusion="起始提交或当前工作树的 version 为动态声明或缺失，无法对比，已跳过",
         )
 
     order = compare_versions(base_version, member.version)
@@ -339,7 +339,7 @@ def inspect_member(member: Member, files: list[str], base: str, strict: bool) ->
 
 def print_finding(finding: Finding) -> None:
     """输出指定包的检查结论及其修改文件列表。"""
-    level = "违规" if finding.is_violation else "通过"
+    level = "失败" if finding.is_violation else "通过"
     if finding.base_version is None:
         versions = f"{finding.head_version or '无版本'}"
     else:
@@ -363,18 +363,18 @@ def build_parser() -> argparse.ArgumentParser:
             "该检查仅针对成员包内的改动，会跳过根目录配置、工具与脚本目录及文档改动。\n"
             "tests/ 与缓存目录未打包进 wheel，改动这些目录默认无需升级版本。\n"
             "指定 --strict 时，包内任意文件改动均需要升级版本。\n"
-            "若提交信息末尾包含独立的 Skip-Version trailer，则按声明范围豁免检查。\n"
-            "取值为 true 时豁免全部成员，为逗号分隔的包名时仅豁免列出的成员。"
+            "若提交信息末尾包含独立的 Skip-Version trailer，则按声明范围跳过检查。\n"
+            "取值为 true 时跳过全部成员，为逗号分隔的包名时仅跳过列出的成员。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--base", metavar="REV", help="比较基准。省略时跳过检查，输出提示并返回退出码 0")
+    parser.add_argument("--base", metavar="REV", help="对比起始提交。省略时跳过检查，输出提示并返回退出码 0")
     parser.add_argument("--head", metavar="REV", default="HEAD", help="比较终点，默认为 HEAD")
     parser.add_argument(
         "--skip-trailer",
         metavar="TOKEN",
         default=DEFAULT_SKIP_TRAILER,
-        help="用于声明豁免的 trailer token，默认为 Skip-Version",
+        help="用于跳过版本检查的提交尾注名称，默认为 Skip-Version",
     )
     parser.add_argument("--strict", action="store_true", help="包内任意文件（包含 tests/）改动均需要升级版本")
     parser.add_argument(
@@ -388,7 +388,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     """命令行主入口。
 
-    :return: 进程退出码。0 表示通过、跳过或启用 --warn-only，1 表示存在违规项，2 表示工具运行出错。
+    :return: 进程退出码。0 表示通过、跳过或启用 --warn-only，1 表示存在待升级项，2 表示工具运行出错。
     """
     args = build_parser().parse_args()
 
@@ -412,7 +412,7 @@ def main() -> int:
     try:
         hits = skip_commits(base, resolved_head, args.skip_trailer)
     except ConfigError as error:
-        print(f"无法解析豁免 trailer：{error}", file=sys.stderr)
+        print(f"无法解析 Skip-Version 标记：{error}", file=sys.stderr)
         return 2
     except (subprocess.CalledProcessError, FileNotFoundError) as error:
         print(f"读取提交信息失败：{error}", file=sys.stderr)
@@ -424,19 +424,19 @@ def main() -> int:
     for sha, subject, names in hits:
         if not names:
             blanket = True
-            print(f"  {sha} {subject}：Skip-Version: true，豁免区间内全部成员")
+            print(f"  {sha} {subject}：Skip-Version: true，跳过该区间内全部成员包的版本检查")
             continue
         unknown = [name for name in names if name not in known]
         if unknown:
             print(f"提交 {sha} 的 {args.skip_trailer} 列出了不属于当前 workspace 的成员包：{unknown}", file=sys.stderr)
             return 2
         exempt.update(names)
-        print(f"  {sha} {subject}：豁免 {list(names)}")
+        print(f"  {sha} {subject}：跳过 {list(names)} 的版本检查")
     if blanket:
-        print(f"区间 {base}..{resolved_head} 内有提交声明豁免全部成员，已跳过版本检查（退出码 0）。")
+        print(f"区间 {base}..{resolved_head} 内有提交通过 Skip-Version 跳过全部成员包，已跳过版本检查（退出码 0）。")
         return 0
     if exempt:
-        print(f"区间 {base}..{resolved_head} 内声明豁免的成员包：{sorted(exempt)}")
+        print(f"区间 {base}..{resolved_head} 内按 Skip-Version 跳过版本检查的成员包：{sorted(exempt)}")
 
     try:
         paths = changed_files(base, resolved_head)
@@ -474,9 +474,9 @@ def main() -> int:
             print(f"    {path}")
 
     scope = f"区间 {base}..{resolved_head}"
-    exemption_note = f"，按 trailer 豁免 {skipped}" if skipped else ""
+    exemption_note = f"，按 Skip-Version 跳过 {skipped}" if skipped else ""
     print(
-        f"{scope} 改动涉及 {touched} 个成员：违规 {len(violations)}，"
+        f"{scope} 改动涉及 {touched} 个成员：待升级 {len(violations)}，"
         f"无需检查 {touched - len(findings) - skipped}，通过 {len(findings) - len(violations)}{exemption_note}。"
     )
     if violations:

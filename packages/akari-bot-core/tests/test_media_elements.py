@@ -1,4 +1,4 @@
-"""媒体元素读写与 media 工具错误语义单元测试。"""
+"""媒体元素读写与 media 工具错误处理单元测试。"""
 
 import base64
 import os
@@ -213,7 +213,7 @@ async def _test_download_image_blocks_private_ip_without_retry() -> bool:
 
 @func_case
 async def test_media_elements(tester: Tester):
-    """媒体元素与 media 工具的错误语义测试。"""
+    """媒体元素与 media 工具的错误处理测试。"""
     await tester.test(_test_image_element_missing_file_raises, "本地图片缺失时 ImageElement.get 抛出 FileNotFoundError")
     await tester.test(_test_image_element_get_image_accepts_png, "响应体为图片时下载并写入磁盘")
     await tester.test(_test_image_element_get_image_rejects_non_image, "响应体非图片时下载失败且不写入磁盘")

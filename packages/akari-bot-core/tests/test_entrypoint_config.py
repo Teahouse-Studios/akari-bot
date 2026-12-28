@@ -81,7 +81,7 @@ def _run(root: Path, *args: str) -> tuple[int, dict]:
 
 
 async def _test_comment_and_string_are_not_counted():
-    # 注释中的示例文本与字符串值中内嵌的同形文本均不构成占位项，仅当完整值等于标记时才计入统计。
+    # 仅当配置项完整值等于占位标记时才计入统计，跳过注释与字符串内嵌文本。
     with _instance() as root:
         (root / "config" / "config.toml").write_text(INSTANCE_CONFIG, encoding="utf-8")
         code, payload = _run(root)

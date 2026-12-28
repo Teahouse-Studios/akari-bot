@@ -192,7 +192,7 @@ def fetch_url(url: str, attempts: int = 6) -> bytes:
 
 
 def download_release_files(index_url: str, manifest_path: Path, output: Path) -> bool:
-    """从索引下载一批已发布产物，并按发行清单核验名称与 SHA256。
+    """从索引下载一批已发布产物，并按发行清单校验名称与 SHA256。
 
     TestPyPI 试运行时先验证远程文件与本次构建产物是否完全一致，确保后续安装验证的是同一批产物。
 
@@ -227,13 +227,13 @@ def download_release_files(index_url: str, manifest_path: Path, output: Path) ->
                 break
             (output / item["filename"]).write_bytes(contents)
         else:
-            print(f"[{name}] {len(files)} 个文件核验通过")
+            print(f"[{name}] {len(files)} 个文件校验通过")
     if failures:
-        print("索引产物核验失败：", file=sys.stderr)
+        print("索引产物校验失败：", file=sys.stderr)
         for line in failures:
             print(f"    {line}", file=sys.stderr)
         return False
-    print(f"索引产物核验通过：共 {len(dists)} 个包")
+    print(f"索引产物校验通过：共 {len(dists)} 个包")
     return True
 
 
@@ -601,7 +601,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="tools/build_local_index.py 生成的静态 PEP 503 索引地址，直接从该索引安装",
     )
-    parser.add_argument("--manifest", type=Path, help="批量发行清单路径，用于核验远程文件 SHA256（索引模式必填）")
+    parser.add_argument("--manifest", type=Path, help="批量发行清单路径，用于校验远程文件 SHA256（索引模式必填）")
     parser.add_argument("--download-dir", type=Path, default=Path("dist-indexed"), help="索引产物的下载目录")
     parser.add_argument(
         "--offline",
@@ -671,7 +671,7 @@ def main(argv: list[str] | None = None) -> int:
     failures: list[str] = []
     for name in selected:
         if name == CLI_COMBO:
-            # CLI 组合仅安装 CLI wheel，与发现阶段的检查脚本无关，采用独立的检查路径。
+            # CLI 组合仅安装 CLI wheel，采用独立的 CLI 专项检查。
             passed = check_cli_combo(offline=args.offline, source=wheel_source)
         elif name == "index":
             passed = check_index_combo(index_url, offline=args.offline)

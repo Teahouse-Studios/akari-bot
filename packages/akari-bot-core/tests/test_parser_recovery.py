@@ -141,5 +141,5 @@ async def _test_execution_format_error_does_not_retry():
 async def test_parser_recovery(tester: Tester):
     await tester.test(_test_template_recovery_executes_after_confirmation, "模板未匹配通过 Hook 确认后执行")
     await tester.test(_test_template_recovery_prompt_boundaries, "模板恢复与静默、拒绝、默认提示边界")
-    await tester.test(_test_execution_format_error_does_not_retry, "已执行命令的格式错误不进入恢复重试")
+    await tester.test(_test_execution_format_error_does_not_retry, "已执行命令出现格式错误时跳过恢复重试")
     return tester

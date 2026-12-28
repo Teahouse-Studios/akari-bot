@@ -302,7 +302,7 @@ async def test_module_available(tester: Tester):
     """cli.commands.module 可安装包列举测试"""
     _use_cli_locale()
     await tester.test(_test_workspace_mode_lists_local_members, "工作区模式列出工作区成员包")
-    await tester.test(_test_core_is_not_offered, "core 不作为可安装候选")
+    await tester.test(_test_core_is_not_offered, "可安装列表排除 core")
     await tester.test(_test_installed_state_is_marked, "区分已安装与可安装状态")
     await tester.test(_test_kind_and_search_filters, "按 --kind 与 --search 选项过滤结果")
     await tester.test(_test_json_payload_shape, "指定 --json 时输出完整结构字段")

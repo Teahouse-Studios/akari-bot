@@ -73,7 +73,7 @@ async def _choose(app, pilot, index: int) -> None:
 
 
 async def _test_page_offers_migrate_and_dry_run():
-    # 试运行复用最近一次预览或迁移的源目录，无可用源目录时禁用。页面本身不包含输入框。
+    # 试运行复用最近一次预览或迁移的源目录，无可用源目录时禁用。页面仅提供操作按钮。
     async def body(app, page, pilot, source):
         buttons = [child.id for child in page.query(compat.Button)]
         inputs = len(page.query(compat.Input))

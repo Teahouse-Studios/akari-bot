@@ -29,7 +29,7 @@ def _is_absolute_target(target: str) -> bool:
 
 def _resolve_sqlite_path(link: str) -> Path | None:
     # 默认连接为 sqlite://database/save.db 等相对路径，驱动默认按进程工作目录解析，
-    # 导致从实例外部启动时将数据库创建至调用目录。实例内的相对路径统一以 Paths 记录的实例根目录为基准，
+    # 导致从实例外部启动时将数据库创建至调用目录。实例内的相对路径统一按 Paths 记录的实例根目录解析，
     # 与 AKARI_INSTANCE_DIR 保持一致。
     parts = link.split("://", 1)
     if len(parts) < 2 or parts[0].split("+")[0] != "sqlite":

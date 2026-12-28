@@ -172,7 +172,7 @@ async def _run(remote: str, dist: str, *, timeout: float = RPC_TIMEOUT_SECONDS) 
     except InstanceUnreachable as exc:
         return Outcome(remote, dist, STATUS_NOT_RUNNING, None, t_core("entrypoint.rpc.error.not_running", error=exc))
     except RpcTimeoutError as exc:
-        # 超时表示结果未知，远端可能已完成状态修改，调用方不得视为未执行。
+        # 超时表示结果未知，远程节点可能已完成状态修改，此处返回超时状态交由调用方处理。
         return Outcome(
             remote,
             dist,

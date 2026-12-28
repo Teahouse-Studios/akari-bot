@@ -760,8 +760,8 @@ def _endpoint_from_value(value: Any) -> ListenEndpoint:
 
 
 def _guess_listen_fields(values: Mapping[str, Any]) -> tuple[str, ...]:
-    # 当前内置适配器的 manifest 均未声明 `listen_fields`，端口检查依赖此处推断。
-    # 推断规则匹配 `web_host` / `web_port` / `qq_host` 等字段名称，其余平台不受影响。
+    # 当前内置适配器的 manifest 均未声明 `listen_fields`，端口检查按字段名称匹配。
+    # 匹配规则覆盖 `web_host`、`web_port` 与 `qq_host` 等监听字段。
     names: list[str] = []
     for key in values:
         lowered = str(key).lower()

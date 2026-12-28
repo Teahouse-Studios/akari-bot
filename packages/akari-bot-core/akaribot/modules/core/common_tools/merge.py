@@ -30,7 +30,7 @@ from akaribot.modules.core.common_tools._union_merge import (
 from akaribot.modules.core.common_tools.bind import b
 
 # 迁移码与 `bind` 的绑定码分开存储，两者不可混用。
-# 迁移码用于将退役实例上的数据迁移至新实例，与常规跨平台绑定语义不同。
+# 迁移码用于将退役实例上的数据迁移至新实例，与常规跨平台绑定用途不同。
 _sender_merge_codes = ExpiringTempDict(exp=BIND_CODE_EXPIRED)
 _target_merge_codes = ExpiringTempDict(exp=BIND_CODE_EXPIRED)
 

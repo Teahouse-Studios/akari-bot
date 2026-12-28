@@ -251,7 +251,7 @@ def _test_json_restart_emits_single_json_object():
 
 
 async def _test_stop_refuses_without_record():
-    # 锁被持有但文件中无进程记录时不猜测进程号，直接提示“无法停止”。
+    # 锁被持有但文件中无进程记录时直接提示“无法停止”。
     with TemporaryDirectory(prefix="akari-life-") as raw:
         root = Path(raw) / "instance"
         bot = _fake_bot(Path(raw))

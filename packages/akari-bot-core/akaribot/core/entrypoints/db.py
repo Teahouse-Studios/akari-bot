@@ -119,7 +119,6 @@ async def _purge(package: str) -> dict:
     from tortoise import Tortoise
 
     from akaribot.core.database import close_db, init_db
-    from akaribot.core.database.legacy import has_table
     from akaribot.core.database.migration import MigrationContext
 
     tables = _owned_tables(package)
@@ -131,7 +130,7 @@ async def _purge(package: str) -> dict:
         dropped: list[str] = []
         missing: list[str] = []
         for table in tables:
-            if not await has_table(conn, table):
+            if not await context.has_table(table):
                 missing.append(table)
                 continue
             await context.execute(f"DROP TABLE IF EXISTS {context.quote(table)};")

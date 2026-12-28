@@ -104,7 +104,7 @@ class RenderError(Exception):
 def unresolved_placeholders(rendered: str) -> list[str]:
     """列出产物中尚未替换的占位符。
 
-    语法校验不足以发现遗漏替换。拼错的占位符若出现在字符串中，产物仍是有效的 Python 代码，会静默传递给模块作者，此处将其单独识别并报告。
+    拼错的占位符若出现在字符串字面量中，产物仍能通过语法校验并提供给模块作者。此处单独扫描并报告残留占位符。
 
     :param rendered: 渲染并还原后的文本。
     :return: 去重并排序后的占位符原文。

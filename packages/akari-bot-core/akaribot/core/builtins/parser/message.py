@@ -293,7 +293,7 @@ async def parser(msg: "Bot.MessageSession"):
             )
             if not skip_wait_tasks:
                 # 独占等待任务或回调会直接取走消息，允许并行分发的等待任务在完成后继续进入命令与正则匹配。
-                # 命令消息不参与并行等待，避免被误当作回答取走或与恢复后的命令争用执行锁。
+                # 仅普通消息会进入并行等待，避免命令被等待任务当作回答取走或争用执行锁。
                 if await SessionTaskManager.check(
                     msg,
                     allow_wait_fallthrough=True,
@@ -559,7 +559,7 @@ async def _execute_module(
             return
 
         none_templates = True
-        # 模块是否按模板匹配与当前会话的权限无关，受权限限制的命令同样视为模板命令。
+        # 统计命令模板时遍历该模块的全部命令（包含管理员与超级用户命令）。
         for func in module.command_list.get(
             msg.session_info.target_from,
             show_required_superuser=True,
@@ -671,7 +671,7 @@ def regex_module_enabled(
     base 模块注册的正则据此也能触发。
 
     权限判定置于启用判定之前。场景可能先启用模块，随后失去对应权限。
-    此时 ``enabled_modules`` 中仍残留该模块，仅拦截启用入口并不充分。
+    此时 ``enabled_modules`` 中仍残留该模块，因此必须在每次匹配前重新校验权限。
 
     :param module: 待判定的模块。
     :param module_name: 模块名称。

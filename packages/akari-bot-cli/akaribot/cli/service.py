@@ -390,7 +390,7 @@ class ServiceBackend:
             first = self._call([LAUNCHD_TOOL, "bootstrap", domain, str(path)])
             if first is not None and first.returncode == 0:
                 return True, i18n.t("cli.service.install.registered", tool=tool)
-            # 部分 macOS 版本的 launchctl 仅实现 load。bootstrap 失败时回退至 load，两者语义一致。
+            # 部分 macOS 版本的 launchctl 仅实现 load。bootstrap 失败时回退至 load，两者效果一致。
             second = self._call([LAUNCHD_TOOL, "load", "-w", str(path)])
             if second is not None and second.returncode == 0:
                 return True, i18n.t("cli.service.install.registered", tool=tool)
@@ -634,7 +634,7 @@ class Supervisor:
         self, entry: Any, watch: _Watch, controller: Any, now: float, events: list[SuperviseEvent], tally: _Tally
     ) -> None:
         # 本次服务启动后尚未观察到实例运行，按异常退出后的恢复流程处理。
-        # 仅当实例启用自动启动时才恢复启动，仅“上次处于运行状态”不构成自动启动条件。
+        # 仅当实例启用自动启动时才恢复启动。
         if not watch.seen_running and not watch.recovery_done:
             watch.recovery_done = True
             if not entry.autostart:

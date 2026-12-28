@@ -46,8 +46,8 @@ def collect() -> dict:
                     "modules": list(entry.manifest.provides_modules),
                     # 供兼容性诊断使用，缺少该项时调用方仅能显示“未声明”，与 manifest 实际内容不符。
                     "requires_core_api": entry.manifest.requires_core_api,
-                    # 供卸载清理使用，`owned_tables` 确定待删除的数据表，`config_table` 确定待删除的扁平配置文件。
-                    # 缺少这 2 项时 CLI 仅能依据 `provides_modules` 推断文件名，无法匹配当前的扁平布局。
+                    # 供卸载清理使用，`owned_tables` 用于指定待删除的数据表，`config_table` 用于指定扁平配置文件名。
+                    # CLI 直接读取这 2 项定位待清理的数据表与扁平配置文件。
                     "owned_tables": list(entry.manifest.owned_tables),
                     "config_table": entry.manifest.config_table or "",
                     "summary": _summary(entry.dist_name),

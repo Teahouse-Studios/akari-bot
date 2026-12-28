@@ -1,4 +1,4 @@
-"""按钮区的宽度适配、语义分组与动态重新排列测试。"""
+"""按钮区的宽度适配、按钮分组与动态重新排列测试。"""
 
 from akaribot.cli import i18n
 from akaribot.cli.tui import _compat as compat
@@ -234,7 +234,7 @@ async def test_tui_button_flow(tester: Tester):
     """cli.tui._compat 按钮区按宽度折行测试"""
     _use_cli_locale()
     await tester.test(_test_wide_screen_keeps_one_row, "宽屏幕终端下所有按钮排在 1 行")
-    await tester.test(_test_narrow_screen_breaks_at_group, "窄屏幕终端按语义分组折行")
+    await tester.test(_test_narrow_screen_breaks_at_group, "窄屏幕终端按按钮分组折行")
     await tester.test(_test_buttons_exist_before_first_layout, "挂载后即可按 id 获取按钮")
     await tester.test(_test_longer_label_repacks, "标签变长后重新排布且不超出边界")
     await tester.test(_test_mixed_labels_fit_after_resize, "长短标签在窄宽往返缩放时无越界或重叠")

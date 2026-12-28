@@ -305,7 +305,7 @@ async def _test_markdown_toggle_keeps_url_manager():
     # 停用 Markdown 仅应使呈现回退至跳转中转页。
     # 若连带停用 use_url_manager，未认证链接会失去标记，等同于取消保护。
     try:
-        # 平台能力集在导入阶段即确定，此处新建基准并模拟该开关，仅测试覆盖逻辑并与本机配置隔离。
+        # 平台能力集在导入阶段即确定，此处新建默认能力集并模拟该开关，仅测试覆盖逻辑并与本机配置隔离。
         session_info = _session(
             sender_union_info=SenderUnionInfo(union_id="USID|1", sender_data={"use_markdown": False})
         )

@@ -479,7 +479,7 @@ def _test_batch_verify_and_merge():
         "akari-bot-module-sample": {"version": "0.1.0", "files": expected["files"]},
         "akari-bot-module-absent": {"version": "0.1.0", "files": {"absent.whl": "0"}},
     }
-    # 批量核验跳过 404 项并保留部分上传的拒绝逻辑。
+    # 批量校验跳过 404 项并保留部分上传的拒绝逻辑。
     with patch.object(tool, "_download", side_effect=_fake_download):
         verified = tool._batch_verify(targets, expected_files=True, allow_missing=True, index_url=tool.DEFAULT_INDEX)
     bad_payload = json.loads(responses["https://pypi.org/pypi/akari-bot-module-sample/0.1.0/json"])
@@ -532,12 +532,12 @@ def _test_publish_order_places_s3_smtp_before_core():
 
 @func_case
 async def test_publish_registry(tester: Tester):
-    """发布产物核验、增量账本与渠道隔离测试。"""
+    """发布产物校验、增量账本与渠道隔离测试。"""
     for function, label in (
-        (_test_verified_artifacts_provide_metadata, "索引元数据取自哈希核验后的 wheel"),
+        (_test_verified_artifacts_provide_metadata, "索引元数据取自哈希校验后的 wheel"),
         (_test_partial_upload_is_rejected, "拒绝部分上传的产物写入发布账本"),
         (_test_corrupt_download_is_rejected, "下载文件哈希不符时拒绝发布记录"),
-        (_test_non_registry_distribution_is_recorded, "CLI 包可以核验并记录"),
+        (_test_non_registry_distribution_is_recorded, "CLI 包可以校验并记录"),
         (_test_neighbor_release_is_preserved, "增量发布保留其他包的记录"),
         (_test_old_version_and_changed_hash_are_rejected, "拒绝旧版本及同版本但哈希不同的记录覆盖账本"),
         (_test_same_release_is_idempotent, "同一发布记录重复合并具备幂等性"),
@@ -548,10 +548,10 @@ async def test_publish_registry(tester: Tester):
         (_test_missing_full_s3_smtp_delays_core_index, "core 的 s3 与 smtp 依赖齐备后才启用索引"),
         (_test_internal_distributions_match_workspace, "内部包清单覆盖全部成员且排除外部包"),
         (_test_metadata_authors_and_homepage_extracted, "从 wheel 元数据提取作者与主页地址"),
-        (_test_batch_verify_and_merge, "批量核验跳过 404 并单次合并全部发布记录"),
+        (_test_batch_verify_and_merge, "批量校验跳过 404 并单次合并全部发布记录"),
         (_test_publish_order_places_s3_smtp_before_core, "批量发布顺序将 s3 与 smtp 排在 core 之前"),
         (_test_dependency_version_mismatch_delays_module, "内部依赖版本满足后才提供模块"),
-        (_test_merge_uses_verified_record_without_network, "并发重试复用核验记录并合并当前账本"),
+        (_test_merge_uses_verified_record_without_network, "并发重试复用校验记录并合并当前账本"),
         (_test_unready_core_upgrade_keeps_available_version, "core 升级依赖未齐备时保留可安装版本"),
         (_test_failed_index_calculation_does_not_write_ledger, "索引计算失败时中止写入发布账本"),
         (_test_module_upgrade_keeps_installable_history, "模块升级依赖未齐备时保留可安装版本"),

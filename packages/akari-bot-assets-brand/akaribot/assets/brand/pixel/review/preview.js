@@ -372,10 +372,10 @@ async function handlePyodideExport(button, format) {
     if (format === 'png') {
       path = '/api/angles.png';
       direction = directions[angle];
-      filename = `akari_${direction}_${size}.png`;
+      filename = `akaribot_${direction}_${size}.png`;
     } else {
       path = `/api/animation.${format}`;
-      filename = `akari_${choice.name}_${size}${isRandom ? '_' + choice.seed : ''}.${format}`;
+      filename = `akaribot_${choice.name}_${size}${isRandom ? '_' + choice.seed : ''}.${format}`;
     }
     const blob = await backend.exportFile(path, size, choice, direction);
     triggerBlobDownload(blob, filename);
@@ -418,7 +418,7 @@ function updateOptions() {
   const isPyodide = backend?.kind === 'pyodide';
   if (motion) {
     const query = params(size, selection());
-    const filename = `akari_${clipSelect.value}_${size}${random ? '_' + seed : ''}`;
+    const filename = `akaribot_${clipSelect.value}_${size}${random ? '_' + seed : ''}`;
     for (const [button, format, label] of [
       [link, 'apng', 'APNG'],
       [webp, 'webp', 'WebP'],
@@ -432,7 +432,7 @@ function updateOptions() {
   } else {
     link.dataset.exportFormat = 'png';
     link.href = isPyodide ? '#export-png' : relativeUrl(`./api/angles.png?size=${size}&direction=${directions[angle]}`);
-    link.download = `akari_${directions[angle]}_${size}.png`;
+    link.download = `akaribot_${directions[angle]}_${size}.png`;
     link.removeAttribute('aria-label');
   }
 }

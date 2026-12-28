@@ -36,7 +36,7 @@ app = typer.Typer(
     no_args_is_help=False,
 )
 
-# 与 bot.py 首次运行生成的结构一致，顶层键不属于任何配置模板，因此必须直接写入。
+# 与 bot.py 首次运行生成的结构一致。顶层配置键不在各配置模板中，需要在此直接写入。
 # 花括号在 str.format 中需要双写，写入磁盘后还原为 {I18N:...} 并由 core 按所选语言翻译。
 CONFIG_HEADER = (
     "# {{I18N:config.header.line.1}}\n"

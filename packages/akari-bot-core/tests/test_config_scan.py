@@ -335,7 +335,7 @@ def _test_legacy_slower_schedule_migrates_to_multiplier():
                 sys.executable,
                 "-c",
                 (
-                    # 迁移后的 3 秒提示停顿不属于持久化行为。仅在隔离进程中跳过。
+                    # 隔离进程中跳过迁移后的 3 秒提示停顿，仅验证配置持久化结果。
                     "from unittest.mock import patch\n"
                     "from akaribot.core.builtins.config.bootstrap import bootstrap_config\n"
                     "with patch('time.sleep'):\n"
@@ -376,7 +376,7 @@ def _test_legacy_allow_reload_base_is_removed():
                 sys.executable,
                 "-c",
                 (
-                    # 迁移后的 3 秒提示停顿不属于持久化行为。仅在隔离进程中跳过。
+                    # 隔离进程中跳过迁移后的 3 秒提示停顿，仅验证配置持久化结果。
                     "from unittest.mock import patch\n"
                     "from akaribot.core.builtins.config.bootstrap import bootstrap_config\n"
                     "with patch('time.sleep'):\n"

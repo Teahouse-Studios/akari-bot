@@ -1,7 +1,7 @@
 """SQLite 连接按实例根目录解析的单元测试。
 
 默认连接为相对路径 `sqlite://database/save.db`，SQLite 驱动按进程当前工作目录解析。
-从实例根目录之外启动入口时，连接必须以实例根目录为基准解析，避免数据库创建在调用目录。
+从实例根目录之外启动入口时，连接必须相对实例根目录解析，避免数据库创建在调用目录。
 
 该文件校验连接解析规则，并在工作目录位于实例根目录之外的子进程中验证实际行为。
 """
@@ -100,8 +100,8 @@ def _test_entrypoint_keeps_artifacts_inside_instance():
 @func_case
 async def test_database_link_anchoring(tester: Tester):
     """SQLite 连接路径按实例根目录解析测试。"""
-    await tester.test(_test_relative_sqlite_is_anchored_to_instance, "相对数据库连接以实例根目录为基准解析")
-    await tester.test(_test_relative_subdirectory_is_anchored_to_instance, "相对子目录连接以实例根目录为基准解析")
+    await tester.test(_test_relative_sqlite_is_anchored_to_instance, "相对路径数据库连接按实例根目录解析")
+    await tester.test(_test_relative_subdirectory_is_anchored_to_instance, "子目录相对路径连接按实例根目录解析")
     await tester.test(_test_absolute_and_memory_links_are_untouched, "绝对路径与内存数据库保持原样")
     await tester.test(_test_windows_drive_path_is_not_anchored, "Windows 盘符路径保持原样")
     await tester.test(_test_non_sqlite_links_are_untouched, "非 SQLite 数据库连接保持原样")

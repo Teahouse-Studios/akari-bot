@@ -220,7 +220,7 @@
     "message.yes": "是",
     "parser.admin.permission.denied.command": "此命令仅限该{TERM:target}的管理员使用，请联系管理员执行此命令。",
     "parser.admin.permission.denied.module": "“${module}”模块下的命令仅限该{TERM:target}的管理员使用，请联系管理员执行此命令。",
-    "parser.command.fixup.confirm": "你是否想要输入“${command}”？\n（仅提供命令语法修正，不保证预期结果）",
+    "parser.command.fixup.confirm": "你是否想要输入“${command}”？\n（仅修正命令语法，请确认后再执行）",
     "parser.regex.message_too_long": "消息过长，是否继续解析消息？",
     "parser.command.invalid.module": "此模块不存在。\n使用“${cmd}”查看帮助。",
     "parser.command.invalid.syntax": "语法错误。\n使用“${cmd}”查看帮助。",

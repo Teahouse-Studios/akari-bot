@@ -2306,7 +2306,7 @@ class TuiApp(compat.FatalAppBase):
                 yield float_dock
 
     def _nav_items(self) -> list[compat.ListItem]:
-        # 分组标题支持高亮，选中时仅折叠或展开对应分组，保持当前页面不变。
+        # 分组标题支持高亮，选中时仅折叠或展开对应分组。
         items: list[compat.ListItem] = []
         for position, (kind, value) in enumerate(NAV_PLAN):
             if kind == "group":
@@ -2765,7 +2765,7 @@ class TuiApp(compat.FatalAppBase):
         # 先移除高亮焦点再禁用条目，避免高亮停留在隐藏的页面条目上。
         nav.index = header
         nav.children[header].query_one(compat.Label).update(_group_label(group_key, collapsed))
-        # 禁用的条目会被方向键跳过，仅隐藏不足以阻止高亮焦点移至其上。
+        # 仅隐藏条目时方向键仍会选中该项，同时禁用后方向键才会自动跳过。
         for member in _group_members(header):
             item = nav.children[member]
             item.display = not collapsed

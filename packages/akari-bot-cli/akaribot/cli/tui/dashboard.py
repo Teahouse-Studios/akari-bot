@@ -1243,7 +1243,7 @@ class DashboardPage(compat.StatusLogMixin, compat.Vertical):
     def refresh_instances(self, *, polling: bool = False) -> None:
         """重新读取本机实例清单并重绘。
 
-        :param polling: 周期轮询仅刷新显示，保持待确认状态不变。
+        :param polling: 为 ``True`` 时按周期轮询执行，仅刷新显示并保留待确认状态。
         """
         try:
             rows = tuple(self.instances.list_instances())
@@ -2126,7 +2126,7 @@ class DashboardPage(compat.StatusLogMixin, compat.Vertical):
     @compat.on(compat.ListView.Highlighted, "#instance-list")
     def _on_instance_highlighted(self, event: compat.ListView.Highlighted) -> None:
         if compat.highlighted_index(event.list_view) is None:
-            # 重建列表时 clear() 会清空高亮状态，此处并非主动选择操作，保持当前状态不变。
+            # 重建列表时 clear() 会清空高亮，属于内部重绘事件，直接跳过。
             return
         # 重建列表也会触发高亮事件，必须比较目标以排除显示刷新。
         key = self._highlight_key(self.selected_instance())

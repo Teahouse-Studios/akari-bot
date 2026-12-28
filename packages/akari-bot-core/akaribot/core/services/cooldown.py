@@ -53,8 +53,8 @@ class CoolDown:
         self.msg = msg
         self.delay = delay
         self.whole_target = whole_target
-        # 场景维度按消息通道划分，因为仅共享 Union 而通道编号不同的场景属于不同的现实场景，
-        # 需要各自维护冷却。个人维度仅按 Union 划分，同一发送者更换平台账号仍受同一份冷却约束。
+        # 场景冷却按消息通道划分，因为仅共享 Union 而通道编号不同的场景属于不同的现实场景，
+        # 需要各自维护冷却。个人冷却仅按 Union 划分，同一发送者更换平台账号仍受同一份冷却约束。
         self.channel_key = self.msg.session_info.channel_key
         self.sender_union_id = self.msg.session_info.sender_union_id
 

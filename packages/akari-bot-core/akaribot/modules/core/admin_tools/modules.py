@@ -117,8 +117,7 @@ async def config_modules(msg: Bot.MessageSession):
                 try:
                     bot_state = await msg.check_bot_state()
                 except Exception:
-                    # RPC 与网络故障不可视为机器人无权限。
-                    # 仅当平台明确返回 False 时才阻止启用，查询失败时按能力声明处理。
+                    # 仅当平台明确返回 False 时才阻止启用，RPC 或网络故障时按能力声明继续处理。
                     Logger.exception(
                         f"Failed to check bot state before enabling modules in {msg.session_info.target_id}: "
                     )

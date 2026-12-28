@@ -90,7 +90,7 @@ def _test_every_call_passes_cmd():
 
 
 def _test_indirect_keys_have_provider():
-    # 豁免清单会掩盖真实遗漏的传入参数，因此要求对应的参数补充代码持续有效。
+    # 例外清单会掩盖真实遗漏的传入参数，因此要求对应的参数补充代码持续有效。
     # 若文件无法读取或 `issue_code()` 未构造 `ActionText`，则记录错误日志并判定校验失败。
     try:
         with (REPO_ROOT / INDIRECT_PROVIDER).open(encoding="utf-8") as f:
@@ -101,7 +101,7 @@ def _test_indirect_keys_have_provider():
     if "cmd=ActionText(" not in provider:
         Logger.error(f"{INDIRECT_PROVIDER} no longer builds cmd=ActionText(); the whitelist would mask real omissions")
         return False
-    # 豁免清单中的键必须在源码中存在实际引用，避免残留已失效的豁免条目。
+    # 例外清单中的键必须在源码中存在实际引用，避免残留已失效的条目。
     sources = _collect_sources()
     for key in KNOWN_INDIRECT_KEYS:
         if not any(f'"{key}"' in source for source in sources.values()):

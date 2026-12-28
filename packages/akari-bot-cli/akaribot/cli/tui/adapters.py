@@ -511,7 +511,7 @@ def _lease_expired(value: Any, now: float) -> bool | None:
 
 
 def _peer_aliases(entry: Mapping[str, Any], peer_id: str) -> tuple[str, set[str]]:
-    # 平台显示名称可能与默认实例的 client_name 相同，禁止用作其他实例的状态别名。
+    # 平台显示名称可能与默认实例的 client_name 重名，此处仅收集实例自身标识作为状态别名。
     primary = as_text(pick(entry, "client_name")) or as_text(pick(entry, "service")) or peer_id
     aliases = {primary, as_text(pick(entry, "service")), as_text(pick(entry, "client_name"))}
     metadata = pick(entry, "metadata", default={})
@@ -902,7 +902,7 @@ class AdaptersPage(compat.StatusLogMixin, compat.Vertical):
     """适配器页面。
 
     :param source: 数据源，默认为 :class:`SubprocessAdapterSource`。
-    :param cache_ttl: 缓存有效期秒数。enable 切换成功后立即失效，与有效期无关。
+    :param cache_ttl: 缓存有效期秒数。enable 切换成功后立即清除缓存。
     """
 
     can_focus = True
@@ -1602,7 +1602,7 @@ class AdaptersPage(compat.StatusLogMixin, compat.Vertical):
         self._set_status(message)
 
     def _installed_platforms(self) -> tuple[str, ...]:
-        # 可安装清单依赖软件源，读取失败时仍以 core 清单为基准列出已安装平台。
+        # 可安装清单依赖软件源，读取失败时仍按 core 清单列出已安装平台。
         installed = {record.platform for record in self._snapshot.instances if record.installed}
         return tuple(sorted(installed | set(self._snapshot.installed_platforms)))
 

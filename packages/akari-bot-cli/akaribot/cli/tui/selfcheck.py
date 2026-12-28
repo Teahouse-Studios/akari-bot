@@ -18,7 +18,7 @@ LEVEL_WARN = "warn"
 LEVEL_SKIP = "skip"
 LEVEL_FAIL = "fail"
 
-# 未执行的检查不能视为通过，因此与失败项一并返回非零退出码。
+# 检查未执行或失败时，自检均判定为失败并返回非零退出码。
 BLOCKING_LEVELS = (LEVEL_SKIP, LEVEL_FAIL)
 
 DASHBOARD_PAGE = "dashboard"

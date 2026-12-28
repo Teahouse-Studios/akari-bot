@@ -7,16 +7,16 @@ from pixel_actor.terminal import ansi_preview
 
 class _MemoryLibrary:
     def __init__(self, size: int):
-        from characters.akari import akari
-        from characters.akari.scenes import SCENES
+        from characters.akaribot import akaribot
+        from characters.akaribot.scenes import SCENES
         from pixel_actor.export import Clip, Sample, pack_library
         from pixel_actor.layout import layout
         from pixel_actor.render import Renderer
 
         layout(size)
         pose, duration, _ = next(SCENES["idle"].poses())
-        clip = Clip((Sample(Renderer(akari).render(pose, size), duration),), loop=True)
-        data, _, indices = pack_library(akari, {"idle": clip}, indexed=True)
+        clip = Clip((Sample(Renderer(akaribot).render(pose, size), duration),), loop=True)
+        data, _, indices = pack_library(akaribot, {"idle": clip}, indexed=True)
         self.size = data["size"]
         self.palette = tuple(bytes.fromhex(value) for value in data["palette"])
         self.clips = data["clips"]

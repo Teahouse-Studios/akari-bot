@@ -194,7 +194,7 @@ async def test_cli_module_purge(tester: Tester):
     _use_cli_locale()
     await tester.test(_test_flat_config_path_is_resolved_by_config_table, "按 config_table 定位扁平配置")
     await tester.test(_test_adapter_instance_tables_are_matched_by_prefix, "适配器实例表按前缀匹配")
-    await tester.test(_test_missing_config_table_deletes_nothing, "缺少 config_table 时不猜测配置文件名")
+    await tester.test(_test_missing_config_table_deletes_nothing, "缺少 config_table 时保留配置文件")
     await tester.test(_test_instance_config_is_kept_without_confirmation, "未确认时保留实例配置")
     await tester.test(_test_instance_config_is_removed_when_confirmed, "确认后删除实例配置")
     await tester.test(_test_table_purge_failure_is_reported_and_not_swallowed, "数据表清理失败时返回 False")

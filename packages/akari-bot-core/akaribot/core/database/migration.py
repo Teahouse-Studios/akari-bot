@@ -76,6 +76,11 @@ class MigrationContext:
         """
         return f'"{ident}"' if self.db_type == "sqlite" else f"`{ident}`"
 
+    @property
+    def placeholder(self) -> str:
+        """返回当前方言的位置参数占位符。"""
+        return "?" if self.db_type == "sqlite" else "%s"
+
     async def execute(self, sql: str, params: list | None = None) -> None:
         """
         执行一条语句。
@@ -275,6 +280,51 @@ class MigrationContext:
 
         await self.execute_script(get_schema_sql(self.conn, safe=True))
 
+    async def backfill_union_binds(self, scope: str, table: str) -> None:
+        """为指定表中的 ``union_id`` 补充缺少的 Union 映射记录。
+
+        使用原生 SQL 按映射表的实际列写入，避免依赖当前 ORM 模型结构。
+
+        :param scope: Union 作用域，仅接受 ``"sender"`` 或 ``"target"``。
+        :param table: 包含 ``union_id`` 列的来源数据表名。
+        :raises MigrationError: ``scope`` 不是受支持的作用域。
+        """
+        if scope == "sender":
+            bind_table, id_col = "sender_union_bind", "sender_id"
+        elif scope == "target":
+            bind_table, id_col = "target_union_bind", "target_id"
+        else:
+            raise MigrationError(f"Unsupported union scope {scope!r}.")
+        if not await self.has_table(table) or not await self.has_column(table, "union_id"):
+            return
+        if not await self.has_table(bind_table):
+            return
+
+        union_id_q = self.quote("union_id")
+        id_col_q = self.quote(id_col)
+        bind_table_q = self.quote(bind_table)
+        source_table_q = self.quote(table)
+        columns = [id_col, "union_id", "bound_at"]
+        values = [f"s.{union_id_q}", f"s.{union_id_q}", "CURRENT_TIMESTAMP"]
+        if scope == "target":
+            if await self.has_column(bind_table, "channel_id"):
+                columns.append("channel_id")
+                values.append("1")
+            if await self.has_column(bind_table, "push_priority"):
+                columns.append("push_priority")
+                values.append("0")
+        cols_sql = ", ".join(self.quote(col) for col in columns)
+        select_sql = ", ".join(values)
+        await self.execute(
+            f"INSERT INTO {bind_table_q} ({cols_sql}) "
+            f"SELECT DISTINCT {select_sql} "
+            f"FROM {source_table_q} AS s "
+            f"WHERE s.{union_id_q} IS NOT NULL "
+            f"AND NOT EXISTS ("
+            f"SELECT 1 FROM {bind_table_q} AS b WHERE b.{id_col_q} = s.{union_id_q}"
+            f");"
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class MigrationModule:
@@ -463,6 +513,23 @@ class MigrationRunner:
         return [CORE_PACKAGE] + sorted(name for name in discovered if name != CORE_PACKAGE)
 
     @classmethod
+    async def _drop_indexes_on_missing_columns(cls) -> int:
+        # SQLite 修改任意表结构时会重新解析整个数据库 DDL，缺失列上的索引会阻断后续 ALTER TABLE。
+        conn = Tortoise.get_connection("default")
+        ctx = MigrationContext(conn)
+        if ctx.db_type != "sqlite":
+            return 0
+        indexes = await ctx.fetch_all("SELECT name FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL;")
+        dropped = 0
+        for index in indexes:
+            columns = await ctx.fetch_all(f"PRAGMA index_info({ctx.quote(index['name'])});")
+            if any(column["name"] is None for column in columns):
+                Logger.warning(f"Dropping index {index['name']} which references missing columns.")
+                await ctx.execute(f"DROP INDEX IF EXISTS {ctx.quote(index['name'])};")
+                dropped += 1
+        return dropped
+
+    @classmethod
     async def upgrade(cls, package: str | None = None) -> list[tuple[str, str]]:
         """
         执行待应用的 revision。
@@ -473,14 +540,22 @@ class MigrationRunner:
         discovered = await cls.discover()
         applied = await cls._applied()
         cls._warn_checksum_drift(discovered, applied)
+        pending_modules = [
+            migration
+            for name in cls._order(discovered, package)
+            for migration in discovered[name]
+            if (name, migration.revision) not in applied
+        ]
+        if not pending_modules:
+            return []
+        dropped = await cls._drop_indexes_on_missing_columns()
         results: list[tuple[str, str]] = []
-        for name in cls._order(discovered, package):
-            for migration in discovered[name]:
-                if (name, migration.revision) in applied:
-                    continue
-                await cls._apply(migration)
-                applied[(name, migration.revision)] = migration.checksum
-                results.append((name, migration.revision))
+        for migration in pending_modules:
+            await cls._apply(migration)
+            applied[(migration.package, migration.revision)] = migration.checksum
+            results.append((migration.package, migration.revision))
+        if dropped > 0:
+            await MigrationContext(Tortoise.get_connection("default")).generate_schemas()
         return results
 
     @classmethod

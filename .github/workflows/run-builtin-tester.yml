@@ -79,13 +79,13 @@ jobs:
           uv run python .agents/scripts/lint_versions.py
 
       - name: Report version bumps
-        # 版本号属于发布元数据而非行为正确性，tester 的结论应仅取决于代码与测试。
-        # 通过 --warn-only 仅输出报告并返回退出码 0，同时保留脚本自身异常的失败语义。
+        # tester 仅依据代码与测试得出结论，版本号检查作为发布元数据提醒独立输出。
+        # 通过 --warn-only 仅输出报告并返回退出码 0，同时保留脚本自身异常的非零退出行为。
         shell: bash
         run: |
           # 包内有源码改动但未更新 version 时会发出提示。
-          # 提交信息最后一段包含独立的 Skip-Version 尾注时按声明范围豁免（true 表示全部成员，逗号分隔时仅豁免列出的成员）。
-          # 正文中附带提及该标记不视作豁免声明，避免解释功能时意外关闭整个提交范围的检查。
+          # 提交信息最后一段包含独立的 Skip-Version 尾注时按声明范围跳过检查（true 表示全部成员，逗号分隔时仅跳过列出的成员）。
+          # 仅提交信息最后一段中行首独立成行的标记会生效，防止正文提及该标记时意外关闭检查。
           BASE=""
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASE="${{ github.event.pull_request.base.sha }}"
@@ -101,8 +101,8 @@ jobs:
       - name: Lint with Ruff
         shell: bash
         run: |
-          # 静态检查覆盖整个仓库，格式化则仅检查本次改动的文件。历史文件是否已格式化与当前改动无关，
-          # 避免阻断无关提交（否则任何人的推送都会因他人的旧文件而检查失败）。
+          # 静态检查覆盖整个仓库，格式化检查仅覆盖本次改动的文件，
+          # 以免既有未格式化文件阻断本次提交。
           BASE=""
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             BASE="${{ github.event.pull_request.base.sha }}"
@@ -193,7 +193,7 @@ jobs:
             echo "该分片未选中任何测试文件。" >&2
             exit 1
           fi
-          # runner 发现任何失败即以非 0 退出码退出，其中包含基准中记录的既有失败。
+          # runner 发现任何失败即以非 0 退出码退出，其中包含已知失败清单中的条目。
           # 因此该步骤仅记录退出码，最终判定由 report job 按名称对比失败清单得出。
           set +e
           uv run python tester.py "${FILES[@]}"
@@ -294,7 +294,7 @@ jobs:
       - name: Check failure set against baseline
         shell: bash
         run: |
-          # 各分片分别生成 JUnit 报告，合并后与同一份基准对比，调整分片数量时无需更新基准。
+          # 各分片分别生成 JUnit 报告，合并后再与同一份已知失败清单核对，调整分片数量时无需改动清单。
           python3 .agents/scripts/check_test_baseline.py \
             --junit reports/junit-normal-*.xml --baseline .agents/scripts/test_baseline.txt
 
@@ -303,7 +303,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          # 只读挂载下可能出现与写入磁盘相关的额外失败，因此单独维护 1 份基准清单。
+          # 只读挂载下可能出现与写入磁盘相关的额外失败，因此单独维护 1 份已知失败清单。
           # 2 轮测试均按名称对比失败清单，且 2 份清单均仅允许减少。
           python3 .agents/scripts/check_test_baseline.py \
             --junit reports/junit-readonly-*.xml --baseline .agents/scripts/test_baseline_readonly.txt

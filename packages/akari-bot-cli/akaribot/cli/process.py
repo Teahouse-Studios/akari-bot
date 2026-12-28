@@ -86,7 +86,7 @@ class LockRecord:
 def pid_alive(pid: int) -> bool:
     """进程是否仍存在。
 
-    Windows 通过进程查询探测，避免使用具有终止语义的 ``os.kill``。
+    Windows 通过进程查询探测，避免调用会终止进程的 ``os.kill``。
 
     :param pid: 进程号。
     :return: 进程是否存活。

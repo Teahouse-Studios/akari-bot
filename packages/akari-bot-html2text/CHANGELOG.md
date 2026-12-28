@@ -1,6 +1,6 @@
 # 变更记录
 
-该包是 `html2text` 的 AkariBot 维护分支，基于上游 `html2text` 2020.1.16 版本，包内 `__version__` 同为 `(2020, 1, 16)`。以下按类别记录相对该基准版本的改动。
+该包是 `html2text` 的 AkariBot 维护分支，基于上游 `html2text` 2020.1.16 版本，包内 `__version__` 同为 `(2020, 1, 16)`。以下按类别记录相对该原始版本的改动。
 
 ## 0.1.0
 
@@ -22,7 +22,7 @@
 
 - 移除了 `__init__.py` 中的 6 处与 `utils.py` 中的 3 处 `assert ... is not None` 检查。正常输入下输出一致，遇到异常输入时抛出 `TypeError` 或 `AttributeError` 而非 `AssertionError`。
 - `typing.py` 中 `OutCallback.__call__` 的方法体为 `raise NotImplementedError`（上游为 `...`），仅用于类型标注。
-- `utils.py` 中字体判断写作 `font_family in ("courier new", "consolas")`，与上游的逐项相等判断语义等价。
+- `utils.py` 中字体判断写作 `font_family in ("courier new", "consolas")`，与上游的逐项相等判断效果一致。
 
 ### 格式与代码风格
 

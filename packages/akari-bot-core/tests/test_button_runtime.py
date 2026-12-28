@@ -142,7 +142,7 @@ async def test_button_runtime(tester: Tester):
     """core.services.button_runtime 按钮运行时测试。"""
     await tester.test(_test_token_is_short_and_namespaced, "按钮 token 长度与命名空间")
     await tester.test(_test_callback_id_is_restored, "callback ID 拆分与恢复")
-    await tester.test(_test_callback_reply_id_is_bound_semantically, "callback 虚拟回复 ID 语义绑定")
+    await tester.test(_test_callback_reply_id_is_bound_semantically, "回调虚拟回复 ID 绑定至 reply_id 字段")
     await tester.test(_test_existing_button_reply_id_is_preserved, "保留按钮明确指定的回复 ID")
     await tester.test(_test_forbidden_does_not_consume, "无权限点击不核销按钮")
     await tester.test(_test_public_button_accepts_other_sender, "公开按钮允许其他发送者点击")

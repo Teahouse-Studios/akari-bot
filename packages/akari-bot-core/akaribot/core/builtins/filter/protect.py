@@ -11,7 +11,7 @@ def get_protected_intervals(content: str) -> list[tuple[int, int]]:
 
     protected.extend(spans_at_code(content))
 
-    # KE 码仅豁免结构和 key，value 参与过滤。
+    # KE 码仅跳过结构与 key 的过滤，value 正常参与过滤。
     for match in KE_CODE_PATTERN.finditer(content):
         start = match.start()
         end = match.end()

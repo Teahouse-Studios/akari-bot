@@ -7,7 +7,7 @@ tab_label: 进阶
 
 # 开发流程（进阶）
 
-本文说明并发测试、测试基准核对、提交前质量检查、分支规范、提交规范与文档构建工具链。环境准备与风格规范参见[开发流程（基础）](development-workflow.md)。
+本文说明并发测试、已知失败清单核对、提交前质量检查、分支规范、提交规范与文档构建工具链。环境准备与风格规范参见[开发流程（基础）](development-workflow.md)。
 
 ## 并发测试
 
@@ -18,7 +18,7 @@ tab_label: 进阶
 - **环境隔离**：每个工作进程均独立隔离实例、配置、缓存与覆盖率目录。
 - **报告汇总**：全部进程结束后，主进程按原始收集顺序汇总标准 `junit.xml`。
 
-## 测试基准核对
+## 核对已知失败清单
 
 全量测试完成后，失败用例清单必须与 `.agents/scripts/test_baseline.txt` 按名称一一对应。可以使用以下命令校验：
 
@@ -26,7 +26,7 @@ tab_label: 进阶
 .venv/bin/python .agents/scripts/check_test_baseline.py --junit junit.xml --baseline .agents/scripts/test_baseline.txt
 ```
 
-只读测试使用 `.agents/scripts/test_baseline_readonly.txt`，需要更新基准时通过 `--update` 参数重新生成。
+只读测试使用 `.agents/scripts/test_baseline_readonly.txt`，需要更新已知失败清单时通过 `--update` 参数重新生成。
 
 ## 质量检查
 
@@ -54,7 +54,7 @@ tab_label: 进阶
 
 - 提交信息使用英文书面语，正文附带实际运行的测试结果、失败用例对比或检查输出。
 - 移动文件必须使用 `git mv`。 <DocHint label="兼容入口拆分" kind="tip" text="当根目录保留同名兼容入口导致 git 无法识别重命名时，请拆分为 2 次提交，先仅移动文件，再修改内容。" />
-- 修改成员包源码时，必须递增该包 `pyproject.toml` 中的 `version`。 <DocHint label="豁免尾注" kind="rule" text="无需递增版本号时，在提交末尾添加 `Skip-Version: true` 或 `Skip-Version: <包名>`。" />
+- 修改成员包源码时，必须递增该包 `pyproject.toml` 中的 `version`。 <DocHint label="跳过版本检查" kind="rule" text="无需递增版本号时，在提交末尾添加 `Skip-Version: true` 或 `Skip-Version: <包名>`。" />
 
 ## 文档构建工具链
 

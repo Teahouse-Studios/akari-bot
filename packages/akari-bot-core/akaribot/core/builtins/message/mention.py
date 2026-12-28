@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterator
 from attrs import define
 
 # AT 码格式为 <AT:client|userid> / <@:client|userid>，中间可包含额外字段。
-# 中间字段为惰性匹配，同行多个 AT 码会合并为一次并使用最后一个 ID，此语义必须保持。
+# 中间字段为惰性匹配，同行多个 AT 码会合并为 1 次并使用最后一个 ID，必须保持该行为。
 _AT_CODE_PATTERN = re.compile(r"<(?:AT|@):([^\|]+)\|(?:.*?\|)?([^\|>]+)>")
 
 # 受保护区间专用，禁止跨标签覆盖中间文本，确保相邻 AT 码之间的正文正常参与过滤。

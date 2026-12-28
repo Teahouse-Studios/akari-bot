@@ -1200,7 +1200,7 @@ async def test_tui_modules_details_and_layout(tester: Tester):
         await tester.test(_test_load_cell_counts_loaded_modules, "列表按模块数量展示加载状态")
         await tester.test(_test_toggle_load_loads_when_partly_unloaded, "存在未加载模块时按 e 键加载整包")
         await tester.test(_test_toggle_load_unloads_when_all_loaded, "全部已加载时按 e 键卸载整包")
-        await tester.test(_test_toggle_load_ignores_uninstalled, "未安装项不参与加载切换")
+        await tester.test(_test_toggle_load_ignores_uninstalled, "加载切换忽略未安装项")
         await tester.test(_test_columns_header_aligns_with_rows, "列表表头与行对齐")
         await tester.test(_test_action_buttons_fit_narrow_screen, "80 列宽度下 5 个操作按钮均在页面内")
         await tester.test(_test_search_remains_visible_with_full_catalog, "完整模块列表在窄屏幕终端下可输入搜索")

@@ -1,4 +1,4 @@
-"""配置只读语义与授权写入的单元测试。"""
+"""配置只读约束与授权写入的单元测试。"""
 
 import shutil
 import tempfile
@@ -219,7 +219,7 @@ def _test_mock_config_updates_unfrozen_runtime_values():
 
 @func_case
 async def test_config_readonly(tester: Tester):
-    """core.config 配置只读语义测试"""
+    """core.config 配置只读约束测试"""
     await tester.test(_test_readonly_write_raises, "只读时 write 抛出异常测试")
     await tester.test(_test_readonly_delete_raises, "只读时 delete 抛出异常测试")
     await tester.test(_test_readonly_save_raises, "只读时 save 抛出异常测试")

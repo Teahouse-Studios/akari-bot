@@ -200,7 +200,7 @@ def set_workspace(
     :param instance: 目标实例。
     :param workspace_root: 工作区根目录。
     :param relink: 是否改写 venv 中的可编辑安装指针。
-    :param dry_run: 为 ``True`` 时仅计算计划，保持磁盘文件不变。
+    :param dry_run: 为 ``True`` 时仅计算同步计划。
     :return: 同步结果。
     """
     root = Path(workspace_root).expanduser().resolve()
@@ -307,7 +307,7 @@ def _write_direct_url(path: Path, target: Path) -> None:
     except (OSError, ValueError):
         return
     url = data.get("url")
-    # 仅在记录本机目录安装时改写，远程来源与该指针无关。
+    # 仅改写指向本机目录的安装记录（`file:` 协议）。
     if not isinstance(url, str) or not url.startswith("file:"):
         return
     data["url"] = target.as_uri()

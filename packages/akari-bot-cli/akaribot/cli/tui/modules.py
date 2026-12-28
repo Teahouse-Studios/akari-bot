@@ -1425,7 +1425,7 @@ class ModulesPage(compat.Vertical):
         return tuple(options)
 
     def _editable_path(self, text: str) -> Path | None:
-        # 子进程的 cwd 是实例根目录，相对路径以此基准解析才能与 CLI 的 -e 选项指向同一目录。
+        # 子进程的工作目录是实例根目录，此处同样按实例根目录解析相对路径，与 CLI 的 -e 选项保持一致。
         path = Path(text).expanduser()
         if not path.is_absolute():
             path = context.resolve_root() / path

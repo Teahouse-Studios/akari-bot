@@ -143,7 +143,7 @@ def compute_native_cell_box(
     max_rows = max(1, int(canvas_rows))
     ratio = float(cell_aspect) if _MIN_CELL_ASPECT <= float(cell_aspect) <= _MAX_CELL_ASPECT else _DEFAULT_CELL_ASPECT
     img_ratio = max(1, int(img_width)) / max(1, int(img_height))
-    # 以单列宽度为基准换算视觉高度，确保高度受限与宽度受限 2 种场景均保持等比。
+    # 按单列宽度换算视觉高度，确保高度受限与宽度受限 2 种场景均保持等比。
     visual_width_if_full_height = max_rows * ratio * img_ratio
     if visual_width_if_full_height <= max_cols:
         target_rows = max_rows

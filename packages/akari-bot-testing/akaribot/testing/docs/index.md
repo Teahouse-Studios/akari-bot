@@ -111,7 +111,7 @@ CI=1 PYTHONIOENCODING=UTF-8 .venv/bin/python -m akaribot.testing.run_one package
 | 数据库 | 使用内存 SQLite，每个测试函数执行前重新构建 |
 | HTTP 与 WebRender | 自动发现并回放各包 `tests/fixtures/{http,webrender}/` 录制数据，默认拦截未录制的网络请求。 <DocHint label="放行实网请求" kind="tip" text="设置环境变量 `AKARI_TEST_ALLOW_LIVE_HTTP=1` 时放行未录制的请求。" /> |
 
-外部明确设置 `AKARI_UNION_MERGE_LOGS_PATH` 或 `AKARI_BOT_I18N_CACHE_DIR` 时优先采用外部路径，可用于留存合并日志或语言快照缓存。
+外部明确设置 `AKARI_UNION_MERGE_LOGS_PATH` 或 `AKARI_BOT_I18N_CACHE_DIR` 时优先采用外部路径，可用于保留合并日志或语言快照缓存。
 
 ## 编写用例
 

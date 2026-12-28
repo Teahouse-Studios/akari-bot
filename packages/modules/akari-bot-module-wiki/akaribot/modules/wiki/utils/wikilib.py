@@ -1038,7 +1038,7 @@ class WikiLib:
                             + "#"
                             + urllib.parse.quote(selected_section, safe="/:=")
                         )
-                        # 引言 extracts 不能作为重定向目标章节的摘要。
+                        # 重定向指向具体章节时跳过引言 extracts，直接从章节正文提取摘要。
                         use_extracts = False
 
         pages: dict[str, dict] = query.get("pages")

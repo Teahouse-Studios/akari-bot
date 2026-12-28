@@ -23,7 +23,7 @@ repos:
             pass_filenames: false
 
           # 分层检查要求模块不得导入平台适配器，core 不得导入模块或适配器。
-          # 与 comment-lint 相同，仅检查暂存区新增与修改的行，避免既有 B1 违规项阻塞提交。
+          # 与 comment-lint 相同，仅检查暂存区新增与修改的行，避免既有 B1 问题阻塞提交。
           - id: boundary-lint
             name: Lint import boundaries
             entry: uv run python .agents/scripts/lint_boundaries.py --diff HEAD

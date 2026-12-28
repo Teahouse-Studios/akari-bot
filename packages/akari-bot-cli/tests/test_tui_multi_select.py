@@ -502,7 +502,7 @@ async def test_tui_multi_select(tester: Tester):
         await tester.test(_test_update_all_ignores_selection, "更新全部使用 --all 且忽略已选项")
         await tester.test(_test_batch_uninstall_needs_confirmation, "批量卸载需要确认并选择处置方式")
         await tester.test(_test_batch_uninstall_can_purge_data, "批量卸载支持选择连同数据一并清理")
-        await tester.test(_test_batch_purge_rejects_bare_count, "批量清理不能以目标数量代替清理确认口令")
+        await tester.test(_test_batch_purge_rejects_bare_count, "批量清理必须输入完整确认口令，仅输入数量会被拒绝")
         await tester.test(_test_batch_uninstall_offers_cascade_for_dependents, "存在反向依赖时提供连同依赖卸载选项")
         await tester.test(_test_large_batch_requires_target_count, "超过阈值时按目标数量确认")
         await tester.test(_test_large_batch_cancelled_by_count_dialog, "取消数量确认输入框后不执行卸载")

@@ -1,12 +1,12 @@
 """检查行注释与 docstring 是否符合书面语规范。
 
 按 docs/agents/conventions.md 的注释约定，自动检查当前仓库中行注释与 docstring 的书面语及排版规范。
-既有违规记录在 .agents/scripts/comment_lint_baseline.txt 中豁免，默认报告全部基准外违规，指定 --diff 时仅检查新增与修改的行。
+已记录在 .agents/scripts/comment_lint_baseline.txt 中的历史告警默认忽略，仅报告新增告警，指定 --diff 时仅检查新增与修改的行。
 
 用法：
-    uv run python .agents/scripts/lint_comments.py                    # 检查全部文件，仅报告基准外违规
+    uv run python .agents/scripts/lint_comments.py                    # 检查全部文件，仅报告新增告警
     uv run python .agents/scripts/lint_comments.py --diff HEAD~1      # 仅检查该提交之后新增或修改的行
-    uv run python .agents/scripts/lint_comments.py --generate-baseline  # 重建基准文件
+    uv run python .agents/scripts/lint_comments.py --generate-baseline  # 重建历史告警清单
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ BASELINE_PATH = PROJECT_ROOT / ".agents" / "scripts" / "comment_lint_baseline.tx
 SCAN_DIRS = ("packages", "templates", "tools", ".agents/scripts", ".github/scripts")
 SCAN_ROOT_FILES = ("bot.py", "tester.py", "conftest.py")
 EXCLUDED_DIR_NAMES = {"__pycache__", ".venv", ".git"}
-# 内嵌的第三方副本保持上游原样，豁免仓库书写规范检查。
+# 内嵌的第三方副本保持上游原样，跳过仓库书写规范检查。
 EXCLUDED_DISTS = ("packages/akari-bot-html2text",)
 
 # 工具指令注释仅用于静态检查控制，跳过散文检查。
@@ -40,7 +40,7 @@ SHEBANG_PATTERN = re.compile(r"^#!")
 CODING_PATTERN = re.compile(r"^#.*coding[:=]")
 
 # 规则 5 检查装饰性分隔注释。同一分隔字符在首尾各出现 3 次以上，中间允许夹带标题。
-# 豁免纯字符行与“### 标题”格式的 Markdown 标题。
+# 跳过纯字符行与“### 标题”格式的 Markdown 标题。
 _DECORATION_CHARS = "=-*~_+"
 DECORATIVE_SEPARATOR_PATTERN = re.compile(rf"^#\s*([{re.escape(_DECORATION_CHARS)}])\1{{2,}}.*?\1{{3,}}\s*$")
 MARKDOWN_HEADING_PATTERN = re.compile(r"^#+\s")
@@ -74,12 +74,12 @@ TONE_PATTERN = re.compile(
     r"|……|\.{4,}|\.{3}$"
     r")"
 )
-# 条件连词后的省略号表示省略含义，豁免情绪标点判定。
+# 条件连词后的省略号表示省略含义，跳过情绪标点判定。
 ELLIPSIS_EXEMPT_PATTERN = re.compile(r"(如果|若|否则|比如|例如|如|诸如|等)[^。]{0,20}(…|\.{3,})")
 # 引号内是面向用户的原文（例如“正在输入……”），其中的省略号属于该文案本身。
 QUOTED_ELLIPSIS_PATTERN = re.compile(r"[“「][^”」]*(?:…|\.{3,})[^”」]*[”」]")
-# 省略号作为占位符标记（整行仅包含省略号，或单独占一段）时不判定为情绪标点。
-# 列举后的“……”表示列举未尽（例如 `fc`、`fs`……），同样豁免情绪标点判定。
+# 省略号作为占位符标记（整行仅包含省略号，或单独占一段）时跳过情绪标点判定。
+# 列举后的“……”表示列举未尽（例如 `fc`、`fs`……），同样跳过情绪标点判定。
 ELLIPSIS_MARKER_PATTERN = re.compile(r"^\s*\.{3,}\s*$|^\s*\.{3,}\s|\.{3,}\s*$|、[^、。]{0,20}(?:…|\.{3,})")
 
 # 规则 6 检查时间性表述。
@@ -94,9 +94,9 @@ NARRATION_PATTERN = re.compile(
 # 规则 9 检查中文文本中的半角标点。反引号包裹的代码片段与 Sphinx 字段（`:param x:`）预先排除。
 HALFWIDTH_PUNCT_PATTERN = re.compile(r"[\u4e00-\u9fff][,;!?]|[,;!?][\u4e00-\u9fff]")
 BACKTICK_SPAN_PATTERN = re.compile(r"`[^`]*`")
-# 形如 `种类:包名`、`(用例名称, 类型, 消息)` 的取值格式说明属于代码记号，豁免中文标点检查。
+# 形如 `种类:包名`、`(用例名称, 类型, 消息)` 的取值格式说明属于代码记号，跳过中文标点检查。
 CODE_SHAPE_PATTERN = re.compile(r"\([^()]*[,:][^()]*\)")
-# docstring 中的示例代码整行均不属于散文，豁免中文排版检查。
+# docstring 中的示例代码行跳过中文排版检查。
 CODE_LINE_PATTERN = re.compile(r"[(){}\[\]=\"]|^\s*>|^\s*\.\.\.")
 
 # 规则 10 检查中英文之间缺少空格。数字与拉丁字母均视为“西文”，但行内代码、URL、占位符预先排除。
@@ -117,7 +117,7 @@ MAX_COMMENT_LENGTH = 120
 LEVEL_ERROR = "error"
 LEVEL_WARN = "warn"
 
-# 规则编号与说明文本，供输出与基准文件共同使用。
+# 规则编号与说明文本，供控制台输出与历史告警清单共同使用。
 RULE_DESCRIPTIONS = {
     "R1": "行注释超过 120 个字符",
     "R2": "注释包含第一或第二人称",
@@ -148,12 +148,12 @@ RULE_LEVELS = {
 
 @dataclass(frozen=True, order=True)
 class Violation:
-    """一处注释违规。
+    """一条注释告警。
 
     :param path: 相对仓库根目录的 POSIX 路径。
     :param line: 行号，从 1 开始。
     :param rule: 规则编号。
-    :param text: 违规的注释文本，已去除首尾空白。
+    :param text: 触发告警的注释文本，已去除首尾空白。
     """
 
     path: str
@@ -162,7 +162,7 @@ class Violation:
     text: str
 
     def key(self) -> str:
-        """基准文件的固定键（不包含行号，代码位置变动后仍能匹配豁免项）。"""
+        """生成历史告警清单使用的唯一键（省略行号，代码移动后仍能匹配）。"""
         return f"{self.path}\t{self.rule}\t{self.text}"
 
     def __str__(self) -> str:
@@ -248,7 +248,7 @@ def check_prose(path: str, line: int, body: str) -> list[Violation]:
     :param path: 相对仓库根目录的路径。
     :param line: 行号。
     :param body: 注释或 docstring 的正文。
-    :return: 违规列表。
+    :return: 告警列表。
     """
     found: list[Violation] = []
     if NARRATION_PATTERN.search(body):
@@ -335,7 +335,7 @@ def check_docstring(path: str, line: int, text: str) -> list[Violation]:
     :param path: 相对仓库根目录的路径。
     :param line: docstring 起始行号。
     :param text: docstring 正文。
-    :return: 违规列表。
+    :return: 告警列表。
     """
     found: list[Violation] = []
     for offset, raw in enumerate(text.splitlines()):
@@ -343,7 +343,7 @@ def check_docstring(path: str, line: int, text: str) -> list[Violation]:
         if not body:
             continue
         current = line + offset
-        # docstring 中的示例代码整行按代码块处理，纯非中文行属于外部引用文本，均豁免散文规则。
+        # docstring 中的示例代码整行按代码块处理，纯非中文行属于外部引用文本，均跳过散文规则。
         if CODE_LINE_PATTERN.search(body) or not CJK_PATTERN.search(body):
             continue
         if len(body) > MAX_COMMENT_LENGTH:
@@ -395,7 +395,7 @@ def check_file(path: Path) -> list[Violation]:
 
 
 def load_baseline() -> set[str]:
-    """读取基准豁免键集合。"""
+    """读取历史告警清单。"""
     if not BASELINE_PATH.is_file():
         return set()
     keys: set[str] = set()
@@ -409,7 +409,7 @@ def load_baseline() -> set[str]:
 def changed_lines(base_ref: str) -> set[tuple[str, int]]:
     """获取 `git diff <base_ref>` 中新增或修改的行号集合。
 
-    :param base_ref: 比较基准，例如 `HEAD~1` 或提交 SHA。
+    :param base_ref: 对比起始提交，例如 `HEAD~1` 或提交 SHA。
     :return: `(POSIX 路径, 行号)` 集合，diff 失败时返回空集，调用方应回退至全量检查。
     """
     try:
@@ -442,28 +442,28 @@ def changed_lines(base_ref: str) -> set[tuple[str, int]]:
 
 
 def generate_baseline(violations: list[Violation]) -> None:
-    """将当前全部违规项写入基准文件。"""
+    """将当前全部告警写入历史告警清单。"""
     keys = sorted({v.key() for v in violations})
     header = [
-        "# 注释书面语检查的基准豁免清单。",
-        "# 每行一条，格式为 `<路径>\\t<规则编号>\\t<注释文本>`，不包含行号，代码移动后豁免仍然有效。",
+        "# 注释书面语检查的历史告警清单。",
+        "# 每行一条，格式为 `<路径>\\t<规则编号>\\t<注释文本>`，不包含行号，代码移动后条目仍然有效。",
         "# 每条记录由 .agents/scripts/lint_comments.py --generate-baseline 生成，随清理逐步减少。",
-        f"# 生成时的违规总数：{len(keys)}",
+        f"# 生成时的告警总数：{len(keys)}",
         "",
     ]
     BASELINE_PATH.write_text("\n".join(header + keys) + "\n", encoding="utf-8")
-    print(f"基准已写入 {BASELINE_PATH.relative_to(PROJECT_ROOT)}，共 {len(keys)} 条。")
+    print(f"历史告警清单已写入 {BASELINE_PATH.relative_to(PROJECT_ROOT)}，共 {len(keys)} 条。")
 
 
 def main() -> int:
     """命令行主入口。
 
-    :return: 进程退出码。0 表示不存在基准外的 error 级违规项，1 表示存在 error 级违规项。
+    :return: 进程退出码。0 表示无新增 error 级告警，1 表示存在 error 级告警。
     """
     parser = argparse.ArgumentParser(description="注释书面语检查")
-    parser.add_argument("--diff", metavar="BASE_REF", help="仅检查该基准之后新增或修改的行")
-    parser.add_argument("--generate-baseline", action="store_true", help="重建基准豁免文件")
-    parser.add_argument("--show-baseline", action="store_true", help="同时输出基准内的违规项")
+    parser.add_argument("--diff", metavar="BASE_REF", help="仅检查该提交之后新增或修改的行")
+    parser.add_argument("--generate-baseline", action="store_true", help="重建历史告警清单")
+    parser.add_argument("--show-baseline", action="store_true", help="同时输出历史告警清单中的条目")
     args = parser.parse_args()
 
     all_violations: list[Violation] = []
@@ -498,7 +498,7 @@ def main() -> int:
     scope_note = f"，范围为 {args.diff} 之后新增或修改的行" if args.diff else ""
     print(
         f"\n已检查 {len(iter_source_files())} 个文件{scope_note}："
-        f"error {len(errors)}，warn {len(warns)}，基准豁免 {baselined}。"
+        f"error {len(errors)}，warn {len(warns)}，忽略已知项 {baselined}。"
     )
     return 1 if errors else 0
 

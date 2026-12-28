@@ -27,16 +27,16 @@ REQUIRED_FILES = (
 
 REQUIRED_PIXEL_FILES = (
     "preview.py",
-    "characters/akari/arms.py",
-    "characters/akari/expressions_comedy.py",
-    "characters/akari/expressions_active.py",
-    "characters/akari/expressions_kinetic.py",
-    "characters/akari/expressions_creative.py",
-    "characters/akari/stories_entrances.py",
-    "characters/akari/stories_playful.py",
-    "characters/akari/stories_comedy.py",
-    "characters/akari/stories_poetic.py",
-    "characters/akari/stories_portals.py",
+    "characters/akaribot/arms.py",
+    "characters/akaribot/expressions_comedy.py",
+    "characters/akaribot/expressions_active.py",
+    "characters/akaribot/expressions_kinetic.py",
+    "characters/akaribot/expressions_creative.py",
+    "characters/akaribot/stories_entrances.py",
+    "characters/akaribot/stories_playful.py",
+    "characters/akaribot/stories_comedy.py",
+    "characters/akaribot/stories_poetic.py",
+    "characters/akaribot/stories_portals.py",
     "review/index.html",
     "review/preview.js",
     "review/pyodide-worker.js",
@@ -55,7 +55,7 @@ def _test_brand_dir_holds_every_asset():
     pixel = directory / "pixel"
     return (
         all((directory / name).is_file() for name in REQUIRED_FILES)
-        and all((pixel / f"akari_{size}.png").is_file() for size in (25, 50, 100))
+        and all((pixel / f"akaribot_{size}.png").is_file() for size in (25, 50, 100))
         and all((pixel / name).is_file() for name in REQUIRED_PIXEL_FILES)
     )
 
@@ -126,12 +126,12 @@ def _test_mascot_slot_descriptor():
     return (
         isinstance(desc, SlotDescriptor)
         and desc.slot == "mascot"
-        and desc.provider_id == "akari"
+        and desc.provider_id == "akaribot"
         and desc.title == "小可"
         and desc.min_size == 25
         and desc.max_size == 100
         and desc.default_size == 28
-        and len(desc.expressions) == len(slot._runtime.akari.expressions)
+        and len(desc.expressions) == len(slot._runtime.akaribot.expressions)
         and len(desc.expressions) == 47
         and desc.gestures == ("read", "peek")
         and len(desc.stories) == len(slot._runtime.stories)

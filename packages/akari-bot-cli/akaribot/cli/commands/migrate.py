@@ -74,7 +74,7 @@ class LegacyProject:
     :param database_file: 配置指定的主数据库文件。
     :param module_dirs: ``modules/`` 下的模块目录名。
     :param enabled_modules: 旧数据库 ``module_status`` 中 ``load = 1`` 的模块名称。
-    :param module_status_readable: 旧数据库是否至少有一个文件读取成功，为 ``False`` 时无法据此确认未启用任何模块。
+    :param module_status_readable: 旧数据库是否至少有一个文件读取成功，为 ``False`` 时需要人工确认已启用的模块。
     :param adapters: 旧配置中 ``enable = true`` 的平台名称。
     :param locale: 旧配置的 ``default_locale``。
     :param db_path: 旧配置的 ``db_path``。
@@ -101,7 +101,7 @@ class MigrationPlan:
     :param modules: ``(旧模块名称, 新分发名, 名称来源)`` 三元组。
     :param unmapped: 无对应包的旧模块名称。
     :param skipped: 旧 ``modules/`` 中存在目录，但旧数据库显示从未加载的模块名称。
-    :param status_readable: 旧数据库是否可读，为 ``False`` 时跳过清单不代表未曾启用。
+    :param status_readable: 旧数据库是否可读。为 ``False`` 时无法判断被跳过模块的启用状态，需要人工确认。
     :param adapters: 由旧配置推导出的适配器分发名。
     :param missing_adapters: registry 中无对应条目的适配器分发名。
     """
@@ -313,8 +313,8 @@ def _module_dirs(modules_root: Path) -> tuple[str, ...]:
 
 
 def _enabled_modules(database_files: tuple[Path, ...]) -> tuple[tuple[str, ...], bool]:
-    # 必须区分读取失败与“读取成功但无启用项”，前者不能推断旧项目未启用模块，避免按空清单
-    # 安装而遗漏原有模块，此时要求人工确认。
+    # 必须区分读取失败与“读取成功但无启用项”。读取失败时要求人工确认，
+    # 避免按空清单安装而遗漏原有模块。
     names: list[str] = []
     readable = False
     for path in database_files:

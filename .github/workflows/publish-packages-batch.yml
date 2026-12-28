@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: 操作模式。dry-run 仅构建清单，publish 上传产物并更新索引，registry-only 核验 PyPI 并修复索引
+        description: 操作模式。dry-run 仅构建清单，publish 上传产物并更新索引，registry-only 校验 PyPI 并修复索引
         type: choice
         options: [dry-run, publish, registry-only]
         default: dry-run

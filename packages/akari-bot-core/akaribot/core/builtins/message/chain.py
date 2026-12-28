@@ -88,7 +88,7 @@ class MessageChain:
             return elements
 
         values: list[MessageElement] = []
-        # 入参需接受单个元素、元素列表与序列化字典等多种形态并逐步归一化，故以 Any 承接
+        # 参数需要兼容单个元素、元素列表与序列化字典，内部再逐层转换，因此类型注解使用 Any。
         incoming: Any = elements
 
         if isinstance(incoming, str):
@@ -225,7 +225,7 @@ class MessageChain:
 
         if session_info:
             # 传入 MessageSession 时提取其 session_info，SessionInfo 自身无该属性则原样返回。
-            # 直接按属性检测，避免通过 exports 判断类型而受注册时机影响。
+            # 直接检查 session_info 属性，避免因 exports 尚未注册导致类型判断失败。
             session = cast("SessionInfo", getattr(session_info, "session_info", session_info))
 
             support_embed = session.support_embed
@@ -388,7 +388,7 @@ class MessageChain:
                     value.append(PlainElement.assign(f"```{title}\n{x.original_url}\n```", disable_joke=True))
                     continue
 
-                # 上方的屏蔽分支可能给其他元素的 url 赋过 None，此处按元素实际类型收窄。
+                # 上方的屏蔽分支可能将其他元素的 url 设为 None，此处通过 cast 将 x.url 标注为 str。
                 url = cast(str, x.url)
                 if session_info and x.trusted is None and not globally_trusted and session_info.use_url_manager:
                     x = URLElement.assign(url, trusted=False, md_format_name=x.md_format_name)
@@ -819,7 +819,7 @@ def _append_inline(value: list, element: PlainElement) -> None:
 
 
 def _structure_element(value: Any) -> MessageElement:
-    # cattrs 要求传入类型对象，而消息元素联合体本身不是 type；运行期可正常按联合体分发
+    # cattrs 的类型注解要求传入具体类，此处通过 cast 满足静态检查，运行时仍按联合体解析。
     return converter.structure(value, cast(type[MessageElement], MessageElement))
 
 

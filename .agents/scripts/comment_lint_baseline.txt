@@ -1,6 +1,6 @@
-# 注释书面语检查的基准豁免清单。
-# 每行一条，格式为 `<路径>\t<规则编号>\t<注释文本>`，不包含行号，代码移动后豁免仍然有效。
+# 注释书面语检查的历史告警清单。
+# 每行一条，格式为 `<路径>\t<规则编号>\t<注释文本>`，不包含行号，代码移动后条目仍然有效。
 # 每条记录由 .agents/scripts/lint_comments.py --generate-baseline 生成，随清理逐步减少。
-# 生成时的违规总数：1
+# 生成时的告警总数：1
 
 packages/modules/akari-bot-module-mkey/akaribot/modules/mkey/generator.py	R7	

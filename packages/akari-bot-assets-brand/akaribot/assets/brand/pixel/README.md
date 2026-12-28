@@ -2,7 +2,7 @@
 
 本文介绍小可像素图的预览、生成与播放方式，涵盖网页、Python 和 TUI。
 
-正面图有 [100 × 100](akari_100.png)、[50 × 50](akari_50.png) 和 [25 × 25](akari_25.png) 3 种尺寸。[尺寸对照图](preview.png)展示每张图的放大效果和原始大小。资源授权参见[品牌资源许可证](../LICENSE)。
+正面图有 [100 × 100](akaribot_100.png)、[50 × 50](akaribot_50.png) 和 [25 × 25](akaribot_25.png) 3 种尺寸。[尺寸对照图](preview.png)展示每张图的放大效果和原始大小。资源授权参见[品牌资源许可证](../LICENSE)。
 
 ## 预览
 
@@ -86,7 +86,7 @@ uv run python -B "$actor/verify.py" --all-sizes
 
 正面对称轴的横坐标为 `(size - 1) / 2`。画布边长为奇数时，对称轴穿过中央像素。边长为偶数时，对称轴位于中间 2 列之间。
 
-角色的绘制代码位于 `characters/akari/`。扩展角色时，请按以下分工选择文件。
+角色的绘制代码位于 `characters/akaribot/`。扩展角色时，请按以下分工选择文件。
 
 | 文件 | 用途 |
 | --- | --- |
@@ -101,12 +101,12 @@ uv run python -B "$actor/verify.py" --all-sizes
 以下 Python 示例均从 `pixel/` 目录运行。时间以毫秒为单位，动作命令从最近一次调用 `advance_to()` 的时刻生效。多次渲染同一姿势可保持不同尺寸的动作进度一致。
 
 ```python
-from characters.akari import akari
+from characters.akaribot import akaribot
 from pixel_actor.motion import Animator
 from pixel_actor.render import Renderer
 
-actor = Animator(akari, seed=7)
-renderer = Renderer(akari)
+actor = Animator(akaribot, seed=7)
+renderer = Renderer(akaribot)
 actor.move("right")
 actor.advance_to(800)
 actor.stop()
@@ -148,7 +148,7 @@ frames = [renderer.render(pose, size) for size in (25, 37, 38, 50, 75, 100)]
 - `gesture("dandelion_wish", 4600)`：吹散蒲公英绒毛许愿
 - `gesture("ghost_sheet", 4600)`：披上白布扮小幽灵并掀布大笑
 
-手势可以搭配 `express()` 指定的表情。要按预览器的时间点自动切换表情和眨眼，可使用 `characters.akari.scenes` 中对应的 `SCENES` 片段。
+手势可以搭配 `express()` 指定的表情。若要按预览器的时间点自动切换表情和眨眼，可使用 `characters.akaribot.scenes` 中对应的 `SCENES` 片段。
 
 部分片段属于单次入场或退场演出，使用 `Player(library, <片段名称>)` 播放时，播放器会保留末帧：
 

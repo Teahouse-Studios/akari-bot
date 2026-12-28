@@ -690,7 +690,7 @@ def package_root_from_entry_point(pyproject: Path, import_path: str) -> Path | N
 def entry_point_manifest(pyproject: Path, entry_points: Mapping[str, Any]) -> dict[str, Any]:
     """读取入口点指向的导入包目录下的 ``manifest.toml``。
 
-    仓库约定 manifest 位于 entry point 指向的导入包目录，分发包根目录下的同名文件不作为清单。
+    仓库约定 manifest 仅从 entry point 指向的导入包目录读取。
     发现层与 registry 生成工具均按导入路径定位包根目录，locales、assets 与 migrations 均相对该目录解析。
 
     存在多个入口点时使用第一个能定位到包目录的清单。该规则与生成工具“每个成员包恰好包含 1 个模块或适配器入口点”的标准一致。
@@ -1738,7 +1738,7 @@ def unmet_dependencies(
 ) -> list[tuple[Requirement, InstalledDist]]:
     """列出待安装包要求但已安装版本不满足的依赖。
 
-    这类依赖由 uv 在安装时升级或降级版本，本身不构成冲突。是否会破坏其他已安装包由
+    这类依赖会由 uv 在安装时升级或降级版本。是否会破坏其他已安装包由
     :func:`requirements_broken_by` 按 uv 生成的安装计划判断。
 
     :param candidate: 待安装目标，``dependencies`` 仅在本机模式可读。

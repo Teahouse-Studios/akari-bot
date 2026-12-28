@@ -233,7 +233,7 @@ async def _test_database_receive_concurrent_peers_disjoint_claims():
             if row.status != "processing" or row.claimed_by != expected_owner:
                 return False
 
-        # 验证混合批次仅认领 `pending` 状态任务，保持其他节点已持有记录不变。
+        # 验证混合批次中仅认领 `pending` 状态的任务，其他节点正在处理的任务仍由原节点持有。
         await transport.send_many(partial_requests)
         mixed_claimed = await JobQueuesTable.claim_batch(all_ids, peer_id="RACE-PEER-C")
         mixed_ids = {str(row.task_id) for row in mixed_claimed}

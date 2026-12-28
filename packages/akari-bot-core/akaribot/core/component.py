@@ -181,8 +181,8 @@ class Bind:
             :param name: 带名称的能力名称。入口订阅时可作为固定订阅 ID 后缀。
             :param point: ``HookPoint`` 入口常量或其字符串值。与 ``name`` 同时提供时通过入口索引查找。
             :param priority: 入口订阅优先级，升序执行。
-            :param available_for: 入口订阅的平台限制，语义与 ``command`` 相同。
-            :param exclude_from: 入口订阅的平台排除，语义与 ``command`` 相同。
+            :param available_for: 入口订阅的平台限制，规则与 ``command`` 相同。
+            :param exclude_from: 入口订阅的平台排除，规则与 ``command`` 相同。
             :param load: 入口订阅开关。
             :param timeout: 入口订阅的单次最长执行时间（单位为秒）。传入 <= 0 时不限制执行时间。
             :param server_scope: 系统扩展作用域，全局生效并跳过场景 ``enabled_modules`` 检查。
@@ -443,7 +443,7 @@ def module(
     frame = sys._getframe(1)
     caller_module = frame.f_globals["__name__"]
 
-    # 包名由发现层解析，避免按文件路径推导在目录布局变化时返回空字符串。
+    # 包名统一由发现层解析，确保在不同目录布局下都能获取准确名称。
     # 空包名会影响热重载、locale 变更检测、依赖图与模块卸载。
     entry = PackageRegistry.by_import_path(caller_module)
     py_module_name = entry.stem if entry and entry.kind == "module" else ""

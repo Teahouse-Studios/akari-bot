@@ -988,5 +988,5 @@ if __name__ == "__main__":
     for size, image in zip((100, 50, 25), sprites, strict=True):
         assert image.size == (size, size)
         assert set(image.getchannel("A").get_flattened_data()) == {0, 255}
-        image.save(OUTPUT / f"akari_{size}.png")
+        image.save(OUTPUT / f"akaribot_{size}.png")
     _preview(sprites).save(OUTPUT / "preview.png")

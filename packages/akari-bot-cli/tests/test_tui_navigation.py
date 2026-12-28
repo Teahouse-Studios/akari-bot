@@ -124,7 +124,7 @@ def _use_cli_locale() -> None:
 
 
 def _nav_index(app: TuiApp) -> int | None:
-    # 侧边栏混合排列 4 个分组标题，高亮下标不等于页面下标，按高亮项的 id 换算回 PAGES 顺序。
+    # 侧边栏包含 4 个分组标题，按高亮项的 id 换算回 PAGES 顺序。
     nav = app.query_one("#nav", compat.ListView)
     position = compat.highlighted_index(nav)
     if position is None or position >= len(nav.children):

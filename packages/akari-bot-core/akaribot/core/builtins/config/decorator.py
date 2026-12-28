@@ -146,7 +146,7 @@ def on_base_config():
     """
 
     def wrap(cls: type[T]):
-        # 顶层键不属于任何配置表，表名传入 None。相关键由版本迁移提前写入，装饰时已存在。
+        # 顶层配置键直接位于文件根层级，表名传入 None。相关键由版本迁移提前写入，装饰时已存在。
         return process_config_class(cls, None, False)
 
     return wrap

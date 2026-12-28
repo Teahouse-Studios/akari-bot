@@ -3666,7 +3666,9 @@ async def test_session_task(tester: Tester):
     await tester.test(_test_task_bg_check_timeout, "SessionTaskManager.bg_check() 超时处理测试")
     await tester.test(_test_one_message_completes_only_one_wait_task, "单条输入仅完成 1 个等待任务")
     await tester.test(_test_inactive_wait_releases_context_acquired_during_hold, "失效等待对象释放已获取 context")
-    await tester.test(_test_ready_reply_is_not_blocked_by_earlier_pending_reply, "ready reply 不被 pending 阻塞")
+    await tester.test(
+        _test_ready_reply_is_not_blocked_by_earlier_pending_reply, "前序等待未完成时，已就绪的回复可立即完成"
+    )
     await tester.test(_test_wait_reply_send_failure_unblocks_pending_parser, "reply 发送失败解除 pending parser")
 
     return tester

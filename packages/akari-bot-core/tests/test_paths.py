@@ -170,7 +170,7 @@ async def test_paths(tester: Tester):
     await tester.test(_test_defaults_to_process_cwd, "默认实例目录为进程 cwd")
     await tester.test(_test_instance_dir_env_selects_instance, "AKARI_INSTANCE_DIR 指定实例目录")
     await tester.test(_test_config_path_env_wins_over_instance, "AKARI_CONFIG_PATH 优先于实例目录")
-    await tester.test(_test_tests_dir_is_not_instance_relative, "测试目录不随实例目录变化")
+    await tester.test(_test_tests_dir_is_not_instance_relative, "测试目录独立于实例目录")
     await tester.test(_test_import_does_not_create_directories, "导入 akaribot.core.constants 无副作用")
     await tester.test(_test_ensure_creates_only_named_directories, "ensure 仅创建指定子目录")
     await tester.test(_test_ensure_rejects_non_directory_names, "ensure 拒绝非目录属性名")

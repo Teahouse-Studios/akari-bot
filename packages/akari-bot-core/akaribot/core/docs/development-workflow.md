@@ -48,4 +48,4 @@ uv sync --all-extras --dev
 
 ## 下一步
 
-并发测试、测试基准核对、质量检查、分支规范、提交规范与文档构建工具链参见[开发流程（进阶）](development-workflow-advanced.md)。
+并发测试、已知失败清单核对、质量检查、分支规范、提交规范与文档构建工具链参见[开发流程（进阶）](development-workflow-advanced.md)。

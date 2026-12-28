@@ -1358,7 +1358,7 @@ async def _query_pages_impl(
             else:
                 raise
         except InvalidWikiError as e:
-            # 异常自身不是消息元素，必须先提取其文本再并入消息链。
+            # MessageChain.assign 仅接受消息元素，先将异常转换为纯文本元素再并入消息链。
             error_message = MessageChain.assign([I18NContext("message.error"), Plain(str(e))])
             if isinstance(session, Bot.MessageSession):
                 await send_message(error_message)

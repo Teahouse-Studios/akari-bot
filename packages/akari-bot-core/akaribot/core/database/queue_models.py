@@ -175,8 +175,7 @@ class JobQueuesTable(DBModel):
         """获取全部任务记录。"""
         if isinstance(target_peers, str):
             target_peers = [target_peers]
-        # 复用既有 (target_peer, status) 索引可在匹配至 limit 数量后提前终止扫描，
-        # 且 JobQueue 不保证严格 FIFO 顺序，因此无需排序以避免对全量积压记录生成临时排序表。
+        # 队列按批次投递且无需排序，直接利用 (target_peer, status) 索引读取 limit 条即返回，避免触发排序开销。
         query = cls.filter(target_peer__in=target_peers, status="pending")
         if limit is not None:
             query = query.limit(limit)

@@ -35,7 +35,7 @@ task_id = await PlatformAPI.post_message.submit(session_info, message, module_na
 
 - **调用方式**：直接 `await` 会等待远程执行结果，调用 `.submit()` 仅等待后端接收任务。 <DocHint label="方法绑定" kind="detail" text="`ContextManager` 上的平台方法由 `context_method()` 自动绑定，参数签名与原方法一致。" />
 - **默认超时**：常规调用 120 秒、信号 30 秒、消息处理与发送最长 7200 秒，每个请求独立计时。
-- **投递语义**：RPC 保证至少投递一次，带副作用的操作超时后由调用方控制重试。 <DocHint label="备用会话" kind="detail" text="`PlatformAPI.post_message` 失败时会沿 `SessionInfo.next_hops` 依次请求备用会话，全部不可用时返回空列表。" />
+- **投递保证**：RPC 保证至少投递一次，带副作用的操作超时后由调用方控制重试。 <DocHint label="备用会话" kind="detail" text="`PlatformAPI.post_message` 失败时会沿 `SessionInfo.next_hops` 依次请求备用会话，全部不可用时返回空列表。" />
 - **异常类型**：远程业务异常会在调用端重新抛出，通信或协议层失败则抛出以下 `RpcError` 子类：
   - `RpcUnavailableError`：目标服务离线或连接不可用。
   - `RpcTimeoutError`：等待远程响应超时。

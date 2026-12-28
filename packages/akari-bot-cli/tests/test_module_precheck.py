@@ -58,7 +58,7 @@ def _precheck(target: engine.InstallTarget, installed, plan: str, *, returncode:
 
 
 def _test_adjustable_dependency_passes_with_notice():
-    # 已安装包对 numpy 的要求在新版本下仍满足。仅在请求 extra 时生效的依赖不参与判断。
+    # 已安装包对 numpy 的要求在新版本下仍满足，此处仅检查默认依赖（忽略 extra 专属依赖）。
     installed = _environment(
         _dist("numpy", "2.5.3"),
         _dist("matplotlib", "3.10.0", "numpy>=1.25"),

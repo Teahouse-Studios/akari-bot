@@ -20,6 +20,8 @@ async def upgrade(ctx: MigrationContext) -> None:
     :param ctx: 迁移上下文。
     """
     for table in BIND_TABLES:
-        if not await ctx.has_column(table, "sender_id"):
+        if not await ctx.has_table(table):
             continue
-        await ctx.rename_column(table, "sender_id", "union_id", "VARCHAR(512) NOT NULL")
+        if await ctx.has_column(table, "sender_id"):
+            await ctx.rename_column(table, "sender_id", "union_id", "VARCHAR(512) NOT NULL")
+        await ctx.backfill_union_binds("sender", table)

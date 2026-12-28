@@ -451,7 +451,7 @@ class UnionInfo(DBModel):
     # 配套的 ID 映射表。
     bind_model: type[UnionBind]
 
-    # 由 resolve_union() 附加的映射行，并非数据库持久化字段。
+    # 由 resolve_union() 在内存中附加的映射行。
     # 若未通过解析直接执行查询（例如 all() 或 filter()），获取的实例中该字段值为 None。
     bind: UnionBind | None = None
 
@@ -793,7 +793,7 @@ class SenderUnionInfo(UnionInfo):
                     warns=current.warns,
                 )
                 # 首先创建新组，随后重新关联映射行，全程避免出现“账号缺少映射行”的中间状态。
-                # union_id 并非主键，可通过单条 UPDATE 语句完成重新关联。
+                # 主键为 sender_id，union_id 为常规索引列，可通过单条 UPDATE 语句完成重新关联。
                 await SenderUnionBind.filter(sender_id=sender_id, union_id=self.union_id).update(
                     union_id=union.union_id
                 )
@@ -1043,7 +1043,7 @@ class TargetUnionInfo(UnionInfo):
         """以原子操作将 2 个场景所在的消息通道合并为 1 条。
 
         :param anchor_target_id: 保留其通道编号的平台场景 ID。
-        :param other_target_id: 将其完整通道并入基准通道的平台场景 ID。
+        :param other_target_id: 将其完整通道并入主通道的平台场景 ID。
         :return: 合并后的通道编号，任一绑定或所属 Union 已不存在、或两者不同组时为 ``None``。
         """
         target_ids = list(dict.fromkeys([anchor_target_id, other_target_id]))
@@ -1082,7 +1082,7 @@ class TargetUnionInfo(UnionInfo):
         async with union_mutation(scope=UNION_SCOPE_TARGET):
             async with in_transaction("default") as connection:
                 # MySQL 环境下锁定 Union 数据行，使不同 Server 进程无法同时依据相同最大通道编号分配新编号。
-                # SQLite 会忽略行锁语义，由外层进程锁保证单个 Server 进程内的顺序。
+                # SQLite 会忽略行锁，由外层进程锁保证单个 Server 进程内的顺序。
                 current = await (
                     TargetUnionInfo.filter(union_id=self.union_id).using_db(connection).select_for_update().first()
                 )

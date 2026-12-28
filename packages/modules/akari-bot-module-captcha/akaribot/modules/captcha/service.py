@@ -205,7 +205,7 @@ async def process_pending_challenges() -> None:
     for challenge in challenges:
         minutes, kick = settings.get(challenge.target_union_id, (CAPTCHA_DEFAULT_TIMEOUT_MINUTES, False))
         timeout_seconds = minutes * 60
-        # 超时以投递时间为基准。验证记录可能因投递失败被复用，created_at 无法代表本次验证的起始时间。
+        # 超时从最新投递时间 updated_at 起算，避免复用历史验证记录时按旧的 created_at 提前过期。
         elapsed = (now - _as_utc(challenge.updated_at)).total_seconds()
         if elapsed >= timeout_seconds:
             await expire_challenge(challenge, kick)
@@ -216,7 +216,7 @@ async def process_pending_challenges() -> None:
             continue
         remaining_minutes = max(1, math.ceil((timeout_seconds - elapsed) / 60))
         await _remind(challenge, remaining_minutes, kick)
-        # updated_at 是超时计算的基准，update() 会刷新 auto_now 字段，因此明确写回原始值。
+        # updated_at 是超时计算的起点，update() 会刷新 auto_now 字段，因此明确写回原始值。
         await CaptchaChallenge.filter(challenge_id=challenge.challenge_id).update(
             reminder_stage=stage,
             updated_at=challenge.updated_at,

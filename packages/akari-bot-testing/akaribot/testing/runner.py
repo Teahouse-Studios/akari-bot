@@ -86,7 +86,7 @@ _created_paths: list[Path] = []
 
 
 def _install_test_union_merge_logs() -> Path:
-    # 日志仍会正常写入并在进程退出时清理，需要留存时可设置 `AKARI_UNION_MERGE_LOGS_PATH`。
+    # 日志仍会正常写入并在进程退出时清理，需要保留时可设置 `AKARI_UNION_MERGE_LOGS_PATH`。
     # 已明确设置该环境变量的运行器（例如 `python -m akaribot.testing.run_one`）直接使用已有目录。
     configured = os.environ.get(TEST_UNION_MERGE_LOGS_PATH_ENV)
     if configured:
@@ -223,8 +223,7 @@ _MODE_CI, _MODE_COVERAGE = _prescan_mode_flags(sys.argv[1:])
 
 
 def _resolve_repo_root() -> Path | None:
-    # 优先使用 `AKARI_REPO_ROOT`，避免按文件位置反推（包安装后该路径位于 site-packages 内）。
-    # 未设置时使用 `Paths.tests` 的父目录，并通过 `packages/` 目录存在性复核，避免误判。
+    # 优先读取 `AKARI_REPO_ROOT`。未设置时检查 `Paths.tests` 的父目录是否包含 `packages/` 目录。
     explicit = os.environ.get(REPO_ROOT_ENV)
     if explicit:
         return Path(explicit).expanduser().resolve()
@@ -239,9 +238,8 @@ OUTPUT_ROOT = REPO_ROOT if REPO_ROOT is not None else Path.cwd()
 
 
 def _source_import_roots() -> list[Path]:
-    # 各成员包源码存放在 `packages[/<类>]/<包名>`（源码根目录即包根目录），仓库根目录本身不提供可直接导入的 `akaribot`。
-    # 仅检查目录是否存在，独立于已安装包的元数据。仓库根目录未知时返回空列表，
-    # 此时 `akaribot` 直接由已安装包提供，保持 `PYTHONPATH` 原样。
+    # 各成员包源码分布在 `packages[/<类>]/<包名>` 中，需要将这些包目录加入搜索路径才能直接导入 `akaribot`。
+    # 此处仅检查目录是否存在。仓库根目录未知时返回空列表，直接由已安装包提供 `akaribot`。
     if REPO_ROOT is None:
         return []
     candidates = [

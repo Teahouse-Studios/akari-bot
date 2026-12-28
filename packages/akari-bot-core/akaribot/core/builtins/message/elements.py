@@ -858,7 +858,7 @@ def normalize_button_click_limit(value: int | None) -> int | None:
 
 @define(frozen=True)
 class ButtonPayload:
-    """按钮点击所携带的语义数据。"""
+    """按钮点击所携带的结构化数据。"""
 
     value: str
     reply_id: str | None = None
@@ -873,7 +873,7 @@ class ButtonPayload:
         permission: ButtonPermission | str | bool | None = ButtonPermission.OWNER,
         click_limit: int | None = 1,
     ):
-        """从平台数据或旧版 `<q:reply_id>value` 编码恢复语义字段。"""
+        """从平台数据或旧版 `<q:reply_id>value` 编码恢复按钮字段。"""
         data = str(data)
         normalized_permission = ButtonPermission.normalize(permission)
         if data.startswith(_BUTTON_PUBLIC_MARKER):

@@ -815,7 +815,7 @@ async def test_parser_hooks(tester: Tester):
     await tester.test(_test_event_handler_isolation, "event handler isolation")
     await tester.test(_test_recovery_target_revalidated, "recovery target revalidated")
     await tester.test(_test_command_allows_without_enable, "免启用命令与纠错目标校验测试")
-    await tester.test(_test_looks_like_command_detection, "命令形态判定测试")
+    await tester.test(_test_looks_like_command_detection, "命令格式识别测试")
     await tester.test(_test_session_ready_draft_commit, "session.ready draft commit")
     await tester.test(_test_cleanup_cancellation_propagates, "cleanup cancellation propagates")
     await tester.test(_test_nested_same_session_dispatch_skipped, "nested same-session dispatch skipped")

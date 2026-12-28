@@ -105,7 +105,7 @@ class _SlotConfig:
 @dataclass(frozen=True)
 class _PixelRuntime:
     config: _SlotConfig
-    akari: Any
+    akaribot: Any
     scenes: Mapping[str, Any]
     stories: Mapping[str, Any]
     layout_fn: Any
@@ -223,9 +223,9 @@ def _load_pixel_runtime() -> _PixelRuntime | None:
         sys.path.append(pixel_path)
 
     try:
-        from characters.akari import akari, paint_indexed
-        from characters.akari.scenes import SCENES
-        from characters.akari.stories import STORIES
+        from characters.akaribot import akaribot, paint_indexed
+        from characters.akaribot.scenes import SCENES
+        from characters.akaribot.stories import STORIES
         from pixel_actor.layout import layout, pixel
         from pixel_actor.motion import Animator
         from pixel_actor.render import Renderer
@@ -238,7 +238,7 @@ def _load_pixel_runtime() -> _PixelRuntime | None:
     rgba_u32_map: dict[int, int] = {0: 0}
     rgb_map: dict[tuple[int, int, int], int] = {}
     char_trans = bytearray(256)
-    for index, (keys, hex_value) in enumerate(akari.palette.items(), start=1):
+    for index, (keys, hex_value) in enumerate(akaribot.palette.items(), start=1):
         rgb = (int(hex_value[0:2], 16), int(hex_value[2:4], 16), int(hex_value[4:6], 16))
         palette_entries.append(rgb)
         packed = bytes((*rgb, 255))
@@ -255,7 +255,7 @@ def _load_pixel_runtime() -> _PixelRuntime | None:
 
     _RUNTIME_CACHE = _PixelRuntime(
         config=config,
-        akari=akari,
+        akaribot=akaribot,
         scenes=SCENES,
         stories=STORIES,
         layout_fn=layout,
@@ -360,12 +360,12 @@ class AkariMascotSlot:
             min_size=self._config.min_size,
             max_size=self._config.max_size,
             default_size=self._config.default_size,
-            expressions=tuple(runtime.akari.expressions),
+            expressions=tuple(runtime.akaribot.expressions),
             gestures=self._config.gestures,
             stories=tuple(runtime.stories),
         )
-        self._animator = runtime.animator_cls(runtime.akari, seed=self._seed, automatic=True)
-        self._renderer = runtime.renderer_cls(runtime.akari)
+        self._animator = runtime.animator_cls(runtime.akaribot, seed=self._seed, automatic=True)
+        self._renderer = runtime.renderer_cls(runtime.akaribot)
         self._now_ms: int = 0
         self._pose: Any = self._animator.advance_to(0)[0]
         self._queue: list[tuple[int, str, tuple[Any, ...]]] = []
@@ -486,7 +486,7 @@ class AkariMascotSlot:
                 pixels=bytes(clamped * clamped),
                 offset=(0, 0),
                 pivot2=(int(grid.axis2), int(grid.ground * 2)),
-                headroom=max(1, int(self._runtime.pixel(clamped * float(self._runtime.akari.peak))) + 1),
+                headroom=max(1, int(self._runtime.pixel(clamped * float(self._runtime.akaribot.peak))) + 1),
                 mood="exit",
             )
         recenter_px = int(self._runtime.pixel(self._recenter_x * clamped))
@@ -519,7 +519,7 @@ class AkariMascotSlot:
                 overflow = int(rendered.overflow)
             headroom = max(
                 overflow,
-                int(self._runtime.pixel(clamped * float(self._runtime.akari.peak))) + 1,
+                int(self._runtime.pixel(clamped * float(self._runtime.akaribot.peak))) + 1,
             )
             self._frame_cache[cache_key] = (pixels, raw_offset, pivot2, headroom)
             while len(self._frame_cache) > self._config.frame_cache_limit:
@@ -561,7 +561,7 @@ class AkariMascotSlot:
             or self._animator.face.name != "smile"
         ):
             self._animator = self._runtime.animator_cls(
-                self._runtime.akari,
+                self._runtime.akaribot,
                 seed=self._seed + self._now_ms,
                 automatic=True,
             )
@@ -612,7 +612,7 @@ class AkariMascotSlot:
         self._cancel_active(end_entrance=True)
         if was_in_entrance and self._pose.gesture:
             self._animator = self._runtime.animator_cls(
-                self._runtime.akari,
+                self._runtime.akaribot,
                 seed=self._seed + self._now_ms,
                 automatic=True,
             )

@@ -200,10 +200,10 @@ async def test_tos(tester: Tester):
     await tester.test(_test_tos_report_email_takes_priority, "tos_report 邮件上报优先测试")
     await tester.test(_test_temp_ban_shared_by_sender_union, "临时封禁按用户 Union 共享测试")
     await tester.test(_test_rate_bucket_shared_by_sender_union, "ToS 令牌桶按用户 Union 共享测试")
-    await tester.test(_test_counter_overflow_survives_notify_failure, "超限拒绝不被通知故障丢弃测试")
+    await tester.test(_test_counter_overflow_survives_notify_failure, "超过上限后通知发送失败时仍维持拒绝测试")
     await tester.test(_test_penalty_cancellation_propagates, "ToS 通知保留取消与进程退出信号测试")
     await tester.test(_test_enforcement_failure_stops_execution, "ToS 检查故障拒绝执行并保留退出信号测试")
-    await tester.test(_test_slow_penalty_keeps_rejection, "ToS 处罚不受默认 hook 超时策略放行测试")
+    await tester.test(_test_slow_penalty_keeps_rejection, "ToS 处罚执行较慢时仍维持拦截测试")
     await tester.test(_test_apply_abuse_records_expiring_temp_ban, "_apply_abuse 写入 ExpiringTempDict 临时封禁测试")
     await tester.test(_test_same_bucket_keys_are_bounded, "同类命令频率限制键长度与容量有界测试")
     return tester

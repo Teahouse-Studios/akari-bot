@@ -39,7 +39,7 @@ def generate_code(store: ExpiringTempDict, union_id: str, holder_id: str, extra:
     :param store: 绑定码存储。
     :param union_id: 发起方所属的组 ID。
     :param holder_id: 发起方的平台 ID，用于向对方展示绑定来源。
-    :param extra: 随绑定码一并留存的附加信息。
+    :param extra: 随绑定码一并保存的附加信息。
     :return: 绑定码。
     """
     for old_code in [code for code, entry in store.items() if entry.get("union_id") == union_id]:
@@ -92,7 +92,7 @@ async def issue_code(
     :param union_id: 发起方所属的组 ID。
     :param holder_id: 发起方的平台 ID。
     :param prompt_key: 私聊中绑定用法提示的 i18n 键。
-    :param extra: 随绑定码一并留存的附加信息。
+    :param extra: 随绑定码一并保存的附加信息。
     :param code_key: 展示绑定码本身的 i18n 键。
     :param command: 提示中待发送的命令，绑定码会拼接于其后。
     """
@@ -255,7 +255,7 @@ async def reserve_sender_merge(msg: Bot.MessageSession, plan: dict) -> dict:
         raise WaitCancelException
 
     # 旧 Union 记录可能在等待其他活跃命令期间被第三方合并并删除。
-    # 此处以双方固定的物理 ID 为基准重新查询，避免直接对旧 ORM 对象调用 refresh_from_db()。
+    # 此处按双方固定的物理 ID 重新查询，避免直接对旧 ORM 对象调用 refresh_from_db()。
     initiator_id = plan["initiator_ids"][0]
     current_id = plan["current_ids"][0]
     reservation = {

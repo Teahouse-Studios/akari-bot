@@ -207,7 +207,7 @@ def parse_inbound(content: str | None, bot_id: str | None) -> InboundMessage:
             for child in element.children:
                 append_element(child)
             return
-        # 自定义元素无统一语义，递归提取其中的子元素，避免将未知标记原样传递至解析器。
+        # 自定义元素缺少固定含义，递归提取其中的子元素，避免将未知标记原样传递至解析器。
         for child in element.children:
             append_element(child)
 

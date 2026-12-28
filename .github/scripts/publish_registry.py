@@ -157,7 +157,7 @@ def _prepare_upload(directory: Path, expected: dict, output: Path, index_url: st
 
 
 def _batch_manifest(dist_dir: Path, git_sha: str, batch_id: str) -> dict:
-    # 将单次构建的全部产物整理为发行清单。后续上传、下载核验与安装均与该清单核对。
+    # 将单次构建的全部产物整理为发行清单。后续上传、下载校验与安装均与该清单核对。
     dists: dict[str, dict] = {}
     for pyproject in sorted(Path("packages").glob("**/pyproject.toml")):
         project = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("project", {})
@@ -488,7 +488,7 @@ def _batch_merge(output: Path, records: list[dict]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="核验索引产物并更新发布账本")
+    parser = argparse.ArgumentParser(description="校验索引产物并更新发布账本")
     parser.add_argument(
         "action",
         choices=(
@@ -540,14 +540,14 @@ def main(argv: list[str] | None = None) -> int:
                 index_url=args.index_url,
             )
             _write(args.output, result)
-            print(f"批量核验完成，已核验 {len(result['records'])} 个包，缺失 {len(result['missing'])} 个包。")
+            print(f"批量校验完成，已校验 {len(result['records'])} 个包，缺失 {len(result['missing'])} 个包。")
             return 0
         if args.action == "batch-merge":
             if args.record is None:
-                raise ReleaseError("batch-merge 必须提供批量核验记录")
+                raise ReleaseError("batch-merge 必须提供批量校验记录")
             payload = _json(args.record)
             if payload.get("schema") != 1 or not isinstance(payload.get("records"), list):
-                raise ReleaseError("批量核验记录格式无效")
+                raise ReleaseError("批量校验记录格式无效")
             merged = _batch_merge(args.output, payload["records"])
             print(f"批量合并完成，共更新 {merged} 条发布记录。")
             return 0
@@ -578,12 +578,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.action in ("merge", "record"):
             if args.action == "merge":
                 if args.record is None:
-                    raise ReleaseError("merge 必须提供核验记录")
+                    raise ReleaseError("merge 必须提供校验记录")
                 record = _json(args.record)
                 if record["dist"] != canonicalize_name(args.dist) or Version(record["version"]) != Version(
                     args.version
                 ):
-                    raise ReleaseError("核验记录与发布目标不符")
+                    raise ReleaseError("校验记录与发布目标不符")
             ledger_path = args.output / "releases.json"
             ledger = _json(ledger_path) if ledger_path.is_file() else {"schema": 1, "channels": {}}
             ledger = _merge(ledger, record)
@@ -602,9 +602,9 @@ def main(argv: list[str] | None = None) -> int:
         configparser.Error,
         build_registry.ConfigError,
     ) as error:
-        print(f"发布核验失败：{error}", file=sys.stderr)
+        print(f"发布校验失败：{error}", file=sys.stderr)
         return 2
-    print(f"发布核验通过：{args.dist} {args.version}")
+    print(f"发布校验通过：{args.dist} {args.version}")
     return 0
 
 

@@ -12,7 +12,7 @@ from .timing import TIME_SCALE
 # 防止无响应的用例无限阻塞整个进程。
 CANCEL_TIMEOUT = 1.0 * TIME_SCALE
 
-# 无进展超时监控自身的等待任务，取消收尾时不能视为用例遗留的后台任务。
+# 超时监控自身创建的等待任务前缀，清理用例遗留任务时按此前缀跳过。
 PROGRESS_TASK_PREFIX = "function-test-progress:"
 
 

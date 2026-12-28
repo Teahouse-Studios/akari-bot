@@ -6,17 +6,17 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from characters.akari import akari
-from characters.akari.expressions_active import EXPRESSION_MOMENTS_ACTIVE
-from characters.akari.expressions_comedy import EXPRESSION_MOMENTS_COMEDY
-from characters.akari.expressions_creative import EXPRESSION_MOMENTS_CREATIVE
-from characters.akari.expressions_kinetic import EXPRESSION_MOMENTS_KINETIC
-from characters.akari.scenes import SCENES, clips, compact_jump
-from characters.akari.stories_comedy import COMEDY_STORY_MOMENTS
-from characters.akari.stories_entrances import ENTRANCE_STORY_MOMENTS
-from characters.akari.stories_playful import PLAYFUL_STORY_MOMENTS
-from characters.akari.stories_poetic import POETIC_STORY_MOMENTS
-from characters.akari.stories_portals import PORTAL_STORY_MOMENTS
+from characters.akaribot import akaribot
+from characters.akaribot.expressions_active import EXPRESSION_MOMENTS_ACTIVE
+from characters.akaribot.expressions_comedy import EXPRESSION_MOMENTS_COMEDY
+from characters.akaribot.expressions_creative import EXPRESSION_MOMENTS_CREATIVE
+from characters.akaribot.expressions_kinetic import EXPRESSION_MOMENTS_KINETIC
+from characters.akaribot.scenes import SCENES, clips, compact_jump
+from characters.akaribot.stories_comedy import COMEDY_STORY_MOMENTS
+from characters.akaribot.stories_entrances import ENTRANCE_STORY_MOMENTS
+from characters.akaribot.stories_playful import PLAYFUL_STORY_MOMENTS
+from characters.akaribot.stories_poetic import POETIC_STORY_MOMENTS
+from characters.akaribot.stories_portals import PORTAL_STORY_MOMENTS
 from pixel_actor.export import animation, export_library, pack_library, save_animation
 from pixel_actor.layout import layout, pixel
 from pixel_actor.model import DIRECTIONS, Pose
@@ -36,7 +36,7 @@ DARK = "#332b47"
 HEADER = "#ebe5f6"
 BORDER = "#d7cee8"
 SUBDIVIDER = "#453b5e"
-RENDERER = Renderer(akari)
+RENDERER = Renderer(akaribot)
 EXPRESSION_MOMENTS = {
     "wink": 140,
     "surprise": 160,
@@ -110,13 +110,13 @@ def _directions():
 
 
 def _expression(name):
-    actor = Animator(akari, automatic=False)
+    actor = Animator(akaribot, automatic=False)
     actor.express(name)
     return actor.advance_to(EXPRESSION_MOMENTS.get(name, 320))[0]
 
 
 def _expressions():
-    names = tuple(akari.expressions)
+    names = tuple(akaribot.expressions)
     columns = 6
     rows = (len(names) + columns - 1) // columns
     cell_width, cell_height = 320, 236
@@ -161,7 +161,7 @@ def _stories():
 def _library(size, output=None):
     folder = Path(output) if output is not None else OUTPUT / str(size)
     samples = clips(size)
-    data = export_library(folder, akari, samples)
+    data = export_library(folder, akaribot, samples)
     for name, clip in samples.items():
         animation(folder / f"{name}.apng", clip.samples, plays=0 if clip.loop else 1)
     frames, durations = zip(*compact_jump(size))
@@ -170,7 +170,7 @@ def _library(size, output=None):
 
 
 def _terminal():
-    data, _, indices = pack_library(akari, {"idle": SCENES["idle"].clip(25)}, indexed=True)
+    data, _, indices = pack_library(akaribot, {"idle": SCENES["idle"].clip(25)}, indexed=True)
     raw_palette = tuple(bytes.fromhex(value) for value in data["palette"])
     clip = data["clips"]["idle"]
     first = clip["frames"][0]
@@ -213,7 +213,7 @@ def _terminal():
 
 def _write_web_runtime(folder):
     folder.mkdir(exist_ok=True, parents=True)
-    shutil.copyfile(BASE / "akari_50.png", folder / "icon.png")
+    shutil.copyfile(BASE / "akaribot_50.png", folder / "icon.png")
     (folder / "pixel_runtime.zip").write_bytes(runtime_bundle_bytes(BASE))
 
 

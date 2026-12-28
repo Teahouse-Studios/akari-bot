@@ -102,7 +102,7 @@ def bind_callback_reply_ids(message, callback_id: str | None = None) -> list[str
     reply_ids = []
     for button in _iter_buttons(message):
         payload = button.payload
-        # 将内嵌编码立即规范化，之后各平台仅读取语义字段。
+        # 将内嵌编码立即规范化，之后各平台仅读取结构化字段。
         button.value = payload.value
         button.reply_id = payload.reply_id
         if payload.value.startswith(("http://", "https://")):

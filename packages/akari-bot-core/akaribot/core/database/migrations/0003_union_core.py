@@ -9,8 +9,9 @@
 
 from __future__ import annotations
 
+import orjson
+
 from akaribot.core.database.migration import MigrationContext
-from akaribot.core.database.models import TargetUnionBind, TargetUnionInfo, backfill_union_binds
 
 REVISION = "0003_union_core"
 DEPENDS_ON = "0002_banned_users_and_nullable_sender"
@@ -48,9 +49,10 @@ async def upgrade(ctx: MigrationContext) -> None:
     """
     await _rename_tables(ctx)
     await _rename_columns(ctx)
-    await backfill_union_binds()
+    await ctx.backfill_union_binds("sender", "sender_union_info")
+    await ctx.backfill_union_binds("target", "target_union_info")
     await _ensure_channel_ids(ctx)
-    await _drop_legacy_bots_id()
+    await _drop_legacy_bots_id(ctx)
     await _add_union_record_columns(ctx)
     await _create_indexes(ctx)
 
@@ -77,27 +79,62 @@ async def _rename_columns(ctx: MigrationContext) -> None:
 
 async def _ensure_channel_ids(ctx: MigrationContext) -> None:
     # 通道编号必须在组内顺延。若均保留默认值，同一 Union 下的场景会被视为同一消息通道，命令与推送会相互去重。
+    if not await ctx.has_table("target_union_bind"):
+        return
     if not await ctx.has_column("target_union_bind", "channel_id"):
         await ctx.add_column("target_union_bind", "channel_id", "INT", null=False, default="1")
-    for union_id in set(await TargetUnionBind.all().values_list("union_id", flat=True)):
-        binds = await TargetUnionBind.filter(union_id=union_id).order_by("bound_at")
-        for channel_id, bind in enumerate(binds, start=1):
-            bind.channel_id = channel_id
-            # 后续 revision 追加的列当前尚不存在，仅更新 channel_id 以避免整行保存因缺少列而失败。
-            await bind.save(update_fields=["channel_id"])
+    rows = await ctx.fetch_all(
+        f"SELECT {ctx.quote('target_id')}, {ctx.quote('union_id')} "
+        f"FROM {ctx.quote('target_union_bind')} "
+        f"ORDER BY {ctx.quote('union_id')}, {ctx.quote('bound_at')}, {ctx.quote('target_id')};"
+    )
+    current_union = None
+    channel_id = 0
+    for row in rows:
+        if row["union_id"] != current_union:
+            current_union = row["union_id"]
+            channel_id = 1
+        else:
+            channel_id += 1
+        # 仅更新 channel_id，避免依赖后续 revision 才添加的列。
+        await ctx.execute(
+            f"UPDATE {ctx.quote('target_union_bind')} "
+            f"SET {ctx.quote('channel_id')} = {ctx.placeholder} "
+            f"WHERE {ctx.quote('target_id')} = {ctx.placeholder};",
+            [channel_id, row["target_id"]],
+        )
 
 
-async def _drop_legacy_bots_id() -> None:
+async def _drop_legacy_bots_id(ctx: MigrationContext) -> None:
     # 旧版 connect 将互认记录保存为扁平列表，无法按场景反向定位删除。
     # 当前版本使用 2 级字典，此处清除旧格式数据，重新执行 bind auto 即可重建。
-    for target in await TargetUnionInfo.all():
-        if isinstance(target.target_data.get("bots_id"), list):
-            target.target_data.pop("bots_id")
-            await target.save()
+    if not await ctx.has_table("target_union_info"):
+        return
+    rows = await ctx.fetch_all(
+        f"SELECT {ctx.quote('union_id')}, {ctx.quote('target_data')} FROM {ctx.quote('target_union_info')};"
+    )
+    for row in rows:
+        raw = row["target_data"]
+        if isinstance(raw, (str, bytes)):
+            data = orjson.loads(raw)
+        elif isinstance(raw, dict):
+            data = dict(raw)
+        else:
+            continue
+        if isinstance(data, dict) and isinstance(data.get("bots_id"), list):
+            data.pop("bots_id")
+            await ctx.execute(
+                f"UPDATE {ctx.quote('target_union_info')} "
+                f"SET {ctx.quote('target_data')} = {ctx.placeholder} "
+                f"WHERE {ctx.quote('union_id')} = {ctx.placeholder};",
+                [orjson.dumps(data).decode("utf-8"), row["union_id"]],
+            )
 
 
 async def _add_union_record_columns(ctx: MigrationContext) -> None:
     for table in UNION_RECORD_TABLES:
+        if not await ctx.has_table(table):
+            continue
         for column, source in (("target_union_id", "target_id"), ("sender_union_id", "sender_id")):
             if await ctx.has_column(table, column):
                 continue

@@ -12,7 +12,7 @@ from akaribot.core.logger import Logger
 from akaribot.core.paths import Paths
 from akaribot.testing.mock.fixtures import discover_fixture_dirs
 
-# 默认录制数据目录，用于兼容未显式传入 fixture_dir 的调用方。
+# 默认录制数据目录，用于兼容未明确传入 fixture_dir 的调用方。
 FIXTURE_DIR = Paths.tests / "fixtures" / "webrender"
 
 # 1 × 1 透明 PNG 的 base64 文本。截图方法固定返回 base64 字符串供调用方（例如 cb64imglst）直接解码，

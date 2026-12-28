@@ -125,8 +125,8 @@ def namespace_prefix(module_name: str, import_roots: set[str]) -> str | None:
 
 
 def normalize_package_name(module_name: str, import_roots: set[str]) -> str | None:
-    """将模块子导入路径归约为顶层模块包导入路径。"""
-    # 仅按字符串截断归约，调用方据此构建依赖图并与已注册包取交集过滤。
+    """从模块子路径中提取顶层模块包的导入路径。"""
+    # 仅按路径前缀截断，结果交由调用方与已注册包列表取交集。
     # 注册状态校验由 `return_py_module()` 负责。
     prefix = namespace_prefix(module_name, import_roots)
     if prefix is None:

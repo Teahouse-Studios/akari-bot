@@ -9,7 +9,7 @@ from pixel_actor.model import Event
 from pixel_actor.motion import Animator
 from pixel_actor.render import Renderer
 
-from . import akari
+from . import akaribot
 from .expressions_active import SCENE_DURATIONS_ACTIVE
 from .expressions_comedy import SCENE_DURATIONS_COMEDY
 from .expressions_creative import SCENE_DURATIONS_CREATIVE
@@ -32,7 +32,9 @@ class Scene:
     exit: str = "front"
 
     def poses(self, step=40, *, start_ms=0):
-        actor = Animator(akari, seed=7, automatic=False, direction=self.walking or "front", walking=bool(self.walking))
+        actor = Animator(
+            akaribot, seed=7, automatic=False, direction=self.walking or "front", walking=bool(self.walking)
+        )
         commands = iter(self.commands)
         command = next(commands, None)
         for time in range(start_ms, self.duration, step):
@@ -48,14 +50,14 @@ class Scene:
             yield pose, min(step, self.duration - time), events + emitted
 
     def clip(self, size):
-        renderer = Renderer(akari)
+        renderer = Renderer(akaribot)
         samples = tuple(
             Sample(renderer.render(pose, size), duration, events) for pose, duration, events in self.poses()
         )
         entry = self.walking + "_contact" if self.walking else self.entry
         travel = samples[-1].frame.offset
         if self.loop and self.walking:
-            travel = (pixel(size * akari.stride * (1 if self.walking == "right" else -1)), 0)
+            travel = (pixel(size * akaribot.stride * (1 if self.walking == "right" else -1)), 0)
         return Clip(samples, entry, entry if self.loop else self.exit, self.loop, travel)
 
 
@@ -201,10 +203,10 @@ SCENES = {
         ),
     ),
     "expressions": Scene(
-        1200 * len(akari.expressions),
+        1200 * len(akaribot.expressions),
         tuple(
             (index * 1200, "express", name, 880 if name != "wink" else 280)
-            for index, name in enumerate(akari.expressions)
+            for index, name in enumerate(akaribot.expressions)
         ),
     ),
 }
@@ -235,8 +237,8 @@ def preview_scene(name, face="auto", seed=0):
             scene = replace(scene, commands=tuple(sorted(commands, key=lambda item: item[0])))
         return scene, ()
 
-    moves = [key for key in SCENES if key not in akari.expressions and key != "expressions"]
-    faces = list(akari.expressions)
+    moves = [key for key in SCENES if key not in akaribot.expressions and key != "expressions"]
+    faces = list(akaribot.expressions)
     series, rotation = divmod(seed, len(faces))
     random = Random(series)
     random.shuffle(moves)
@@ -296,8 +298,8 @@ def preview_scene(name, face="auto", seed=0):
 
 def compact_jump(size):
     layout(size)
-    renderer = Renderer(akari)
-    peak = pixel(size * akari.peak)
+    renderer = Renderer(akaribot)
+    peak = pixel(size * akaribot.peak)
     local = max(25, size - peak)
     skipped = max(0, local - size + peak)
     for pose, duration, _ in SCENES["jump"].poses():

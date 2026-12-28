@@ -238,7 +238,7 @@ def _paint(grid, pose):
     return Frame(image, (grid.axis2, grid.ground * 2), (across, down), overflow, soles)
 
 
-akari = CharacterSpec(
+akaribot = CharacterSpec(
     PALETTE,
     EXPRESSIONS,
     _paint,

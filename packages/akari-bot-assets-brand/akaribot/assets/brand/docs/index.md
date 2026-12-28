@@ -42,7 +42,7 @@ core 的 `find_brand_asset(name)` 按先资源包、后实例 `assets/` 目录�
 
 ## 像素人物
 
-请通过 `brand_dir() / "pixel"` 定位像素人物资源。正面图的文件名为 `akari_25.png`、`akari_50.png` 和 `akari_100.png`，数字表示画布边长，单位为像素。
+请通过 `brand_dir() / "pixel"` 定位像素人物资源。正面图的文件名为 `akaribot_25.png`、`akaribot_50.png` 和 `akaribot_100.png`，数字表示画布边长，单位为像素。
 
 `pixel/review/` 中包含八向对照、<DocMetric name="brand.expressions" /> 种表情、大动作关键帧、相邻尺寸与终端配色 5 张静态一览图。
 

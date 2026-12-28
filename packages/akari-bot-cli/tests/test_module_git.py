@@ -211,7 +211,7 @@ async def test_module_git(tester: Tester):
     """cli.commands.module 的 git 直接引用安装测试"""
     _use_cli_locale()
     await tester.test(_test_spec_forms, "git 安装地址的各种拼接形式")
-    await tester.test(_test_spec_keeps_userinfo_at, "userinfo 中的 @ 不视作 ref 分隔符")
+    await tester.test(_test_spec_keeps_userinfo_at, "保留 userinfo 中的 @ 字符")
     await tester.test(_test_spec_conflicts, "地址已包含 ref 或子目录时拒绝重复指定")
     await tester.test(_test_resolve_git_rejects_conflicting_options, "指定 --git 时与 -e/--version 互斥")
     await tester.test(_test_resolve_git_builds_target, "解析生成 git 来源的安装目标")

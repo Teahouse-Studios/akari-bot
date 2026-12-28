@@ -52,7 +52,7 @@ EXPECTED_WORDING = (
     ("TEST|Console", False, "场景"),
 )
 
-# 无会话上下文的 Locale 构造点，该类调用点渲染的并非会话文案，或另有语言来源。
+# 无会话上下文的 Locale 构造点，用于渲染全局文案或采用独立语言来源。
 NON_SESSION_LOCALE_FILES = {
     "core/config/__init__.py": "配置模板注释",
     "core/config/update.py": "配置注释补写",

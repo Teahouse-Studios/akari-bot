@@ -105,7 +105,7 @@ def _choose_first_run_locale() -> str:
 
 
 def _init_first_run_config() -> None:
-    # 结构仅包含 `default_locale` 与 `config_version`，这 2 个顶层键不属于任何模板，配置扫描无法自动补充。
+    # 仅写入 `default_locale` 与 `config_version`。这 2 个顶层键没有配置模板，必须由首次初始化直接写入。
     # 注释先以 i18n 标记写入磁盘，待 `pre_init()` 恢复 i18n 快照上下文后由扫描程序按所选语言翻译。
     from akaribot.core.constants import config_version
 
@@ -313,7 +313,7 @@ def plan_adapter_processes(
 def adapter_platform_name(platform: str) -> str:
     """读取适配器声明的平台展示名称。
 
-    ``akaribot/adapters/<platform>/info.py`` 的 ``platform_name`` 是唯一来源，无法从目录名推断，例如 ``onebot`` 的平台名称是 ``QQ``。
+    平台展示名称统一读取自 ``akaribot/adapters/<platform>/info.py`` 的 ``platform_name``（例如 ``onebot`` 声明为 ``QQ``）。
     未声明 ``platform_name`` 的旧版适配器会回退至 ``client_name``，多实例部署需要适配器明确声明 ``platform_name``。
 
     :param platform: 适配器名称。
@@ -561,10 +561,9 @@ def pre_init():
 
     core_config = _core_config()
     from akaribot.core.config.jobqueue import bootstrap_jobqueue_config, JobQueueConfig
-    from akaribot.core.constants.version import database_version
     from akaribot.core.database import close_db, init_db
     from akaribot.core.database.link import db_type
-    from akaribot.core.database.models import SenderUnionInfo, DBVersion
+    from akaribot.core.database.models import SenderUnionInfo
 
     # 配置生成集中在此处完成，子进程均为只读模式。任何模板加载失败都必须中止启动，避免运行阶段缺少配置键。
     failed_templates = scan_config_templates()
@@ -586,26 +585,7 @@ def pre_init():
         if not await init_db(generate_schemas=True):
             raise RuntimeError("Failed to initialize database schemas during pre-init.")
 
-        Logger.info("Verifying database version...")
-
-        query_dbver = await DBVersion.all().first()
-        if not query_dbver:
-            Logger.warning("Database version not found, converting old database...")
-            from akaribot.core.scripts.convert_database import convert_database
-
-            await close_db()
-            await convert_database()
-            Logger.success("Database converted successfully!")
-        elif query_dbver.version < database_version:
-            Logger.info(f"Updating database from {query_dbver.version} to {database_version}...")
-            from akaribot.core.database.update import update_database
-
-            await close_db()
-            await update_database()
-            Logger.success("Database updated successfully!")
-        else:
-            await close_db()
-
+        await close_db()
         Logger.success("Database check completed successfully!")
 
         Logger.info("Granting base superuser permission...")
@@ -927,7 +907,7 @@ async def run_bot():
             name=instance.client_name,
             daemon=True,
         )
-        # `client_name` 不保证跨适配器唯一，因此将实例记录直接附加到进程对象，避免重启时按名称反向查找出错。
+        # 不同适配器可能存在同名 `client_name`，因此将实例记录直接附加到进程对象，供重启时精确定位。
         p.akari_instance = instance
         p.akari_stop_event = adapter_stop_event
         p.start()
@@ -1141,7 +1121,7 @@ def main():
     init_daemon_logger()
     lock_file_path = Paths.lock
     # 打开锁文件时保留既有内容，确保竞争失败的进程不会覆盖持锁进程写入的记录。
-    # 锁语义由 `flock` 或 `msvcrt` 保证，文件内容仅供控制器定位进程。
+    # 互斥锁由 `flock` 或 `msvcrt` 保证，文件内容仅供控制器定位进程。
     _lock_file = os.fdopen(os.open(lock_file_path, os.O_RDWR | os.O_CREAT, 0o644), "r+", encoding="utf-8")  # skipcq
     if sys.platform == "win32":
         import msvcrt

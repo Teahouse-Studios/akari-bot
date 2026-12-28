@@ -219,7 +219,7 @@ async def test_regex_filter_order(tester: Tester):
     await tester.test(_test_long_regex_confirmation_allows_parsing, "确认继续后允许正则解析")
     await tester.test(_test_long_regex_miss_does_not_request_confirmation, "长消息未命中正则时不请求确认")
     await tester.test(_test_length_threshold_is_75_characters, "75 字及以下不请求确认，76 字触发确认")
-    await tester.test(_test_long_message_exempt_regex_skips_confirmation, "豁免正则命中长消息时跳过确认")
+    await tester.test(_test_long_message_exempt_regex_skips_confirmation, "允许长消息的正则触发时跳过确认")
     await tester.test(_test_long_message_still_confirms_for_non_exempt_regex, "其他正则命中时仍请求确认")
 
     return tester

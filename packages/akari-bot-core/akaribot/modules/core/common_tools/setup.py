@@ -389,7 +389,7 @@ def render_rows(
 
     for row in rows:
         text = locale.t("core.message.setup.list.row", name=row.label, value=row.value)
-        # 首行紧随标题，标题属于独立纯文本而非行内入口。其后各行才需要包含前导换行。
+        # 首行位于纯文本标题之后，后续行若紧接在行内入口之后，需要补充前导换行。
         lead = "\n" if manual_newline and _ends_with_inline_entry(elements) else ""
         # 操作文本无论以元素形式并入还是回退至纯文本，均不会自动补充定界符，此处保留行尾空格。
         # `disable_joke` 不可省略，回退后的命令原文会并入当前元素，避免被文本替换破坏而无法直接复制。

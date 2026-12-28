@@ -18,7 +18,7 @@ on:
 jobs:
   build:
     # 默认分支名称从事件中获取，分支重命名后无需修改该文件。
-    # PR 与其他分支的构建产物不属于发布内容，也不应获取发布权限。deploy 依赖该 job，条件不成立时两者一并跳过。
+    # 仅默认分支推送、手动触发与关联工作流成功时构建并发布。deploy 依赖该 job，条件满足时一并运行。
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' &&

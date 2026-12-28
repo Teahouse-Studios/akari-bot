@@ -361,24 +361,24 @@ def test_collect_brand_and_color_catalogs_synthetic(tmp_path: Path):
     brand_dir = tmp_path / "assets" / "brand"
     _write(
         brand_dir,
-        "pixel/characters/akari/expressions_extra.py",
+        "pixel/characters/akaribot/expressions_extra.py",
         'EXPRESSIONS_COMEDY = {"sneeze": object()}\nDURATIONS_COMEDY = {"sneeze": 900}\n',
     )
     _write(
         brand_dir,
-        "pixel/characters/akari/features.py",
+        "pixel/characters/akaribot/features.py",
         "from .expressions_extra import DURATIONS_COMEDY, EXPRESSIONS_COMEDY\n"
         'EXPRESSIONS = {"smile": object(), **EXPRESSIONS_COMEDY}\n'
         'FACE_DURATIONS = {"smile": 400, **DURATIONS_COMEDY}\n',
     )
     _write(
         brand_dir,
-        "pixel/characters/akari/stories_entrances.py",
+        "pixel/characters/akaribot/stories_entrances.py",
         'ENTRANCE_STORIES = {"book_portal_in": object()}\n',
     )
     _write(
         brand_dir,
-        "pixel/characters/akari/stories.py",
+        "pixel/characters/akaribot/stories.py",
         'from .stories_entrances import ENTRANCE_STORIES\nSTORIES = {"water": object(), **ENTRANCE_STORIES}\n',
     )
     _write(

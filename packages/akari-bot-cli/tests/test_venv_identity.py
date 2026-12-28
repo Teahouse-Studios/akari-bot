@@ -58,5 +58,5 @@ async def test_venv_identity(tester: Tester):
     """cli.venv 环境所属范围判定测试"""
     await tester.test(_test_two_venvs_are_distinct, "2 个 venv 判定为不同环境")
     await tester.test(_test_same_venv_is_identical, "同一 venv 的不同解释器名称判定为同一环境")
-    await tester.test(_test_bare_interpreter_is_not_a_venv, "独立解释器不视作 venv")
+    await tester.test(_test_bare_interpreter_is_not_a_venv, "独立解释器按所在目录确定环境根目录")
     return tester

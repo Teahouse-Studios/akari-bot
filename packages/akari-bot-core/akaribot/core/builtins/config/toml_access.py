@@ -1,8 +1,8 @@
 """tomlkit 访问辅助。
 
-tomlkit 的下标操作在类型标注上返回 ``Item | Container``，而运行期的表项是同时实现
-两者接口的 ``Table``；``add`` 的标注只接受 ``Item``，运行期也接受纯 Python 值。
-本模块按运行期实际类型收窄下标结果，避免在各调用点重复断言。
+tomlkit 的下标操作在类型标注上返回 ``Item | Container``，而运行时的表项是同时实现
+两者接口的 ``Table``。``add`` 的标注仅接受 ``Item``，运行时也接受纯 Python 值。
+该模块集中使用 ``cast`` 补充表项读取与写入的类型标注，避免在各调用点重复编写。
 """
 
 from __future__ import annotations

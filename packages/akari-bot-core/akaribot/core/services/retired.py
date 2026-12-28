@@ -74,9 +74,9 @@ def parse_retired_routes(entries: list) -> dict[str, str | None]:
     """
     将 ``"源 -> 目标"`` 形式的配置解析为映射。
 
-    两端均按 ``client_name`` 解释，仅作用于具体实例而非整个平台种类。例如 ``"Telegram -> QQBot"``
-    仅退役默认实例 ``Telegram``，多实例下的 ``Telegram-alt`` 不受影响。配置 ``"Telegram-alt -> QQBot"``
-    可退役特定实例。在单实例部署场景中，``client_name`` 即为平台名称。
+    两端均按 ``client_name`` 精确匹配具体实例。例如 ``"Telegram -> QQBot"``
+    仅退役默认实例 ``Telegram``，退役多实例中的特定实例需要配置 ``"Telegram-alt -> QQBot"``。
+    在单实例部署场景中，``client_name`` 即为平台名称。
 
     如果仅填写源客户端且目标为 None，表示该客户端仅退役并无迁移目标。退役属于运营配置，
     单处笔误不应阻断实例启动，因此格式错误的项一律跳过并记录警告。

@@ -122,7 +122,7 @@ async def _test_waits_for_client_to_come_online():
 
 
 async def _test_gives_up_when_client_never_online():
-    # 重启提示并非关键路径，客户端确已离线时无限等待会导致 Server 阻塞于初始化阶段。
+    # 客户端确已离线时应放弃发送重启提示，避免 Server 阻塞于初始化阶段。
     client = "RESTARTB"
     alive = Alive.values.copy()
     try:

@@ -223,7 +223,7 @@ async def init_db(
         set_db_initialized(True)
         return True
     except asyncio.CancelledError:
-        # 初始化流程可能在部分连接建立后被取消。清理完成后保留取消语义，
+        # 初始化流程可能在部分连接建立后被取消。清理完成后继续向上抛出取消异常，
         # 确保上层生命周期控制逻辑能够正常停止。
         set_db_initialized(False)
         try:

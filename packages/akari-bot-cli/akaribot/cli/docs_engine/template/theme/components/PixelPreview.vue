@@ -685,10 +685,10 @@ async function handleExport(format: "apng" | "webp" | "gif" | "png"): Promise<vo
     if (format === "png") {
       path = "/api/angles.png";
       direction = DIRECTIONS[angle.value];
-      filename = `akari_${direction}_${size.value}.png`;
+      filename = `akaribot_${direction}_${size.value}.png`;
     } else {
       path = `/api/animation.${format}`;
-      filename = `akari_${choice.name}_${size.value}${isRandom ? `_${choice.seed}` : ""}.${format}`;
+      filename = `akaribot_${choice.name}_${size.value}${isRandom ? `_${choice.seed}` : ""}.${format}`;
     }
     const blob = await client.exportFile(path, size.value, choice, direction);
     if (!disposed) {

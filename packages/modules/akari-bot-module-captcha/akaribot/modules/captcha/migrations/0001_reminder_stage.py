@@ -20,4 +20,4 @@ async def upgrade(ctx: MigrationContext) -> None:
         return
     if await ctx.has_column(CHALLENGE_TABLE, "reminder_stage"):
         return
-    await ctx.add_column(CHALLENGE_TABLE, "reminder_stage", "INT NOT NULL DEFAULT 0")
+    await ctx.add_column(CHALLENGE_TABLE, "reminder_stage", "INT", null=False, default="0")

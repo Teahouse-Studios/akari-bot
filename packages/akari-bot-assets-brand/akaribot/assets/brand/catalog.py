@@ -157,18 +157,18 @@ def collect_brand_catalog(package_dir: Path, warnings: list[str]) -> dict[str, d
     :param warnings: 用于追加采集过程中的失败说明。
     :return: 包含 ``expressions``、``scenes`` 或 ``slots`` 的目录映射，无匹配数据时返回 ``None``。
     """
-    akari_dir = package_dir / "pixel" / "characters" / "akari"
+    character_dir = package_dir / "pixel" / "characters" / "akaribot"
     docs_meta_path = package_dir / "docs" / "config" / "global" / "docs.global.toml"
-    if not akari_dir.is_dir() and not docs_meta_path.is_file():
+    if not character_dir.is_dir() and not docs_meta_path.is_file():
         return None
     catalog: dict[str, dict[str, Any]] = {}
-    if (akari_dir / "features.py").is_file():
-        durations_raw = _resolve_grouped_dict(akari_dir, "features.py", "FACE_DURATIONS", package_dir, warnings)
+    if (character_dir / "features.py").is_file():
+        durations_raw = _resolve_grouped_dict(character_dir, "features.py", "FACE_DURATIONS", package_dir, warnings)
         durations: dict[str, str] = {}
         for key, _, val in durations_raw:
             if isinstance(val, ast.Constant) and isinstance(val.value, (int, float)):
                 durations[key] = str(val.value)
-        expr_entries = _resolve_grouped_dict(akari_dir, "features.py", "EXPRESSIONS", package_dir, warnings)
+        expr_entries = _resolve_grouped_dict(character_dir, "features.py", "EXPRESSIONS", package_dir, warnings)
         if expr_entries:
             expr_rows = [
                 {
@@ -188,8 +188,8 @@ def collect_brand_catalog(package_dir: Path, warnings: list[str]) -> dict[str, d
                 label_key="name",
                 code_label=True,
             )
-    if (akari_dir / "stories.py").is_file():
-        story_entries = _resolve_grouped_dict(akari_dir, "stories.py", "STORIES", package_dir, warnings)
+    if (character_dir / "stories.py").is_file():
+        story_entries = _resolve_grouped_dict(character_dir, "stories.py", "STORIES", package_dir, warnings)
         if story_entries:
             story_rows = [
                 {

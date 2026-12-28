@@ -206,7 +206,7 @@ class PackageInfo:
     :param provides_modules: 该包注册的模块名称。
     :param owned_tables: 该包拥有的数据表，供 ``--purge-data`` 使用。
     :param config_table: 该包在 ``config/`` 下的配置表名（例如 ``module_wiki``），无配置时为空字符串。
-        ``--purge-data`` 必须依据该字段定位扁平配置文件，禁止由 ``provides_modules`` 推断文件名。
+        ``--purge-data`` 仅依据该字段定位扁平配置文件。
     :param dependencies: 该包声明的依赖项。
     :param dependents: 依赖该包的分发名，core 可不提供。
     :param summary: 简短介绍，来自包元数据，无法获取时为空字符串。
@@ -586,7 +586,7 @@ class NotifyResult:
         """是否阻止继续卸载包。
 
         已尝试投递但未确认热卸载时为 ``True``。运行中的实例可能仍持有原有模块、任务与数据库上下文，
-        此时删除包会残留指向已删除代码的运行状态。实例未运行（未尝试投递）不视为阻塞。
+        此时删除包会残留指向已删除代码的运行状态。实例未运行时跳过投递并允许继续卸载。
         """
         return self.attempted and not self.delivered
 
@@ -1033,7 +1033,7 @@ class Instance:
         if not self.python_exists:
             raise CliError(i18n.t("cli.instance.python_missing", python=self.python))
         try:
-            # 子进程按 cwd 解析相对路径（例如默认 SQLite 连接），需要以实例根目录为基准，避免指向调用目录。
+            # 子进程按工作目录 cwd 解析默认 SQLite 等相对路径，因此将 cwd 设为实例根目录。
             completed = subprocess.run(  # noqa: S603
                 argv,
                 env=self.core_env(**env),

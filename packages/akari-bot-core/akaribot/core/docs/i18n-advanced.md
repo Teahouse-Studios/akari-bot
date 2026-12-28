@@ -11,7 +11,7 @@ tab_label: 进阶
 
 ## 模板插值
 
-- **动态插值**：使用 `${name}`，占位符名称按语义使用英文并与调用处关键字参数一一对应。 <DocHint label="保留参数" kind="limit" text="勿与 `key`、`fallback`、`locale_failed_prompt`、`disable_joke` 重名。" />
+- **动态插值**：使用 `${name}`，占位符名称按含义使用英文并与调用处关键字参数一一对应。 <DocHint label="保留参数" kind="limit" text="勿与 `key`、`fallback`、`locale_failed_prompt`、`disable_joke` 重名。" />
 - **平台术语**：`{TERM:...}` 由 `locales/terms/<语言>.json` 按平台替换措辞（例如“场景”“群组”）。
 
 ## 会话语言

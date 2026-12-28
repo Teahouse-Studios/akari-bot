@@ -16,7 +16,7 @@ from akaribot.core.api import Logger
 from akaribot.core.api.adapters import Paths, assets_path, cache_path, data_path, modules_path
 from .auth import verify_jwt
 
-# assets、data、cache 目录均位于实例目录下，因此展示路径以实例目录为基准。
+# assets、data、cache 目录均位于实例目录下，展示路径相对实例目录计算。
 # 若按文件层级反推仓库根目录，在 wheel 包安装形式下会解析至 site-packages 之外。
 ROOT_DIR = Paths.instance
 

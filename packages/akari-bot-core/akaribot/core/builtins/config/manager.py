@@ -1,4 +1,4 @@
-"""配置项语义层。"""
+"""配置项读写与管理接口。"""
 
 import multiprocessing
 import os

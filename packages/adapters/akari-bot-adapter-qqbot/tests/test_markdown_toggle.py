@@ -22,7 +22,7 @@ from akaribot.testing import func_case, Tester
 SWITCH_KEY = "use_markdown"
 
 # 平台能力集在导入时依据配置固定，在 qq_use_markdown 为 False 的环境中，Markdown 相关能力均为 False，
-# 无法验证覆盖逻辑。各用例使用启用 Markdown 的基准能力集并替换该开关，仅验证覆盖逻辑本身，避免受本机配置影响。
+# 无法验证覆盖逻辑。各用例使用启用 Markdown 的默认能力集并替换该开关，仅验证覆盖逻辑本身，避免受本机配置影响。
 MARKDOWN_ON_BASE = evolve(
     qqbot_features,
     support_markdown=True,

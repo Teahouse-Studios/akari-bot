@@ -31,7 +31,7 @@ filterwarnings = ["ignore:cannot collect test class:pytest.PytestCollectionWarni
 
 [tool.ruff]
 line-length = 120
-# 根目录 pyproject.toml 未声明 [project]，target-version 无法通过 requires-python 推导，必须明确声明。
+# 根目录 pyproject.toml 未声明 [project]，此处直接声明 target-version。
 target-version = "py312"
 
 [tool.ruff.lint]

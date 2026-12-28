@@ -257,7 +257,7 @@ class DocsThemeConfig:
     """站点主题设置。
 
     :param source: 主题来源，可选 ``auto``、``bundled``、``file:<路径>`` 或实例内的相对路径。
-    :param color: Material 3 Expressive（M3E）主题基准色，格式为 ``#rrggbb``。空字符串表示使用主题默认值。
+    :param color: Material 3 Expressive（M3E）主题色，格式为 ``#rrggbb``。空字符串表示使用主题默认值。
     """
 
     source: str = DEFAULT_THEME_SOURCE
@@ -438,7 +438,7 @@ class DocsConfig:
 
     @property
     def out_dir(self) -> Path:
-        """输出目录的绝对路径。配置为相对路径时以实例根目录为基准。"""
+        """输出目录的绝对路径。配置为相对路径时相对实例根目录解析。"""
         configured = Path(self.build.out_dir).expanduser()
         return configured if configured.is_absolute() else self.root / configured
 

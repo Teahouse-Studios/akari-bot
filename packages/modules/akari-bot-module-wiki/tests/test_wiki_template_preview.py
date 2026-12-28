@@ -737,7 +737,7 @@ async def test_wiki_template_preview(tester: Tester):
         (_test_whole_message_preview_keeps_multiple_templates, "多模板预览保留整条消息文本和全部模板"),
         (
             _test_generation_uses_actual_template_and_only_read_api,
-            "核验真实模板并只读解析完整参数，移出允许列表后拒绝执行",
+            "校验真实模板并只读解析完整参数，移出允许列表后拒绝执行",
         ),
         (_test_callback_identity_once_and_delete, "回调仅由原发送者触发 1 次，预览消息纳入删除追踪"),
         (_test_request_whitelist_redirects_and_resources, "API 查询参数与允许列表校验独立，重定向与资源遵循请求范围"),
