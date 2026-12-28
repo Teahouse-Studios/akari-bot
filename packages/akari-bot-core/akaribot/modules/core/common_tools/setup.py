@@ -14,6 +14,7 @@ from akaribot.core.types import Choice
 from akaribot.core.utils.button import arrange_buttons
 from akaribot.core.services.cooldown import COMMAND_COOLDOWNS_KEY
 
+
 setup = module(
     "setup",
     base=True,

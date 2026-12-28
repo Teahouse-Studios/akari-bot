@@ -15,7 +15,7 @@ from akaribot.core.builtins.session.internal import MessageSession
 from akaribot.core.constants.exceptions import SessionFinished
 from akaribot.testing import func_case, Tester
 from akaribot.modules.wiki.utils.wikilib import InvalidWikiError, WikiLib
-from akaribot.modules.wiki.wiki import query_pages
+from akaribot.modules.wiki.service.query import query_pages
 
 INVALID_IW_MESSAGE = "站点设置的 Interwiki 无效，请联系站点管理员解决此问题。"
 

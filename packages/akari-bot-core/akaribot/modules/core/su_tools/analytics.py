@@ -212,7 +212,7 @@ async def _(msg: Bot.MessageSession, module: str | None = None):
         plt.ylabel(ylabel, **ylabel_kwargs)
         plt.tick_params(axis="x", labelrotation=45, which="major", labelsize=10)
 
-        plt.gca().yaxis.get_major_locator().set_params(integer=True)
+        cast(Any, plt.gca().yaxis.get_major_locator()).set_params(integer=True)
         annotate_points(plt, data_x, data_y)
         path = f"{random_cache_path()}.png"
         plt.savefig(path)

@@ -116,7 +116,8 @@ class ServerAPI:
 
     @staticmethod
     @remote("server.get_web_render_status", timeout=30)
-    async def get_web_render_status() -> bool: ...
+    async def get_web_render_status() -> bool:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_runtime_stats", timeout=30)
@@ -168,23 +169,28 @@ class ServerAPI:
 
     @staticmethod
     @remote("server.get_modules_list", timeout=30)
-    async def get_modules_list() -> list[str]: ...
+    async def get_modules_list() -> list[str]:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_modules_info", timeout=30)
-    async def get_modules_info(locale: str = "zh_cn") -> dict: ...
+    async def get_modules_info(locale: str = "zh_cn") -> dict:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_module_helpdoc", timeout=30)
-    async def get_module_helpdoc(module: str, locale: str = "zh_cn") -> dict: ...
+    async def get_module_helpdoc(module: str, locale: str = "zh_cn") -> dict:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.get_module_related", timeout=30)
-    async def get_module_related(module: str) -> list[str]: ...
+    async def get_module_related(module: str) -> list[str]:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.post_module_action", timeout=7200)
-    async def post_module_action(module: str, action: Literal["load", "unload", "reload"]) -> bool: ...
+    async def post_module_action(module: str, action: Literal["load", "unload", "reload"]) -> bool:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.post_package_install", timeout=7200)
@@ -200,9 +206,8 @@ class ServerAPI:
 
     @staticmethod
     @remote("server.post_next_hop")
-    async def post_next_hop(
-        next_hops: list[str], message: MessageChain | MessageNodes, module_name: str = ""
-    ) -> bool: ...
+    async def post_next_hop(next_hops: list[str], message: MessageChain | MessageNodes, module_name: str = "") -> bool:
+        raise NotImplementedError
 
     @staticmethod
     @remote("server.resolve_session_unions", timeout=30)

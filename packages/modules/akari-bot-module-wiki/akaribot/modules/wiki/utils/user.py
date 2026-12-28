@@ -2,9 +2,18 @@ import re
 import urllib.parse
 from typing import Any
 
-from akaribot.core.api import Bot, MessageChain, I18NContext, Plain, Url, check_bool, rickroll, Logger
+from akaribot.core.api import (
+    Bot,
+    MessageChain,
+    I18NContext,
+    Plain,
+    Url,
+    check_bool,
+    rickroll,
+    Logger,
+)
 from akaribot.modules.wiki.utils.utils import strptime2ts
-from akaribot.modules.wiki.utils.wikilib import BlockedWikiError, WikiLib
+from akaribot.modules.wiki.utils.wikilib import BlockedWikiError, WikiInfo, WikiLib
 
 
 async def get_user_info(msg: Bot.MessageSession, username, wikiurl, headers=None):
@@ -13,7 +22,7 @@ async def get_user_info(msg: Bot.MessageSession, username, wikiurl, headers=None
         status = await wiki.check_wiki_available()
     except BlockedWikiError:
         return I18NContext("wiki.message.invalid.blocked")
-    if not status.available:
+    if not status.available or not isinstance(status.value, WikiInfo):
         return I18NContext("wiki.message.user.wiki_unavailable", wikiurl=wikiurl)
     wiki.wiki_info = status.value
     match_interwiki = re.match(r"(.*?):(.*)", username)
@@ -80,6 +89,7 @@ async def get_user_info(msg: Bot.MessageSession, username, wikiurl, headers=None
         data["gender"] = "{I18N:wiki.message.user.gender.male}"
     else:
         data["gender"] = "{I18N:message.unknown}"
+    # if one day LGBTers...
 
     if "blockedby" in base_user_info:
         data["blocked_by"] = base_user_info.get("blockedby")

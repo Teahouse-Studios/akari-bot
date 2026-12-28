@@ -19,7 +19,7 @@ from akaribot.modules.wiki.utils.disambiguation import (
     parse_disambiguation_html,
 )
 from akaribot.modules.wiki.utils.wikilib import WikiInfo, WikiLib
-from akaribot.modules.wiki.wiki import _build_disambiguation_output
+from akaribot.modules.wiki.service.output import _build_disambiguation_output
 
 PARTICLE_HTML = """
 <div class="mw-content-ltr mw-parser-output">

@@ -225,8 +225,8 @@ async def test_wiki_diff_entries(tester: Tester):
                 )
             ),
         ),
-        patch("akaribot.modules.wiki.wiki._start_background_with_release", new=background),
-        patch("akaribot.modules.wiki.inline._start_background_with_release", new=background),
+        patch("akaribot.modules.wiki.service.lifecycle._start_background_with_release", new=background),
+        patch("akaribot.modules.wiki.service.lifecycle._start_background_with_release", new=background),
         patch.object(Bot.Info, "web_render_status", False),
     ):
         for value in [

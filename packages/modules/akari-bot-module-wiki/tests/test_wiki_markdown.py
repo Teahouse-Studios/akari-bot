@@ -9,7 +9,7 @@ from akaribot.core.builtins.session.internal import MessageSession
 from akaribot.core.constants.exceptions import SessionFinished
 from akaribot.testing import func_case, Tester
 from akaribot.modules.wiki.utils.wikilib import PageInfo, WikiInfo, WikiLib
-from akaribot.modules.wiki.wiki import query_pages
+from akaribot.modules.wiki.service.query import query_pages
 
 
 async def _capture_page_desc(support_markdown: bool):
@@ -43,7 +43,7 @@ async def _capture_page_desc(support_markdown: bool):
     with (
         patch.object(WikiLib, "parse_page_info", new=AsyncMock(return_value=page)),
         patch("akaribot.modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("akaribot.modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("akaribot.modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
         patch.object(MessageSession, "hold", new=AsyncMock()),
         patch.object(MessageSession, "release", new=AsyncMock()),
         patch.object(MessageSession, "finish", new=_finish),

@@ -369,22 +369,22 @@ class MessageChain:
             elif isinstance(x, URLElement):
                 url_policy = evaluate_url_policy(x.original_url)
                 if url_policy.blocked:
-                    locale = session_info.locale if session_info else Locale(default_locale)
+                    locale = session.locale if session else Locale(default_locale)
                     value.append(PlainElement.assign(locale.t("message.url.blocked"), disable_joke=True))
                     continue
 
                 globally_trusted = bool(
-                    session_info and session_info.use_url_manager and x.trusted is None and url_policy.allowed
+                    session and session.use_url_manager and x.trusted is None and url_policy.allowed
                 )
                 # 模块明确标记为不可信，或未指定可信状态且会话启用了 URLManager 时，链接按未认证处理。
                 needs_guard = bool(
-                    session_info
+                    session
                     and not globally_trusted
                     and x.trusted is not True
-                    and (x.trusted is False or session_info.use_url_manager)
+                    and (x.trusted is False or session.use_url_manager)
                 )
-                if needs_guard and session_info.support_markdown and enable_markdown:
-                    title = session_info.locale.t("message.url.untrusted")
+                if needs_guard and session.support_markdown and enable_markdown:
+                    title = session.locale.t("message.url.untrusted")
                     value.append(PlainElement.assign(f"```{title}\n{x.original_url}\n```", disable_joke=True))
                     continue
 
@@ -405,14 +405,14 @@ class MessageChain:
                 if session_info and session_info.support_action_text and enable_markdown and x.text.text:
                     value.append(x)
                 else:
-                    _append_inline(value, x.to_plain(session_info))
+                    _append_inline(value, x.to_plain(session))
 
             elif isinstance(x, ButtonElement):
-                if not session_info or session_info.support_button:
+                if not session or session.support_button:
                     value.append(x)
 
             elif isinstance(x, ButtonFrameElement):
-                if not session_info or session_info.support_button:
+                if not session or session.support_button:
                     value.append(x)
 
             else:

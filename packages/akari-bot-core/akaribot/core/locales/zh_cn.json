@@ -36,6 +36,7 @@
     "config.comments.config.petal_lost_limit": "单日失去花瓣上限。",
     "config.comments.config.petal_keep_rate": "花瓣周期结算时保留的比例，取值范围为 0 到 1。",
     "config.comments.config.petal_reset_crontab": "花瓣周期的 Cron 表达式。",
+    "config.comments.config.petal_sign_distribution": "签到获取花瓣数量使用的概率分布（支持“uniform”“geometry”或“binomial”）。",
     "config.comments.config.petal_sign_max": "单日签到获取花瓣上限。",
     "config.comments.config.petal_sign_min": "单日签到获取花瓣下限。",
     "config.comments.config.petal_sign_rate": "签到获取花瓣概率，取值范围为 0 到 1，获取数量呈几何分布。",

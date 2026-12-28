@@ -148,7 +148,17 @@ class DrawBest:
         text_width = bbox[2] - bbox[0]
         text_height = bbox[3] - bbox[1]
 
-        rect = [x, y, x + text_width + padding * 2, y + text_height + padding * 2]
+        star_count, star_color = DrawBest._get_rating_star_info(rating)
+
+        star_size = max(1, int((text_height + padding * 2 - 4) * 0.4))
+        star_gap = 8 if star_count else 0
+
+        rect = [
+            x,
+            y,
+            x + text_width + padding * 2,
+            y + text_height + padding * 2,
+        ]
 
         star_count, star_color = DrawBest._get_rating_star_info(rating)
         star_size = max(1, int((text_height + padding * 2 - 4) * 0.4))
@@ -159,6 +169,7 @@ class DrawBest:
             gradient = Image.new("RGB", (rect[2] - rect[0], rect[3] - rect[1]))
             grad_draw = ImageDraw.Draw(gradient)
             width = gradient.width
+
             for i, color in enumerate(gradient_colors[:-1]):
                 next_color = gradient_colors[i + 1]
                 for x_pos in range(
@@ -183,6 +194,7 @@ class DrawBest:
                         / (width / (len(gradient_colors) - 1))
                     )
                     grad_draw.line([(x_pos, 0), (x_pos, gradient.height)], fill=(r, g, b))
+
             mask = Image.new("L", gradient.size, 0)
             mask_draw = ImageDraw.Draw(mask)
             mask_draw.rounded_rectangle([0, 0, gradient.width, gradient.height], radius=10, fill=255)
@@ -217,9 +229,11 @@ class DrawBest:
             }
 
             layout = layouts[star_count]
-            min_dx = min(sx for sx, sy in layout)
 
-            center_x = rect[2] + star_gap + w / 2 - min_dx * step_x
+            max_dx = max(abs(sx) for item in layouts.values() for sx, _ in item)
+            slot_width = (max_dx * 2 + 1) * step_x
+
+            center_x = rect[2] + star_gap + slot_width / 2
             center_y = y + padding + text_height / 2
 
             for sx, sy in layout:

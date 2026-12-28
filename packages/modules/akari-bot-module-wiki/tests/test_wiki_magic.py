@@ -21,7 +21,7 @@ from akaribot.modules.wiki.utils.magic import (
     get_registry,
 )
 from akaribot.modules.wiki.utils.wikilib import InvalidWikiError, WikiInfo, WikiLib
-from akaribot.modules.wiki.wiki import query_expressions
+from akaribot.modules.wiki.service.expressions import query_expressions
 
 API = "https://example.org/api.php"
 START_WIKI = "~wiki set https://zh.minecraft.wiki/api.php"
@@ -382,13 +382,13 @@ async def _route(
 
     with (
         patch("akaribot.modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("akaribot.modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
-        patch("akaribot.modules.wiki.wiki.get_registry", new=prepare),
+        patch("akaribot.modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("akaribot.modules.wiki.service.expressions.get_registry", new=prepare),
         patch(
-            "akaribot.modules.wiki.wiki.expand_magic",
+            "akaribot.modules.wiki.service.expressions.expand_magic",
             new=AsyncMock(side_effect=expand_error, return_value=(value, is_url)),
         ) as expand,
-        patch("akaribot.modules.wiki.wiki.query_pages", new=AsyncMock()) as templates,
+        patch("akaribot.modules.wiki.service.query.query_pages", new=AsyncMock()) as templates,
         patch.object(MessageSession, "finish", new=finish),
     ):
         try:
@@ -404,7 +404,7 @@ async def _test_long_result_confirmation():
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(MessageSession, "wait_confirm", new=AsyncMock(return_value=True)) as confirm,
         patch(
-            "akaribot.modules.wiki.wiki.msgchain2image",
+            "akaribot.modules.wiki.service.expressions.msgchain2image",
             new=AsyncMock(return_value=[ImageElement.assign("rendered")]),
         ) as render,
     ):
@@ -438,7 +438,7 @@ async def _test_long_result_rejection_and_url_policy():
     with (
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(MessageSession, "wait_confirm", new=AsyncMock(return_value=True)) as confirm,
-        patch("akaribot.modules.wiki.wiki.msgchain2image", new=AsyncMock()) as render,
+        patch("akaribot.modules.wiki.service.expressions.msgchain2image", new=AsyncMock()) as render,
     ):
         captured, _, _, _ = await _route(
             "{{#fullurl:Stone}}",
@@ -452,7 +452,7 @@ async def _test_long_result_rejection_and_url_policy():
     with (
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(MessageSession, "wait_confirm", new=AsyncMock(return_value=True)),
-        patch("akaribot.modules.wiki.wiki.msgchain2image", new=AsyncMock(return_value=False)),
+        patch("akaribot.modules.wiki.service.expressions.msgchain2image", new=AsyncMock(return_value=False)),
     ):
         captured, _, _, _ = await _route(
             "{{#expr:1+1}}",
@@ -588,7 +588,7 @@ async def test_wiki_magic_inline(tester: Tester):
             message.append(Plain("Template:" + titles[0]))
             await msg.finish(message)
 
-        with patch("akaribot.modules.wiki.wiki.query_pages", new=template_query):
+        with patch("akaribot.modules.wiki.service.query.query_pages", new=template_query):
             for command, expected in [
                 ("{{Infobox|name={{SITENAME}}}}", Match("Template:Infobox")),
                 ("{{Template:SITENAME}}", Match("Template:SITENAME")),
@@ -601,7 +601,10 @@ async def test_wiki_magic_inline(tester: Tester):
             assert title == "List of magic words" and kwargs["lang"] == "en"
             await msg.finish(Plain(title))
 
-        with patch("akaribot.modules.wiki.wiki.query_pages", new=page_query):
+        with (
+            patch("akaribot.modules.wiki.service.query.query_pages", new=page_query),
+            patch("akaribot.modules.wiki.wiki.query_pages", new=page_query),
+        ):
             await tester.integrate(
                 "~wiki List of magic words -l en",
                 Match("List of magic words"),

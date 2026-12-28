@@ -25,7 +25,7 @@ from akaribot.core.i18n import Locale
 from akaribot.core.loader import ModulesManager
 from akaribot.testing import func_case, Tester
 from akaribot.modules.wiki.utils.wikilib import PageInfo, WikiInfo, WikiLib
-from akaribot.modules.wiki.wiki import query_pages
+from akaribot.modules.wiki.service.query import query_pages
 
 
 API = "https://example.com/api.php"
@@ -85,13 +85,16 @@ async def _run_query(
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(WikiLib, "parse_page_info", new=parse_result),
         patch("akaribot.modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=_target())),
-        patch("akaribot.modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("akaribot.modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
         patch(
-            "akaribot.modules.wiki.wiki._render_preview_items",
+            "akaribot.modules.wiki.service.callbacks._render_preview_items",
             new=render_preview or AsyncMock(return_value=MessageChain.assign("rendered preview")),
         ),
-        patch("akaribot.modules.wiki.wiki.generate_screenshot", new=AsyncMock(return_value=["/tmp/wiki-preview.png"])),
-        patch("akaribot.modules.wiki.wiki._start_background_with_release", new=_run_background),
+        patch(
+            "akaribot.modules.wiki.service.callbacks.generate_screenshot",
+            new=AsyncMock(return_value=["/tmp/wiki-preview.png"]),
+        ),
+        patch("akaribot.modules.wiki.service.lifecycle._start_background_with_release", new=_run_background),
         patch.object(MessageSession, "hold", new=AsyncMock()),
         patch.object(MessageSession, "release", new=AsyncMock()),
         patch.object(MessageSession, "send_message", new=_send_message),

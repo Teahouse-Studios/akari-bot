@@ -6,7 +6,14 @@ from attrs import define
 from bs4 import BeautifulSoup
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from akaribot.core.api import I18NContext, Logger, check, contain_badwords, dirty_check_enabled, evaluate_url_policy
+from akaribot.core.api import (
+    contain_badwords,
+    I18NContext,
+    check,
+    dirty_check_enabled,
+    evaluate_url_policy,
+    Logger,
+)
 from .magic import extract_expressions
 from .preview_render import PreviewRequests, render_preview_document, render_shell_document
 from .wikilib import WikiInfo
@@ -335,7 +342,7 @@ async def generate_template_preview(invocation, session, *, source=None, invocat
                 if not evaluate_url_policy(invocation.api).allowed:
                     raise TemplatePreviewError("not_allowed")
                 return image
-    except TimeoutError as error:
-        raise TemplatePreviewError("timeout") from error
+    except TimeoutError:
+        raise TemplatePreviewError("timeout")
     finally:
         _ACTIVE_SENDERS.discard(sender)

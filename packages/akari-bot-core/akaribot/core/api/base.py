@@ -126,6 +126,7 @@ __all__ = [
     "SessionContextUnavailable",
     "SessionFinished",
     "SessionInfo",
+    "SessionTaskManager",
     "SourceOptions",
     "Stop",
     "StopScope",
@@ -315,6 +316,7 @@ if TYPE_CHECKING:
         confirm_prompt_key,
     )
     from akaribot.core.builtins.session.lock import ExecutionLockList
+    from akaribot.core.builtins.session.tasks import SessionTaskManager
     from akaribot.core.builtins.utils import command_prefix, confirm_command
 
     # 消息元素与消息链，即模块回复给用户的内容构造块。
@@ -553,6 +555,7 @@ LAZY_MODULES: dict[str, tuple[str, ...]] = {
         "confirm_prompt_key",
     ),
     "akaribot.core.builtins.session.lock": ("ExecutionLockList",),
+    "akaribot.core.builtins.session.tasks": ("SessionTaskManager",),
     "akaribot.core.builtins.utils": ("command_prefix", "confirm_command"),
     "akaribot.core.component": ("Bind", "module"),
     "akaribot.core.config": ("CFGManager",),

@@ -127,6 +127,13 @@ def _require_message_chain(session_info, message_chain) -> MessageChain:
     return message
 
 
+def _require_message_chain(session_info, message_chain) -> MessageChain:
+    message = get_message_chain(session_info, chain=message_chain)
+    if not isinstance(message, MessageChain):
+        raise TypeError("MockMessageSession only supports MessageChain")
+    return message
+
+
 class MockMessageSession(MessageSession):
     def __init__(
         self,
