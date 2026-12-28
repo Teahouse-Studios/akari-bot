@@ -153,7 +153,7 @@ class TomlStore:
             try:
                 for cfg_name, cfg in self.user_values.items():
                     file_path = self.path / (cfg_name if cfg_name.endswith(".toml") else f"{cfg_name}.toml")
-                    content = toml_dumps(cfg, sort_keys=True)
+                    content = toml_dumps(cfg)
                     # 仅写入内容确有变化的文件，避免重写全部配置文件而延长临界区或触发其他进程不必要的重新加载。
                     if file_path.exists() and file_path.read_text(encoding="utf-8") == content:
                         continue

@@ -317,6 +317,123 @@ def _test_target_database_hardlink_cannot_modify_source():
         return False
 
 
+def _test_duplicate_backup_config_skipped_and_cannot_override():
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        root = _legacy(Path(temporary) / "old")
+        (root / "config" / "bot_matrix.toml").write_text(
+            '[bot_matrix]\nenable = true\n[bot_matrix_secret]\ntoken = "a"\n',
+            encoding="utf-8",
+        )
+        (root / "config" / "bot_matrix_.toml").write_text(
+            '[bot_matrix]\nenable = false\n[bot_matrix_secret]\ntoken = "old"\n',
+            encoding="utf-8",
+        )
+        legacy = migrate._inspect(root)
+        instance = _instance(Path(temporary) / "new")
+        _copy(legacy, instance)
+        return (
+            legacy.adapters == ("matrix",)
+            and (instance.config_dir / "bot_matrix.toml").is_file()
+            and not (instance.config_dir / "bot_matrix_.toml").exists()
+        )
+
+
+def _test_matrix_store_fallback_and_ignored_junk_files():
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        root = _legacy(Path(temporary) / "old")
+        files = {
+            "matrix_store/next_batch.txt": "root-batch",
+            "assets/i18n_cache/old.db": "stale-i18n",
+            "data/.DS_Store": "junk",
+            "data/private/default/__pycache__/a.pyc": "bytecode",
+            "data/private/default/keep.txt": "ok",
+        }
+        for rel, content in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        instance = _instance(Path(temporary) / "new")
+        _copy(migrate._inspect(root), instance, force=True)
+        copied = _contents(instance.root)
+        return (
+            copied.get(Path("data/private/matrix/matrix_store/next_batch.txt")) == b"root-batch"
+            and copied.get(Path("data/private/default/keep.txt")) == b"ok"
+            and not any(p.parts[:2] == ("data", "i18n_cache") for p in copied)
+            and Path("data/.DS_Store") not in copied
+            and not any(p.suffix == ".pyc" for p in copied)
+        )
+
+
+def _test_inspect_detects_builtin_core_modules():
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        root = _legacy(Path(temporary) / "old")
+        target = root / "modules" / "core" / "common_tools" / "help.py"
+        target.parent.mkdir(parents=True)
+        target.write_text(
+            'from x import module\nhelp_mod = module("help")\nabout = module(module_name="about")\n', encoding="utf-8"
+        )
+        legacy = migrate._inspect(root)
+        return legacy.builtin_modules == ("about", "help")
+
+
+def _test_scan_placeholders_only_flags_enabled_adapters():
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        instance = _instance(Path(temporary) / "new")
+        (instance.config_dir / "bot_telegram.toml").write_text(
+            '[bot_telegram]\nenable = true\n[bot_telegram_secret]\ntoken = "<Replace me with str value>"\n',
+            encoding="utf-8",
+        )
+        (instance.config_dir / "bot_matrix.toml").write_text(
+            '[bot_matrix]\nenable = false\n[bot_matrix_secret]\ntoken = "<Replace me with str value>"\n',
+            encoding="utf-8",
+        )
+        log = migrate.MigrationLog()
+        migrate._scan_placeholders(instance, log)
+        return log.credential_files == ["bot_telegram.toml"] and len(log.placeholders) == 2
+
+
+def _test_dry_run_report_skips_missing_adapter_and_uses_planned_label():
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        root = _legacy(Path(temporary) / "old")
+        (root / "config" / "bot_api.toml").write_text("[bot_api]\nenable = true\n", encoding="utf-8")
+        target = Path(temporary) / "new"
+        captured: list[list[tuple[str, str]]] = []
+
+        def fake_install(_instance, targets, **_kwargs):
+            captured.append(list(targets))
+
+        with (
+            patch.object(migrate, "_load_catalog", return_value=_catalog()),
+            patch.object(migrate, "_install_packages", side_effect=fake_install),
+            patch.object(migrate, "_convert_database"),
+        ):
+            dry_result = CliRunner().invoke(migrate.app, [str(root), "--instance", str(target), "--dry-run"])
+            real_result = CliRunner().invoke(migrate.app, [str(root), "--instance", str(target), "--no-venv"])
+        report_text = (
+            (target / "migration-report.md").read_text(encoding="utf-8")
+            if (target / "migration-report.md").is_file()
+            else ""
+        )
+        # Rich Markdown 会将列表项前缀 `- ` 渲染为项目符号，断言仅核对正文片段。
+        planned_label = (
+            i18n.t("cli.migrate.report.install_planned_dry_run", items="__items__")
+            .split("__items__", 1)[0]
+            .lstrip("- ")
+        )
+        installed_skip_label = (
+            i18n.t("cli.migrate.report.install_skipped", items="__items__").split("__items__", 1)[0].lstrip("- ")
+        )
+        return (
+            dry_result.exit_code == 0
+            and planned_label in dry_result.output
+            and installed_skip_label not in dry_result.output
+            and real_result.exit_code == 0
+            and len(captured) == 1
+            and all(dist != "akari-bot-adapter-api" for _, dist in captured[0])
+            and "akari-bot-adapter-api" in report_text
+        )
+
+
 @func_case
 async def test_migrate_safety(tester: Tester):
     i18n.build_locale_snapshot(list(i18n.SUPPORTED_LOCALES), [i18n.locales_dir()], "akaribot-cli")
@@ -338,4 +455,18 @@ async def test_migrate_safety(tester: Tester):
     await tester.test(_test_conflicting_target_database_rejected_before_copy, "目标数据库冲突在复制前被拒绝")
     await tester.test(_test_target_data_symlink_cannot_write_source, "目标数据符号链接无法写入源项目")
     await tester.test(_test_target_database_hardlink_cannot_modify_source, "目标数据库硬链接无法修改源数据库")
+    await tester.test(
+        _test_duplicate_backup_config_skipped_and_cannot_override, "重复表名备份配置被跳过且保留正式配置的启用状态"
+    )
+    await tester.test(
+        _test_matrix_store_fallback_and_ignored_junk_files,
+        "回退迁移 matrix_store 并忽略系统杂项文件、字节码缓存与过期缓存",
+    )
+    await tester.test(_test_inspect_detects_builtin_core_modules, "通过 AST 识别旧项目内置模块名称")
+    await tester.test(
+        _test_scan_placeholders_only_flags_enabled_adapters, "仅将已启用适配器的占位符计入缺失登录信息的文件列表"
+    )
+    await tester.test(
+        _test_dry_run_report_skips_missing_adapter_and_uses_planned_label, "试运行报告展示计划安装标签且跳过缺失适配器"
+    )
     return tester

@@ -73,14 +73,22 @@ def _catalog() -> RegistryCatalog:
             provides_modules=provides,
             legacy_module_map=provides,
         )
+    entries["akari-bot-module-threedsdb"] = RegistryEntry(
+        name="threedsdb",
+        dist="akari-bot-module-threedsdb",
+        kind="module",
+        provides_modules=("3dsdb",),
+        legacy_module_map=("3dsdb",),
+    )
     return RegistryCatalog(entries=entries)
 
 
-def _legacy(enabled: tuple[str, ...], *, readable: bool) -> LegacyProject:
+def _legacy(enabled: tuple[str, ...], *, readable: bool, builtin: tuple[str, ...] = ()) -> LegacyProject:
     return LegacyProject(
         root=Path("/nonexistent-legacy"),
         module_dirs=ALL_DIRS,
         enabled_modules=enabled,
+        builtin_modules=builtin,
         module_status_readable=readable,
     )
 
@@ -149,6 +157,26 @@ def _test_absent_database_is_reported_unreadable():
     return names == () and readable is False
 
 
+def _test_builtin_modules_excluded_from_unmapped():
+    plan = _plan_migration(
+        _legacy(("about", "dice", "custom_mod"), readable=True, builtin=("about", "help")),
+        _index(),
+        _catalog(),
+    )
+    return (
+        plan.builtin_modules == ["about"]
+        and plan.module_dists == ["akari-bot-module-dice"]
+        and plan.unmapped == ["custom_mod"]
+    )
+
+
+def _test_aliased_module_dir_not_marked_skipped():
+    plan = _plan_migration(_legacy(("3dsdb",), readable=True), _index(), _catalog())
+    return (
+        plan.module_dists == ["akari-bot-module-threedsdb"] and "threedsdb" not in plan.skipped and plan.unmapped == []
+    )
+
+
 @func_case
 async def test_migrate_plan(tester: Tester):
     """cli.commands.migrate 迁移候选与跳过诊断测试"""
@@ -160,4 +188,8 @@ async def test_migrate_plan(tester: Tester):
     await tester.test(_test_enabled_modules_reads_load_flag, "仅读取 load = 1 的记录")
     await tester.test(_test_missing_status_table_is_reported_unreadable, "缺少 module_status 数据表时判定为不可读")
     await tester.test(_test_absent_database_is_reported_unreadable, "缺少数据库文件时判定为不可读")
+    await tester.test(
+        _test_builtin_modules_excluded_from_unmapped, "核心内置模块归入 builtin_modules 且未列入 unmapped"
+    )
+    await tester.test(_test_aliased_module_dir_not_marked_skipped, "目录名与注册名称不一致时未列入跳过清单")
     return tester

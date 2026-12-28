@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "akari-bot-core"
-version = "0.3.3"
+version = "0.3.4"
 readme = "README.md"
 description = "AkariBot 核心运行时，包括机器人主程序、模块加载与公共组件"
 license = "AGPL-3.0-only"

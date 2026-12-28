@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import shutil
 import sqlite3
@@ -51,9 +52,8 @@ OLD_MODULES_DIR = "modules"
 CORE_MODULE_DIR = "core"
 ADAPTER_DIST_PREFIX = "akari-bot-adapter-"
 
-# 旧 assets 布局到新实例 data 布局的对照，与 `core/scripts/migrate_assets_to_data.py` 的 MOVES 一致。
+# 旧 assets 与根目录状态文件到新实例 data 布局的对照，仅在目标缺失时回退复制。
 ASSET_MOVES = (
-    ("assets/i18n_cache", "data/i18n_cache"),
     ("assets/private", "data/private"),
     ("assets/union_merge_logs", "data/union_merge_logs"),
     ("assets/bad_words", "data/filter_words"),
@@ -61,7 +61,11 @@ ASSET_MOVES = (
     ("assets/config_store_bak", "data/config_store_bak"),
     ("assets/url_audit/allowlist/user.txt", "data/url_audit/allowlist/user.txt"),
     ("assets/url_audit/blocklist/user.txt", "data/url_audit/blocklist/user.txt"),
+    ("matrix_store", "data/private/matrix/matrix_store"),
 )
+
+IGNORED_COPY_FILENAMES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
+IGNORED_COPY_DIRNAMES = frozenset({"__pycache__"})
 
 
 @dataclass
@@ -74,6 +78,7 @@ class LegacyProject:
     :param database_file: 配置指定的主数据库文件。
     :param module_dirs: ``modules/`` 下的模块目录名。
     :param enabled_modules: 旧数据库 ``module_status`` 中 ``load = 1`` 的模块名称。
+    :param builtin_modules: 旧项目 ``modules/core/`` 下注册的内置模块名称。
     :param module_status_readable: 旧数据库是否至少有一个文件读取成功，为 ``False`` 时需要人工确认已启用的模块。
     :param adapters: 旧配置中 ``enable = true`` 的平台名称。
     :param locale: 旧配置的 ``default_locale``。
@@ -87,6 +92,7 @@ class LegacyProject:
     database_file: Path | None = None
     module_dirs: tuple[str, ...] = ()
     enabled_modules: tuple[str, ...] = ()
+    builtin_modules: tuple[str, ...] = ()
     module_status_readable: bool = False
     adapters: tuple[str, ...] = ()
     locale: str = DEFAULT_LOCALE
@@ -99,6 +105,7 @@ class MigrationPlan:
     """迁移计划，记录模块映射结果与待安装的包。
 
     :param modules: ``(旧模块名称, 新分发名, 名称来源)`` 三元组。
+    :param builtin_modules: 属于 ``akari-bot-core`` 的内置模块名称。
     :param unmapped: 无对应包的旧模块名称。
     :param skipped: 旧 ``modules/`` 中存在目录，但旧数据库显示从未加载的模块名称。
     :param status_readable: 旧数据库是否可读。为 ``False`` 时无法判断被跳过模块的启用状态，需要人工确认。
@@ -107,6 +114,7 @@ class MigrationPlan:
     """
 
     modules: list[tuple[str, str, str]] = field(default_factory=list)
+    builtin_modules: list[str] = field(default_factory=list)
     unmapped: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
     status_readable: bool = False
@@ -144,6 +152,8 @@ class MigrationLog:
     tallies: list[CopyTally] = field(default_factory=list)
     installed: list[str] = field(default_factory=list)
     install_skipped: list[str] = field(default_factory=list)
+    install_planned: list[str] = field(default_factory=list)
+    install_skip_reason: str = ""
     install_failed: list[tuple[str, str]] = field(default_factory=list)
     placeholders: list[tuple[str, int]] = field(default_factory=list)
     credential_files: list[str] = field(default_factory=list)
@@ -202,6 +212,7 @@ def _inspect_stopped(root: Path) -> LegacyProject:
         database_file=primary,
         module_dirs=_module_dirs(root / OLD_MODULES_DIR),
         enabled_modules=enabled_modules,
+        builtin_modules=_builtin_modules(root / OLD_MODULES_DIR / CORE_MODULE_DIR),
         module_status_readable=status_readable,
         adapters=library.adapters,
         locale=library.locale,
@@ -219,34 +230,59 @@ class _ConfigFacts:
     failures: tuple[str, ...]
 
 
+def _table_base_name(table: str) -> str:
+    return table.removesuffix("_secret")
+
+
 def _read_config_facts(root: Path) -> _ConfigFacts:
-    config_files = tuple(sorted(path for path in (root / OLD_CONFIG_DIR).glob("*.toml") if path.is_file()))
-    tables: dict[str, Mapping[str, Any]] = {}
+    raw_files = sorted(path for path in (root / OLD_CONFIG_DIR).glob("*.toml") if path.is_file())
+    parsed: list[tuple[Path, Mapping[str, Any]]] = []
     failures: list[str] = []
     main: Mapping[str, Any] = {}
-    for path in config_files:
+    canonical_tables: set[str] = set()
+    for path in raw_files:
         try:
             data = tomllib.loads(path.read_text(encoding="utf-8"))
         except (OSError, tomllib.TOMLDecodeError) as exc:
             failures.append(i18n.t("cli.migrate.error.config_item", path=path.relative_to(root), error=exc))
             continue
+        parsed.append((path, data))
         if path.name == "config.toml":
             main = data
-        for table, value in data.items():
-            if isinstance(value, Mapping):
-                tables[table] = value
-    secret = main.get("secret") if isinstance(main.get("secret"), Mapping) else {}
-    adapters: list[str] = []
-    for table, value in tables.items():
-        if not table.startswith("bot_"):
+            for table, value in data.items():
+                if isinstance(value, Mapping):
+                    canonical_tables.add(table)
             continue
-        platform = table[len("bot_") :]
-        # 带实例 ID 的表（bot_telegram-alt）是生成产物，迁移仅识别基础配置表。
-        if platform and "-" not in platform and value.get("enable") is True:
-            adapters.append(platform)
+        for table, value in data.items():
+            if isinstance(value, Mapping) and (table == path.stem or _table_base_name(table) == path.stem):
+                canonical_tables.add(table)
+                canonical_tables.add(_table_base_name(table))
+
+    config_files: list[Path] = []
+    adapters: list[str] = []
+    for path, data in parsed:
+        table_names = [table for table, value in data.items() if isinstance(value, Mapping)]
+        if path.name != "config.toml" and table_names:
+            matches_stem = any(table == path.stem or _table_base_name(table) == path.stem for table in table_names)
+            duplicates_canonical = any(
+                table in canonical_tables or _table_base_name(table) in canonical_tables for table in table_names
+            )
+            # 跳过重复定义规范配置表的备份文件（例如 `bot_matrix_.toml`），防止覆盖正式配置或迁入过期登录信息。
+            if not matches_stem and duplicates_canonical:
+                continue
+        config_files.append(path)
+        for table in table_names:
+            if not table.startswith("bot_"):
+                continue
+            platform = table[len("bot_") :]
+            value = data[table]
+            # 带实例 ID 的表（`bot_telegram-alt`）是生成产物，且配置表名必须与文件名主干一致。
+            if platform and "-" not in platform and table == path.stem and value.get("enable") is True:
+                adapters.append(platform)
+    secret = main.get("secret") if isinstance(main.get("secret"), Mapping) else {}
     return _ConfigFacts(
-        config_files=config_files,
-        adapters=tuple(sorted(adapters)),
+        config_files=tuple(config_files),
+        adapters=tuple(sorted(set(adapters))),
         locale=str(main.get("default_locale") or DEFAULT_LOCALE),
         db_path=str(secret.get("db_path") or ""),
         failures=tuple(failures),
@@ -298,6 +334,42 @@ def _sqlite_database_file(root: Path, link: str) -> Path:
         raise CliError(i18n.t("cli.migrate.error.memory_database"))
     path = Path(filename).expanduser()
     return (path if path.is_absolute() else root / path).resolve()
+
+
+def _builtin_modules(core_dir: Path) -> tuple[str, ...]:
+    if not core_dir.is_dir():
+        return ()
+    found: set[str] = set()
+    for path in sorted(core_dir.rglob("*.py")):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            name = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
+            if name != "module":
+                continue
+            literal = next(
+                (arg.value for arg in node.args if isinstance(arg, ast.Constant) and isinstance(arg.value, str)),
+                None,
+            )
+            keyword = next(
+                (
+                    item.value.value
+                    for item in node.keywords
+                    if item.arg == "module_name"
+                    and isinstance(item.value, ast.Constant)
+                    and isinstance(item.value.value, str)
+                ),
+                None,
+            )
+            value = literal if literal is not None else keyword
+            if value:
+                found.add(value)
+    return tuple(sorted(found))
 
 
 def _module_dirs(modules_root: Path) -> tuple[str, ...]:
@@ -382,10 +454,27 @@ def _legacy_index(catalog: engine.RegistryCatalog) -> dict[str, str]:
     return index
 
 
+def _dir_index(catalog: engine.RegistryCatalog) -> dict[str, str]:
+    index: dict[str, str] = {}
+    for entry in catalog.entries.values():
+        if entry.kind != "module":
+            continue
+        for name in (entry.name, *entry.provides_modules, *entry.legacy_module_map):
+            key = _legacy_key(name)
+            if key and key not in index:
+                index[key] = entry.dist
+    return index
+
+
 def _plan_migration(legacy: LegacyProject, index: dict[str, str], catalog: engine.RegistryCatalog) -> MigrationPlan:
     # 安装候选仅选取旧数据库 `module_status.load = 1` 的模块。若按 `modules/` 目录生成清单，
     # 会将未启用的官方模块连同大型依赖一并安装至新实例，也会混淆“未映射”与“未启用”2 类提示。
     known_adapters = {engine.canonical(entry.dist) for entry in catalog.entries.values() if entry.kind == "adapter"}
+    core_entry = catalog.entries.get(engine.canonical("akari-bot-core"))
+    builtin_keys = {_legacy_key(name) for name in legacy.builtin_modules}
+    if core_entry is not None:
+        builtin_keys.update(_legacy_key(name) for name in (*core_entry.provides_modules, *core_entry.legacy_module_map))
+    dir_index = _dir_index(catalog)
     plan = MigrationPlan(status_readable=legacy.module_status_readable)
     for platform in legacy.adapters:
         dist = f"{ADAPTER_DIST_PREFIX}{platform}"
@@ -393,13 +482,22 @@ def _plan_migration(legacy: LegacyProject, index: dict[str, str], catalog: engin
         if engine.canonical(dist) not in known_adapters:
             plan.missing_adapters.append(dist)
     for name in sorted(set(legacy.enabled_modules)):
-        dist = index.get(_legacy_key(name))
+        key = _legacy_key(name)
+        if key in builtin_keys:
+            plan.builtin_modules.append(name)
+            continue
+        dist = index.get(key)
         if dist:
             plan.modules.append((name, dist, i18n.t("cli.migrate.source.database")))
         else:
             plan.unmapped.append(name)
     enabled_keys = {_legacy_key(name) for name in legacy.enabled_modules}
-    plan.skipped = sorted(name for name in legacy.module_dirs if _legacy_key(name) not in enabled_keys)
+    selected_dists = set(plan.module_dists)
+    plan.skipped = sorted(
+        name
+        for name in legacy.module_dirs
+        if _legacy_key(name) not in enabled_keys and dir_index.get(_legacy_key(name)) not in selected_dists
+    )
     return plan
 
 
@@ -472,7 +570,14 @@ def _copy_tree(source: Path, target: Path, *, force: bool, dry_run: bool, tally:
     for path in sorted(source.rglob("*")):
         if not path.is_file():
             continue
-        relative = path.relative_to(source).as_posix()
+        relative_path = path.relative_to(source)
+        if (
+            path.name in IGNORED_COPY_FILENAMES
+            or path.suffix == ".pyc"
+            or any(part in IGNORED_COPY_DIRNAMES for part in relative_path.parts)
+        ):
+            continue
+        relative = relative_path.as_posix()
         _copy_file(
             path,
             target / relative,
@@ -696,6 +801,18 @@ def _convert_database(instance: Instance, legacy: LegacyProject, *, log: Migrati
     ok(log.db_result)
 
 
+def _adapter_config_enabled(path: Path) -> bool:
+    try:
+        document = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return False
+    for table, value in document.items():
+        if table.startswith("bot_") and not table.endswith("_secret") and isinstance(value, Mapping):
+            if value.get("enable") is True:
+                return True
+    return False
+
+
 def _scan_placeholders(instance: Instance, log: MigrationLog) -> None:
     counts: dict[str, int] = {}
     for path in sorted(instance.config_dir.glob("*.toml")):
@@ -703,7 +820,9 @@ def _scan_placeholders(instance: Instance, log: MigrationLog) -> None:
         if count:
             counts[path.name] = count
             log.placeholders.append((f"config/{path.name}", count))
-    log.credential_files = sorted(name for name in counts if name.startswith("bot_"))
+    log.credential_files = sorted(
+        name for name in counts if name.startswith("bot_") and _adapter_config_enabled(instance.config_dir / name)
+    )
 
 
 def _render_report(
@@ -758,10 +877,18 @@ def _render_report(
     if log.install_skipped:
         items = i18n.t("cli.common.list_separator").join(f"`{item}`" for item in log.install_skipped)
         lines.append(i18n.t("cli.migrate.report.install_skipped", items=items))
+    if log.install_planned:
+        items = i18n.t("cli.common.list_separator").join(f"`{item}`" for item in log.install_planned)
+        key = (
+            "cli.migrate.report.install_planned_dry_run"
+            if log.install_skip_reason == "dry_run"
+            else "cli.migrate.report.install_deferred_skip"
+        )
+        lines.append(i18n.t(key, items=items))
     if log.install_failed:
         for dist, reason in log.install_failed:
             lines.append(i18n.t("cli.migrate.report.install_failed_item", dist=dist, reason=reason))
-    if not (log.installed or log.install_skipped or log.install_failed):
+    if not (log.installed or log.install_skipped or log.install_planned or log.install_failed):
         lines.append(i18n.t("cli.migrate.report.nothing_installed"))
     lines += [
         "",
@@ -927,13 +1054,15 @@ def legacy(
         )
 
     step(5, 6, i18n.t("cli.migrate.step.install"))
+    missing_adapters = set(plan.missing_adapters)
     targets: list[tuple[str, str]] = [("core", "akari-bot-core")]
-    targets.extend(("adapter", dist) for dist in plan.adapters)
+    targets.extend(("adapter", dist) for dist in plan.adapters if dist not in missing_adapters)
     targets.extend(("module", dist) for dist in plan.module_dists)
     if dry_run or skip_install:
         reason = "dry-run" if dry_run else "--skip-install"
         console.print(i18n.t("cli.migrate.skip_install", reason=reason, count=len(targets)))
-        log.install_skipped.extend(dist for _, dist in targets)
+        log.install_planned.extend(dist for _, dist in targets)
+        log.install_skip_reason = "dry_run" if dry_run else "skip_install"
     else:
         if managed and not instance.venv_dir.exists():
             runner = engine.CommandRunner(dry_run=False, verbose=verbose)
@@ -976,7 +1105,7 @@ def legacy(
     _require_plain_target(report_path)
     report_path.write_text(report, encoding="utf-8")
     ok(i18n.t("cli.migrate.report_written", path=report_path))
-    if log.install_failed or plan.unmapped:
+    if log.install_failed or plan.unmapped or plan.missing_adapters or not plan.status_readable:
         console.print(i18n.t("cli.migrate.next_steps_manual"))
     else:
         console.print(i18n.t("cli.migrate.next_steps", path=instance.root))

@@ -141,6 +141,27 @@ def _test_peers_json_reports_snapshot():
     )
 
 
+def _test_list_prints_flat_layout_note():
+    registry = adapter_command.AdapterRegistry(
+        adapters={"telegram": adapter_command.InstalledAdapter(name="telegram")},
+        available=True,
+    )
+    buffer = io.StringIO()
+    console = Console(file=buffer, width=400, force_terminal=False)
+    with TemporaryDirectory(prefix="akari-adapter-list-note-") as raw:
+        instance = _make_instance(Path(raw) / "instance")
+        with (
+            patch.dict(os.environ, {adapter_command.CONFIG_ENV: ""}),
+            patch.object(adapter_command, "open_instance", return_value=instance),
+            patch.object(adapter_command, "fetch_adapters", return_value=registry),
+            patch.object(adapter_command, "Console", lambda *args, **options: console),
+        ):
+            adapter_command.list_instances(json_output=False)
+    output = buffer.getvalue()
+    note = i18n.t("cli.adapter.list.legacy_note")
+    return note in output and "请勿手动移至 config/adapters/" in output
+
+
 @func_case
 async def test_adapter_instance_remove(tester: Tester):
     """cli.commands.adapter 实例移除仅删除配置测试"""
@@ -150,4 +171,5 @@ async def test_adapter_instance_remove(tester: Tester):
     await tester.test(_test_purge_data_is_not_an_option, "传入 --purge-data 时作为无效选项被拒绝")
     await tester.test(_test_list_json_reports_installed_platforms, "list --json 列出全部已安装平台")
     await tester.test(_test_peers_json_reports_snapshot, "peers --json 返回节点快照并在不可用时回退为空状态")
+    await tester.test(_test_list_prints_flat_layout_note, "list 文本输出展示扁平布局提示文案")
     return tester

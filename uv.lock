@@ -476,7 +476,7 @@ source = { editable = "packages/akari-bot-assets-fonts" }
 
 [[package]]
 name = "akari-bot-cli"
-version = "0.4.2"
+version = "0.4.3"
 source = { editable = "packages/akari-bot-cli" }
 dependencies = [
     { name = "akari-bot-i18n" },
@@ -507,7 +507,7 @@ requires-dist = [
 
 [[package]]
 name = "akari-bot-core"
-version = "0.3.3"
+version = "0.3.4"
 source = { editable = "packages/akari-bot-core" }
 dependencies = [
     { name = "aiofile" },

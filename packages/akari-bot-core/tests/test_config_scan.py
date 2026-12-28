@@ -400,6 +400,21 @@ def _test_legacy_allow_reload_base_is_removed():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _test_save_preserves_headers_and_key_order():
+    sample = (
+        "# https://toml.io/cn/v1.0.0\n# 注意：TOML 不是 Python。\n\n[module_demo]\n# 模块配置。\nzeta = 1\nalpha = 2\n"
+    )
+    with _temp_config() as tmp:
+        demo = tmp / "module_demo.toml"
+        demo.write_text(sample, encoding="utf-8")
+        CFGManager.load()
+        CFGManager.save()
+        after_save = demo.read_bytes()
+        CFGManager.write("debug", True, bool, False, "config")
+        after_other_write = demo.read_bytes()
+        return after_save == sample.encode("utf-8") and after_other_write == sample.encode("utf-8")
+
+
 @func_case
 async def test_config_scan(tester: Tester):
     """akaribot.core.builtins.config.scan 配置模板扫描测试"""
@@ -422,4 +437,5 @@ async def test_config_scan(tester: Tester):
     await tester.test(_test_legacy_slower_schedule_migrates_to_multiplier, "旧 slower_schedule 布尔值迁移测试")
 
     await tester.test(_test_legacy_allow_reload_base_is_removed, "废弃的 allow_reload_base 迁移移除测试")
+    await tester.test(_test_save_preserves_headers_and_key_order, "保存配置保留未修改文件的注释与键顺序")
     return tester
