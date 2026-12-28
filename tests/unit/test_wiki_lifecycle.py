@@ -11,16 +11,18 @@ from core.constants import SessionContextUnavailable
 from core.module_runtime import ModuleRuntimeManager
 from core.queue.contracts import PlatformAPI
 from core.tester import func_case, Tester
-from modules.wiki.wiki import (
-    _WikiMessageTracker,
-    _build_render_preview_callback,
+from modules.wiki.service.callbacks import (
     _build_forum_callback,
+    _build_render_preview_callback,
     _build_section_callback,
+)
+from modules.wiki.service.lifecycle import (
+    _WikiMessageTracker,
     _gather_background,
     _run_background_with_release,
     _start_background_with_release,
-    query_pages,
 )
+from modules.wiki.service.query import query_pages
 
 
 class _ClickSession:
@@ -46,7 +48,7 @@ async def _test_render_preview_can_be_deleted_after_preview():
     rendered = MessageChain.assign("preview")
 
     with (
-        patch("modules.wiki.wiki._render_preview_items", new=AsyncMock(return_value=rendered)),
+        patch("modules.wiki.service.callbacks._render_preview_items", new=AsyncMock(return_value=rendered)),
         patch.object(PlatformAPI.delete_message, "submit", new=AsyncMock()) as delete,
     ):
         callback = _build_render_preview_callback([], {}, tracker)
@@ -72,7 +74,7 @@ async def _test_render_preview_uses_pre_rendered_result():
     preload = asyncio.create_task(asyncio.sleep(0, result=rendered))
     await preload
 
-    with patch("modules.wiki.wiki._render_preview_items", new=AsyncMock()) as render:
+    with patch("modules.wiki.service.callbacks._render_preview_items", new=AsyncMock()) as render:
         callback = _build_render_preview_callback([], {}, tracker, pre_render_task=preload)
         await callback(click)
 
@@ -94,7 +96,7 @@ async def _test_render_preview_falls_back_when_preload_fails():
     preload = asyncio.get_running_loop().create_future()
     preload.set_exception(RuntimeError("preload failed"))
 
-    with patch("modules.wiki.wiki._render_preview_items", new=AsyncMock(return_value=rendered)) as render:
+    with patch("modules.wiki.service.callbacks._render_preview_items", new=AsyncMock(return_value=rendered)) as render:
         callback = _build_render_preview_callback([], {}, tracker, pre_render_task=preload)
         await callback(click)
 
@@ -116,7 +118,7 @@ async def _test_section_callback_uses_click_session_and_frozen_page():
     page.info.api = "https://last.example/api.php"
     click = _ClickSession("1")
 
-    with patch("modules.wiki.wiki.query_pages", new_callable=AsyncMock) as query:
+    with patch("modules.wiki.service.query.query_pages", new_callable=AsyncMock) as query:
         await callback(click)
 
     return query.await_args == (
@@ -134,7 +136,7 @@ async def _test_section_callback_rejects_zero_index():
     )
     callback = _build_section_callback(page)
 
-    with patch("modules.wiki.wiki.query_pages", new_callable=AsyncMock) as query:
+    with patch("modules.wiki.service.query.query_pages", new_callable=AsyncMock) as query:
         await callback(_ClickSession("0"))
 
     return query.await_count == 0
@@ -151,7 +153,7 @@ async def _test_forum_callback_uses_click_session_and_frozen_page():
     page.info.api = "https://last.example/api.php"
     click = _ClickSession("1")
 
-    with patch("modules.wiki.wiki.query_pages", new_callable=AsyncMock) as query:
+    with patch("modules.wiki.service.query.query_pages", new_callable=AsyncMock) as query:
         await callback(click)
 
     return query.await_args == (
@@ -250,7 +252,7 @@ async def _test_query_pages_holds_context_for_entire_query():
         events.append("query")
         return kwargs["title"]
 
-    with patch("modules.wiki.wiki._query_pages_impl", new=query):
+    with patch("modules.wiki.service.query._query_pages_impl", new=query):
         result = await query_pages(session, title="Page")
 
     return result == "Page" and events == ["hold", "query", "release"]
@@ -269,7 +271,7 @@ async def _test_query_pages_skips_when_context_is_unavailable():
         )
     )
     query = AsyncMock()
-    with patch("modules.wiki.wiki._query_pages_impl", new=query):
+    with patch("modules.wiki.service.query._query_pages_impl", new=query):
         result = await query_pages(session, title="Page")
 
     return result is None and query.await_count == 0

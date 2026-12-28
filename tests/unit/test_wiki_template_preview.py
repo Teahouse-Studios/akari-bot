@@ -21,7 +21,10 @@ from modules.wiki.utils.preview_render import PreviewRequests
 from modules.wiki.utils.preview_render import _document_resources, _remote_render, render_shell_document
 from modules.wiki.utils.template_preview import TemplateInvocation, TemplatePreviewError
 from modules.wiki.utils.wikilib import PageInfo, WikiInfo, WikiLib
-from modules.wiki.wiki import _WikiMessageTracker, _build_template_preview_callback, query_expressions, query_pages
+from modules.wiki.service.callbacks import _build_template_preview_callback
+from modules.wiki.service.expressions import query_expressions
+from modules.wiki.service.lifecycle import _WikiMessageTracker
+from modules.wiki.service.query import query_pages
 from modules.wiki.utils.magic import MagicRegistry
 
 API = "https://example.org/w/api.php"
@@ -91,10 +94,10 @@ async def _query(
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(WikiLib, "parse_page_info", new=AsyncMock(return_value=page)) as parse,
         patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
-        patch("modules.wiki.wiki.evaluate_url_policy", return_value=_policy(allowed)),
+        patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("modules.wiki.service.callbacks.evaluate_url_policy", return_value=_policy(allowed)),
         patch(
-            "modules.wiki.wiki._start_background_with_release",
+            "modules.wiki.service.lifecycle._start_background_with_release",
             new=AsyncMock(side_effect=background if style == "card" else None),
         ) as preload,
         patch.object(MessageSession, "hold", new=AsyncMock()),
@@ -152,7 +155,8 @@ async def _test_buttons_are_whitelisted_and_preloaded():
     assert background.await_count == 1
     for mode in ["button", "auto", "off"]:
         with patch(
-            "modules.wiki.wiki.generate_template_preview", new=AsyncMock(return_value="/tmp/template-preview.png")
+            "modules.wiki.service.callbacks.generate_template_preview",
+            new=AsyncMock(return_value="/tmp/template-preview.png"),
         ) as render:
             sent, buttons, _, _ = await _query(style="card", mode=mode)
         assert not buttons
@@ -178,9 +182,9 @@ async def _test_expression_routing_keeps_complete_parameters():
 
     with (
         patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
-        patch("modules.wiki.wiki.get_registry", new=registry),
-        patch("modules.wiki.wiki.query_pages", new=AsyncMock()) as query,
+        patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("modules.wiki.service.expressions.get_registry", new=registry),
+        patch("modules.wiki.service.query.query_pages", new=AsyncMock()) as query,
     ):
         await query_expressions(session, SOURCE + " {{Infobox|another}}", inline=True)
     assert query.await_args.kwargs["template_invocations"] == {"Infobox": SOURCE}
@@ -372,11 +376,12 @@ async def _test_callback_identity_once_and_delete():
 
     with (
         patch.object(Bot.Info, "web_render_status", True),
-        patch("modules.wiki.wiki.evaluate_url_policy", return_value=_policy(True)),
+        patch("modules.wiki.service.callbacks.evaluate_url_policy", return_value=_policy(True)),
         patch(
-            "modules.wiki.wiki.generate_template_preview", new=AsyncMock(return_value=PILImage.new("RGB", (20, 20)))
+            "modules.wiki.service.callbacks.generate_template_preview",
+            new=AsyncMock(return_value=PILImage.new("RGB", (20, 20))),
         ) as generate,
-        patch("modules.wiki.wiki._start_background_with_release", new=background),
+        patch("modules.wiki.service.lifecycle._start_background_with_release", new=background),
         patch.object(tracker, "delete", new=AsyncMock()) as delete,
     ):
         callback = _build_template_preview_callback(_invocation(), tracker)
@@ -512,9 +517,9 @@ async def _test_deletion_cancels_pending_render():
 
     with (
         patch.object(Bot.Info, "web_render_status", True),
-        patch("modules.wiki.wiki.evaluate_url_policy", return_value=_policy(True)),
-        patch("modules.wiki.wiki.generate_template_preview", new=render),
-        patch("modules.wiki.wiki._start_background_with_release", new=background),
+        patch("modules.wiki.service.callbacks.evaluate_url_policy", return_value=_policy(True)),
+        patch("modules.wiki.service.callbacks.generate_template_preview", new=render),
+        patch("modules.wiki.service.lifecycle._start_background_with_release", new=background),
     ):
         callback = _build_template_preview_callback(_invocation(), tracker)
         first = asyncio.create_task(callback(click))
@@ -634,11 +639,12 @@ async def _test_template_preload_is_cached_until_clicked():
 
     with (
         patch.object(Bot.Info, "web_render_status", True),
-        patch("modules.wiki.wiki.evaluate_url_policy", return_value=_policy(True)),
+        patch("modules.wiki.service.callbacks.evaluate_url_policy", return_value=_policy(True)),
         patch(
-            "modules.wiki.wiki.generate_template_preview", new=AsyncMock(return_value=PILImage.new("RGB", (8, 8)))
+            "modules.wiki.service.callbacks.generate_template_preview",
+            new=AsyncMock(return_value=PILImage.new("RGB", (8, 8))),
         ) as generate,
-        patch("modules.wiki.wiki._start_background_with_release", new=background),
+        patch("modules.wiki.service.lifecycle._start_background_with_release", new=background),
     ):
         callback = _build_template_preview_callback(_invocation(), tracker, preload_session=owner)
         await (await callback.preload())

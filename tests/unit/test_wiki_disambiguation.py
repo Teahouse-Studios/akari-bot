@@ -19,7 +19,7 @@ from modules.wiki.utils.disambiguation import (
     parse_disambiguation_html,
 )
 from modules.wiki.utils.wikilib import WikiInfo, WikiLib
-from modules.wiki.wiki import _build_disambiguation_output
+from modules.wiki.service.output import _build_disambiguation_output
 
 PARTICLE_HTML = """
 <div class="mw-content-ltr mw-parser-output">

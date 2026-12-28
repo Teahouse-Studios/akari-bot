@@ -19,7 +19,7 @@ from modules.wiki.utils.magic import (
     get_registry,
 )
 from modules.wiki.utils.wikilib import InvalidWikiError, WikiInfo, WikiLib
-from modules.wiki.wiki import query_expressions
+from modules.wiki.service.expressions import query_expressions
 
 API = "https://example.org/api.php"
 
@@ -379,13 +379,13 @@ async def _route(
 
     with (
         patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
-        patch("modules.wiki.wiki.get_registry", new=prepare),
+        patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("modules.wiki.service.expressions.get_registry", new=prepare),
         patch(
-            "modules.wiki.wiki.expand_magic",
+            "modules.wiki.service.expressions.expand_magic",
             new=AsyncMock(side_effect=expand_error, return_value=(value, is_url)),
         ) as expand,
-        patch("modules.wiki.wiki.query_pages", new=AsyncMock()) as templates,
+        patch("modules.wiki.service.query.query_pages", new=AsyncMock()) as templates,
         patch.object(MessageSession, "finish", new=finish),
     ):
         try:
@@ -401,7 +401,7 @@ async def _test_long_result_confirmation():
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(MessageSession, "wait_confirm", new=AsyncMock(return_value=True)) as confirm,
         patch(
-            "modules.wiki.wiki.msgchain2image",
+            "modules.wiki.service.expressions.msgchain2image",
             new=AsyncMock(return_value=[ImageElement.assign("rendered")]),
         ) as render,
     ):
@@ -435,7 +435,7 @@ async def _test_long_result_rejection_and_url_policy():
     with (
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(MessageSession, "wait_confirm", new=AsyncMock(return_value=True)) as confirm,
-        patch("modules.wiki.wiki.msgchain2image", new=AsyncMock()) as render,
+        patch("modules.wiki.service.expressions.msgchain2image", new=AsyncMock()) as render,
     ):
         captured, _, _, _ = await _route(
             "{{#fullurl:Stone}}",
@@ -449,7 +449,7 @@ async def _test_long_result_rejection_and_url_policy():
     with (
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(MessageSession, "wait_confirm", new=AsyncMock(return_value=True)),
-        patch("modules.wiki.wiki.msgchain2image", new=AsyncMock(return_value=False)),
+        patch("modules.wiki.service.expressions.msgchain2image", new=AsyncMock(return_value=False)),
     ):
         captured, _, _, _ = await _route(
             "{{#expr:1+1}}",

@@ -10,7 +10,7 @@ from core.builtins.session.internal import MessageSession
 from core.i18n import Locale
 from core.tester import func_case, Tester
 from modules.wiki.utils.wikilib import PageInfo, WikiInfo, WikiLib, _has_manual_anchor
-from modules.wiki.wiki import query_pages
+from modules.wiki.service.query import query_pages
 
 
 MANUAL_ANCHOR_HTML = """
@@ -132,9 +132,9 @@ async def _test_manual_anchor_is_delegated_to_webrender():
         patch.object(Bot.Info, "web_render_status", True),
         patch.object(WikiLib, "parse_page_info", new=AsyncMock(return_value=page)),
         patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
-        patch("modules.wiki.wiki.generate_screenshot", new=render),
-        patch("modules.wiki.wiki._start_background_with_release", new=_run_background),
+        patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("modules.wiki.service.background.generate_screenshot", new=render),
+        patch("modules.wiki.service.lifecycle._start_background_with_release", new=_run_background),
         patch.object(MessageSession, "hold", new=AsyncMock()),
         patch.object(MessageSession, "release", new=AsyncMock()),
         patch.object(MessageSession, "send_message", new=_send_message),

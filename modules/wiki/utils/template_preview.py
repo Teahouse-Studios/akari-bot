@@ -77,8 +77,8 @@ async def check_template_parameters(source, session):
             raise TemplatePreviewError("audit_unavailable")
         try:
             checked = await dirty_check.check(parameters, session=session, force=True)
-        except Exception as error:
-            raise TemplatePreviewError("audit_unavailable") from error
+        except Exception:
+            raise TemplatePreviewError("audit_unavailable")
         if len(checked) != len(parameters) or any(
             not isinstance(item, dict) or "status" not in item for item in checked
         ):
@@ -339,7 +339,7 @@ async def generate_template_preview(invocation, session, *, source=None, invocat
                 if not evaluate_url_policy(invocation.api).allowed:
                     raise TemplatePreviewError("not_allowed")
                 return image
-    except TimeoutError as error:
-        raise TemplatePreviewError("timeout") from error
+    except TimeoutError:
+        raise TemplatePreviewError("timeout")
     finally:
         _ACTIVE_SENDERS.discard(sender)

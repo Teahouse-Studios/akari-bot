@@ -8,7 +8,7 @@ from core.builtins.message.internal import I18NContext, Plain, Url
 from core.utils.dirty_check import check_bool, rickroll
 from core.logger import Logger
 from modules.wiki.utils.utils import strptime2ts
-from modules.wiki.utils.wikilib import BlockedWikiError, WikiLib
+from modules.wiki.utils.wikilib import BlockedWikiError, WikiInfo, WikiLib
 
 
 async def get_user_info(msg: Bot.MessageSession, username, wikiurl, headers=None):
@@ -17,7 +17,7 @@ async def get_user_info(msg: Bot.MessageSession, username, wikiurl, headers=None
         status = await wiki.check_wiki_available()
     except BlockedWikiError:
         return I18NContext("wiki.message.invalid.blocked")
-    if not status.available:
+    if not status.available or not isinstance(status.value, WikiInfo):
         return I18NContext("wiki.message.user.wiki_unavailable", wikiurl=wikiurl)
     wiki.wiki_info = status.value
     match_interwiki = re.match(r"(.*?):(.*)", username)

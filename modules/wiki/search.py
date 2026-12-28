@@ -1,4 +1,3 @@
-import re
 import urllib.parse
 
 from core.builtins.bot import Bot
@@ -8,9 +7,12 @@ from core.logger import Logger
 from core.utils.button import build_button_rows
 from core.utils.func import is_int
 from .database.models import WikiTargetInfo
+from .service.availability import finish_if_wiki_blocked
+from .service.query import query_pages
+from .service.query_task import build_title_query_task
 from .utils.recommend import finish_with_start_wiki_not_set
 from .utils.wikilib import BlockedWikiError, InvalidWikiError, WikiLib
-from .wiki import finish_if_wiki_blocked, wiki, query_pages
+from .wiki import wiki
 
 MAX_SEARCH_RESULTS = 5
 
@@ -29,31 +31,13 @@ async def search_pages(msg: Bot.MessageSession, title: str | list | tuple, use_p
     if not start_wiki:
         await finish_with_start_wiki_not_set(msg)
     await finish_if_wiki_blocked(msg, start_wiki)
-    if isinstance(title, str):
-        title = [title]
-    query_task: dict[str, dict] = {start_wiki: {"query": [], "iw_prefix": ""}}
-    for t in title:
-        if prefix and use_prefix:
-            t = prefix + t
-        if not t:
-            continue
-        if t[0] == ":":
-            if len(t) > 1:
-                query_task[start_wiki]["query"].append(t[1:])
-        else:
-            matched = False
-            match_interwiki = re.match(r"^(.*?):(.*)", t)
-            if match_interwiki:
-                g1 = match_interwiki.group(1)
-                g2 = match_interwiki.group(2)
-                if g1 in interwiki_list:
-                    interwiki_url = interwiki_list[g1]
-                    if interwiki_url not in query_task:
-                        query_task[interwiki_url] = {"query": [], "iw_prefix": g1}
-                    query_task[interwiki_url]["query"].append(g2)
-                    matched = True
-            if not matched:
-                query_task[start_wiki]["query"].append(t)
+    query_task = build_title_query_task(
+        title,
+        start_wiki=start_wiki,
+        interwiki_list=interwiki_list,
+        prefix=prefix,
+        use_prefix=use_prefix,
+    )
     Logger.debug(query_task)
     msg_list = []
     wait_msg_list = []

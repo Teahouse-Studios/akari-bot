@@ -2,31 +2,23 @@ import re
 import urllib.parse
 
 from core.builtins.bot import Bot
-from core.builtins.types import MessageElement
 from core.builtins.message.chain import MessageChain
 from core.builtins.message.internal import Button, ButtonFrame, ButtonRows, I18NContext, Image, Url
 from core.component import module
 from core.utils.dirty_check import check
 from core.logger import Logger
-from core.utils.image_table import image_table_render, ImageTable
-from core.utils.button import build_button_rows
 from .database.models import WikiTargetInfo
+from .service import callbacks, lifecycle
+from .service.choices import build_forum_choices, build_section_choices
 from .utils.diff import DiffError, parse_diff_target
-from .utils.forum import build_forum_markdown_table, build_section_markdown_table
 from .utils.mapping import generate_screenshot_v2_blocklist
 from .utils.screenshot_image import generate_screenshot
 from .utils.media import file_preview
 from .utils.wikilib import WikiLib, PageInfo
-from .wiki import (
-    _WikiMessageTracker,
-    _build_forum_callback,
-    _build_render_preview_callback,
-    _build_section_callback,
-    _start_background_with_release,
-    _wiki_render_mode,
-    query_expressions,
-    query_pages,
-)
+from .service.expressions import query_expressions
+from .service.lifecycle import _start_background_with_release
+from .service.query import query_pages
+from .service.render_mode import resolve_render_mode
 
 wiki_inline = module(
     "wiki-inline",
@@ -119,7 +111,7 @@ async def _send_url_preview(msg: Bot.MessageSession, page: PageInfo, headers: di
         or (page.title or "").split(":")[0] == "User",
         "diff_data": page.diff_data,
     }
-    tracker = _WikiMessageTracker(msg)
+    tracker = lifecycle._WikiMessageTracker(msg)
     buttons = ButtonFrame(
         [
             ButtonRows.assign(
@@ -146,7 +138,7 @@ async def _send_url_preview(msg: Bot.MessageSession, page: PageInfo, headers: di
     await tracker.add(
         await msg.send_message(
             [I18NContext(detection_key, title=detection_title), buttons],
-            callback=_build_render_preview_callback([item], headers, tracker),
+            callback=callbacks._build_render_preview_callback([item], headers, tracker),
             callback_once=False,
             quote=False,
         )
@@ -166,7 +158,7 @@ async def _parse_wiki_urls(msg: Bot.MessageSession):
     match_msg = msg.matched_msg
     if not isinstance(match_msg, tuple):
         return
-    render_mode = _wiki_render_mode(msg)
+    render_mode = resolve_render_mode(msg)
 
     async def _run_bgtask(query_list):
         Logger.trace(query_list)
@@ -248,138 +240,32 @@ async def _parse_wiki_urls(msg: Bot.MessageSession):
                             or (get_page.is_talk_page and not get_page.selected_section)
                             and Bot.Info.web_render_status
                         ):
-                            i_msg_lst: list[MessageElement] = []
                             if get_page.sections:
-                                button_data_ = []
-                                if msg.session_info.support_button:
-                                    for i in range(len(get_page.sections)):
-                                        button_data_.append({str(i + 1): str(i + 1)})
-                                Logger.debug(button_data_)
-                                button_data = []
-                                rb = {}
-                                for b in button_data_[0:50]:
-                                    rb.update(b)
-                                    if len(rb.keys()) >= 10:
-                                        button_data.append(rb.copy())
-                                        rb.clear()
-                                if rb:
-                                    button_data.append(rb)
-
-                                Logger.debug(button_data)
-                                i_msg_lst.append(
-                                    I18NContext(
-                                        "wiki.message.invalid_section.prompt"
-                                        if get_page.invalid_section
-                                        and (
-                                            get_page.info.is_allowed
-                                            or not (
-                                                isinstance(msg, Bot.MessageSession) and msg.session_info.use_url_manager
-                                            )
-                                        )
-                                        else "wiki.message.talk_page.prompt"
-                                    )
+                                section_message, markdown_table = await build_section_choices(
+                                    msg, get_page, title=get_page.title
                                 )
-                                use_markdown_section = (
-                                    msg.session_info.client_name == "QQBot"
-                                    and msg.session_info.support_markdown
-                                    and msg.session_info.support_markdown_extension
-                                    and msg.session_info.support_action_text
-                                )
-                                if use_markdown_section:
-                                    i_msg_lst.extend(
-                                        build_section_markdown_table(
-                                            get_page.sections or [],
-                                            get_page.title or "",
-                                            msg.session_info.prefixes[0],
-                                        )
-                                    )
+                                if markdown_table:
+                                    await msg.send_message(section_message)
                                 else:
-                                    session_data = [
-                                        [str(i + 1), get_page.sections[i]] for i in range(len(get_page.sections))
-                                    ]
-                                    table_images = await image_table_render(
-                                        ImageTable(
-                                            session_data,
-                                            [
-                                                msg.t("wiki.message.table.header.id"),
-                                                msg.t("wiki.message.table.header.section"),
-                                            ],
-                                        )
+                                    await msg.send_message(
+                                        section_message, callback=callbacks._build_section_callback(get_page)
                                     )
-                                    if table_images:
-                                        i_msg_lst += [Image(ii) for ii in table_images]
-                                    if not msg.session_info.support_button:
-                                        i_msg_lst.append(I18NContext("wiki.message.invalid_section.select"))
-                                        i_msg_lst.append(I18NContext("message.wait.reply.prompt"))
-                                    elif len(button_data_) > 50:
-                                        i_msg_lst.append(
-                                            I18NContext("wiki.message.invalid_section.select.button.limit")
-                                        )
-
-                                if button_data and not use_markdown_section:
-                                    i_msg_lst.append(ButtonFrame(build_button_rows(button_data)))
-                                if use_markdown_section:
-                                    await msg.send_message(i_msg_lst)
-                                else:
-                                    await msg.send_message(i_msg_lst, callback=_build_section_callback(get_page))
                             else:
                                 await msg.send_message(I18NContext("wiki.message.invalid_section"))
                         if get_page.is_forum:
-                            forum_data = get_page.forum_data
-                            use_markdown_forum = (
-                                msg.session_info.client_name == "QQBot"
-                                and msg.session_info.support_markdown
-                                and msg.session_info.support_markdown_extension
-                                and msg.session_info.support_action_text
+                            # 内联预览沿用更小的每行按钮数与主题上限。
+                            forum_message, markdown_table = await build_forum_choices(
+                                msg,
+                                get_page,
+                                max_topics=25,
+                                buttons_per_row=5,
                             )
-                            img_table_data = []
-                            img_table_headers = ["#"]
-                            button_data = []
-
-                            for x in forum_data:
-                                if x == "#":
-                                    img_table_headers += forum_data[x]["data"]
-                                else:
-                                    img_table_data.append([x] + forum_data[x]["data"])
-                            rb = {}
-                            bi = 1
-                            for b in forum_data:
-                                if b != "#":
-                                    rb.update({b: b})
-                                    if len(rb.keys()) >= 5:
-                                        button_data.append(rb.copy())
-                                        rb.clear()
-                                if bi == 25:
-                                    break
-                                bi += 1
-                            if rb:
-                                button_data.append(rb)
-                            Logger.debug(f"Button data: {button_data}")
-                            i_msg_lst = []
-                            i_msg_lst.append(I18NContext("wiki.message.forum.prompt"))
-                            if use_markdown_forum:
-                                i_msg_lst.extend(build_forum_markdown_table(forum_data, msg.session_info.prefixes[0]))
+                            if markdown_table:
+                                await msg.send_message(forum_message)
                             else:
-                                img_table = ImageTable(img_table_data, img_table_headers)
-                                table_images = await image_table_render(img_table)
-                                if table_images:
-                                    i_msg_lst += [Image(ii) for ii in table_images]
-                                if not msg.session_info.support_button:
-                                    i_msg_lst.append(I18NContext("wiki.message.invalid_section.select"))
-                                    i_msg_lst.append(I18NContext("message.wait.reply.prompt"))
-                                else:
-                                    i_msg_lst.append(I18NContext("wiki.message.invalid_section.select.button"))
-                                    if len(forum_data) > 25:
-                                        i_msg_lst.append(
-                                            I18NContext("wiki.message.invalid_section.select.button.limit")
-                                        )
-
-                            if button_data and not use_markdown_forum:
-                                i_msg_lst.append(ButtonFrame(build_button_rows(button_data)))
-                            if use_markdown_forum:
-                                await msg.send_message(i_msg_lst)
-                            else:
-                                await msg.send_message(i_msg_lst, callback=_build_forum_callback(get_page))
+                                await msg.send_message(
+                                    forum_message, callback=callbacks._build_forum_callback(get_page)
+                                )
 
     _query_list = []
     target = await WikiTargetInfo.get_by_target_id(msg.session_info.target_id)

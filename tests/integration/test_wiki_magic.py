@@ -57,7 +57,7 @@ async def test_wiki_magic_inline(tester: Tester):
             message.append(Plain("Template:" + titles[0]))
             await msg.finish(message)
 
-        with patch("modules.wiki.wiki.query_pages", new=template_query):
+        with patch("modules.wiki.service.query.query_pages", new=template_query):
             for command, expected in [
                 ("{{Infobox|name={{SITENAME}}}}", Match("Template:Infobox")),
                 ("{{Template:SITENAME}}", Match("Template:SITENAME")),

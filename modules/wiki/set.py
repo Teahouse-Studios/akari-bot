@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, cast
 
 import orjson
 
@@ -9,15 +9,53 @@ from core.types import Choice
 from core.utils.url_audit import evaluate_url_policy
 from modules.wiki.config import WikiConfig
 from core.utils.image_table import image_table_render, ImageTable
-from . import wiki
 from .database.models import WikiTargetInfo
-from .utils.wikilib import WikiLib
-from .wiki import (
-    WIKI_MESSAGE_STYLE_KEY,
-    WIKI_RENDER_MODE_KEY,
-)
+from .service.availability import check_wiki_status
+from .service.render_mode import WIKI_MESSAGE_STYLE_KEY, WIKI_RENDER_MODE_KEY
+from .utils.wikilib import WikiInfo, WikiLib
+from .wiki import wiki
 
 wiki_allowlist_url = WikiConfig.wiki_allowlist_url
+
+
+async def _finish_wiki_unavailable(msg: Bot.MessageSession, check) -> None:
+    prompts = [
+        I18NContext("wiki.message.error.add"),
+        I18NContext("wiki.message.error.info"),
+        Plain(check.message) if check.message != "" else None,
+    ]
+    await msg.finish(MessageChain.assign([prompt for prompt in prompts if prompt is not None]))
+
+
+async def _add_wiki_target(msg: Bot.MessageSession, wikiurl: str, *, success_key: str, apply, **success_args) -> None:
+    target = await WikiTargetInfo.get_by_target_id(msg.session_info.target_id)
+    check = await check_wiki_status(msg, wikiurl, headers=target.headers, ignore_url_policy=True)
+    if not check.available:
+        await _finish_wiki_unavailable(msg, check)
+        return
+    info = cast(WikiInfo, check.value)
+    wiki_name = info.name
+    if info.lang:
+        wiki_name += f" ({info.lang})"
+    use_url_manager = msg.session_info.use_url_manager
+    is_allowed = info.is_allowed if use_url_manager else True
+    if use_url_manager and info.is_blocked and not is_allowed:
+        await msg.finish(I18NContext("wiki.message.invalid.blocked"))
+    result = await apply(target, info.api)
+    if not result:
+        await msg.finish(I18NContext("message.failed"))
+    prompts = [I18NContext(success_key, name=wiki_name, **success_args)]
+    if result and use_url_manager and not is_allowed:
+        prompts.append(I18NContext("wiki.message.url_policy.untrust"))
+        if wiki_allowlist_url:
+            prompts.append(
+                I18NContext(
+                    "wiki.message.url_policy.untrust.address",
+                    url=MessageChain.assign(Url(wiki_allowlist_url, trusted=True)),
+                )
+            )
+
+    await msg.finish(prompts)
 
 
 @wiki.command("render (button|auto|off) {{I18N:wiki.help.render}}", required_admin=True)
@@ -40,73 +78,23 @@ async def _(msg: Bot.MessageSession, mode: Annotated[str, Choice()]):
 
 @wiki.command("set <wikiurl> {{I18N:wiki.help.set}}", required_admin=True)
 async def _(msg: Bot.MessageSession, wikiurl: str):
-    target = await WikiTargetInfo.get_by_target_id(msg.session_info.target_id)
-    check = await WikiLib(wikiurl, headers=target.headers).check_wiki_available(ignore_url_policy=True)
-    if check.available:
-        wiki_name = check.value.name
-        if check.value.lang:
-            wiki_name += f" ({check.value.lang})"
-        use_url_manager = msg.session_info.use_url_manager
-        is_allowed = check.value.is_allowed if use_url_manager else True
-        if use_url_manager and check.value.is_blocked and not is_allowed:
-            await msg.finish(I18NContext("wiki.message.invalid.blocked"))
-        result = await target.add_start_wiki(check.value.api)
-        if not result:
-            await msg.finish(I18NContext("message.failed"))
-        prompts = [I18NContext("wiki.message.set.success", name=wiki_name)]
-        if result and use_url_manager and not is_allowed:
-            prompts.append(I18NContext("wiki.message.url_policy.untrust"))
-            if wiki_allowlist_url:
-                prompts.append(
-                    I18NContext(
-                        "wiki.message.url_policy.untrust.address",
-                        url=MessageChain.assign(Url(wiki_allowlist_url, trusted=True)),
-                    )
-                )
-
-        await msg.finish(prompts)
-    else:
-        prompts = [
-            I18NContext("wiki.message.error.add"),
-            I18NContext("wiki.message.error.info"),
-            Plain(check.message) if check.message != "" else None,
-        ]
-        await msg.finish(MessageChain.assign([prompt for prompt in prompts if prompt is not None]))
+    await _add_wiki_target(
+        msg,
+        wikiurl,
+        success_key="wiki.message.set.success",
+        apply=lambda target, api: target.add_start_wiki(api),
+    )
 
 
 @wiki.command("iw add <interwiki> <wikiurl> {{I18N:wiki.help.iw.add}}", required_admin=True)
 async def _(msg: Bot.MessageSession, interwiki: str, wikiurl: str):
-    target = await WikiTargetInfo.get_by_target_id(msg.session_info.target_id)
-    check = await WikiLib(wikiurl, headers=target.headers).check_wiki_available(ignore_url_policy=True)
-    if check.available:
-        wiki_name = check.value.name
-        if check.value.lang:
-            wiki_name += f" ({check.value.lang})"
-        use_url_manager = msg.session_info.use_url_manager
-        if use_url_manager and check.value.is_blocked and not check.value.is_allowed:
-            await msg.finish(I18NContext("wiki.message.invalid.blocked"))
-        result = await target.config_interwikis(interwiki, check.value.api)
-        if not result:
-            await msg.finish(I18NContext("message.failed"))
-        prompts = [I18NContext("wiki.message.iw.add.success", iw=interwiki, name=wiki_name)]
-        if result and use_url_manager and not check.value.is_allowed:
-            prompts.append(I18NContext("wiki.message.url_policy.untrust"))
-            if wiki_allowlist_url:
-                prompts.append(
-                    I18NContext(
-                        "wiki.message.url_policy.untrust.address",
-                        url=MessageChain.assign(Url(wiki_allowlist_url, trusted=True)),
-                    )
-                )
-
-        await msg.finish(prompts)
-    else:
-        prompts = [
-            I18NContext("wiki.message.error.add"),
-            I18NContext("wiki.message.error.info"),
-            Plain(check.message) if check.message != "" else None,
-        ]
-        await msg.finish(MessageChain.assign([prompt for prompt in prompts if prompt is not None]))
+    await _add_wiki_target(
+        msg,
+        wikiurl,
+        success_key="wiki.message.iw.add.success",
+        apply=lambda target, api: target.config_interwikis(interwiki, api),
+        iw=interwiki,
+    )
 
 
 @wiki.command("iw remove <interwiki> {{I18N:wiki.help.iw.remove}}", required_admin=True)

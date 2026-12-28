@@ -2,7 +2,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from core.builtins.bot import Bot
-from core.builtins.message.internal import I18NContext, Plain
+from core.builtins.message.internal import I18NContext
 from core.component import module
 from core.logger import Logger
 from core.queue.contracts import ServerAPI
@@ -10,41 +10,30 @@ from core.scheduler import DateTrigger, IntervalTrigger
 from core.types import Choice
 from core.utils.timezone import core_now
 from .database.models import WikiBotAccountList
+from .service.availability import ensure_wiki_available, resolve_cached_wiki_api
 from .utils.bot import BotAccount, LoginFailed
-from .utils.wikilib import BlockedWikiError, WikiLib
 
 wb = module("wiki-bot", required_superuser=True, doc=True, alias=["wiki_bot", "wbot"])
 
 
 @wb.command("login <apilink> <account> <password>")
 async def _(msg: Bot.MessageSession, apilink: str, account: str, password: str):
+    info = await ensure_wiki_available(msg, apilink, error_action="query", combined_info=True)
     try:
-        check = await WikiLib(apilink).check_wiki_available()
-    except BlockedWikiError as exc:
-        await msg.finish(I18NContext("wiki.message.invalid.blocked", name=exc.url))
-    if check.available:
-        try:
-            login = await BotAccount._login(check.value.api, account, password)
-            if await WikiBotAccountList.add(check.value.api, account, password):
-                BotAccount.cookies[check.value.api] = login
-                await msg.finish(I18NContext("wiki.message.wiki-bot.login.success"))
-            else:
-                await msg.finish(I18NContext("wiki.message.wiki-bot.login.already"))
-        except LoginFailed as e:
-            Logger.error(f"Login failed: {e}")
-            await msg.finish(I18NContext("wiki.message.wiki-bot.login.failed", detail=e))
-    else:
-        result = [I18NContext("wiki.message.error.query")]
-        if check.message:
-            result.append(Plain(str(I18NContext("wiki.message.error.info")) + check.message))
-        await msg.finish(result)
+        login = await BotAccount._login(info.api, account, password)
+        if await WikiBotAccountList.add(info.api, account, password):
+            BotAccount.cookies[info.api] = login
+            await msg.finish(I18NContext("wiki.message.wiki-bot.login.success"))
+        else:
+            await msg.finish(I18NContext("wiki.message.wiki-bot.login.already"))
+    except LoginFailed as e:
+        Logger.error(f"Login failed: {e}")
+        await msg.finish(I18NContext("wiki.message.wiki-bot.login.failed", detail=e))
 
 
 @wb.command("logout <apilink>")
 async def _(msg: Bot.MessageSession, apilink: str):
-    check = await WikiLib(apilink).check_wiki_info_from_database_cache()
-    if check.available:
-        apilink = check.value.api
+    apilink = await resolve_cached_wiki_api(apilink)
     if await WikiBotAccountList.remove(apilink):
         await msg.finish(I18NContext("message.success"))
     else:

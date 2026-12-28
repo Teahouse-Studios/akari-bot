@@ -1,9 +1,8 @@
 from core.builtins.bot import Bot
-from core.builtins.message.chain import MessageChain
-from core.builtins.message.internal import I18NContext, Plain
+from core.builtins.message.internal import I18NContext
 from core.component import module
 from core.utils.url_audit import GlobalURLAllowlist, GlobalURLBlocklist, URLRuleError
-from .utils.wikilib import BlockedWikiError, WikiLib
+from .service.availability import ensure_wiki_available, resolve_cached_wiki_api
 
 aud = module(
     "wiki-audit",
@@ -26,25 +25,6 @@ def _url_rule_details(msg: Bot.MessageSession, rules) -> str:
     )
 
 
-async def _resolve_wiki_api(msg: Bot.MessageSession, wikiurl: str, *, error_action: str) -> str:
-    try:
-        check = await WikiLib(wikiurl).check_wiki_available()
-    except BlockedWikiError as exc:
-        await msg.finish(I18NContext("wiki.message.invalid.blocked", name=exc.url))
-
-    if not check.available:
-        prompts = [I18NContext(f"wiki.message.error.{error_action}")]
-        if check.message:
-            prompts.extend((I18NContext("wiki.message.error.info"), Plain(check.message)))
-        await msg.finish(MessageChain.assign(prompts))
-    return check.value.api
-
-
-async def _resolve_cached_wiki_api(wikiurl: str) -> str:
-    check = await WikiLib(wikiurl).check_wiki_info_from_database_cache()
-    return check.value.api if check.available else wikiurl
-
-
 @aud.command(
     [
         "trust <wikiurl> {{I18N:wiki.help.wiki-audit.trust}}",
@@ -52,7 +32,7 @@ async def _resolve_cached_wiki_api(wikiurl: str) -> str:
     ]
 )
 async def _(msg: Bot.MessageSession, wikiurl: str):
-    api_url = await _resolve_wiki_api(msg, wikiurl, error_action="add")
+    api_url = (await ensure_wiki_available(msg, wikiurl, error_action="add")).api
     is_block = bool(msg.parsed_msg.get("block", False))
     list_name = "blocklist" if is_block else "allowlist"
     rule_list = GlobalURLBlocklist if is_block else GlobalURLAllowlist
@@ -77,7 +57,7 @@ async def _(msg: Bot.MessageSession, wikiurl: str):
     ]
 )
 async def _(msg: Bot.MessageSession, wikiurl: str):
-    api_url = await _resolve_cached_wiki_api(wikiurl)
+    api_url = await resolve_cached_wiki_api(wikiurl)
     is_unblock = bool(msg.parsed_msg.get("unblock", False))
     list_name = "blocklist" if is_unblock else "allowlist"
     rule_list = GlobalURLBlocklist if is_unblock else GlobalURLAllowlist
@@ -95,7 +75,7 @@ async def _(msg: Bot.MessageSession, wikiurl: str):
 
 @aud.command("query <wikiurl> {{I18N:wiki.help.wiki-audit.query}}")
 async def _(msg: Bot.MessageSession, wikiurl: str):
-    api_url = await _resolve_wiki_api(msg, wikiurl, error_action="query")
+    api_url = (await ensure_wiki_available(msg, wikiurl, error_action="query")).api
     matches = GlobalURLAllowlist.matching_rules(api_url)
     if not matches:
         await msg.finish(I18NContext("core.message.url-audit.allowlist.query.denied", url=api_url))

@@ -10,7 +10,7 @@ from core.builtins.session.internal import MessageSession
 from core.constants.exceptions import SessionFinished
 from core.tester import func_case, Tester
 from modules.wiki.utils.wikilib import InvalidWikiError, WikiLib
-from modules.wiki.wiki import query_pages
+from modules.wiki.service.query import query_pages
 
 INVALID_IW_MESSAGE = "站点设置的 Interwiki 无效，请联系站点管理员解决此问题。"
 

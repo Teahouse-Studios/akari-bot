@@ -43,7 +43,7 @@ class InvalidHelpDocTypeError(Exception):
 
 
 class SessionContextUnavailable(ValueError):
-    """平台进程中对应的消息上下文已经不可用。"""
+    pass
 
 
 class InvalidTemplatePattern(Exception):

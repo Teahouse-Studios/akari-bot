@@ -25,10 +25,8 @@ from modules.wiki.inline import _parse_wiki_urls, _read_url_page, _send_url_prev
 from modules.wiki.search import search_pages
 from modules.wiki.utils.media import file_preview
 from modules.wiki.utils.wikilib import InvalidWikiError, PageInfo, WikiAPIError, WikiInfo, WikiLib, WikiStatus
-from modules.wiki.wiki import (
-    _build_section_callback,
-    query_pages,
-)
+from modules.wiki.service.callbacks import _build_section_callback
+from modules.wiki.service.query import query_pages
 
 API = "https://example.org/w/api.php"
 ARTICLE = "https://example.org/wiki/$1"
@@ -177,7 +175,7 @@ async def _test_revision_content_and_sections():
     assert result.desc == "Historical section."
     assert wiki.get_json.await_args.kwargs["oldid"] == 42
     callback = _build_section_callback(result)
-    with patch("modules.wiki.wiki.query_pages", new=AsyncMock()) as query:
+    with patch("modules.wiki.service.query.query_pages", new=AsyncMock()) as query:
         await callback(SimpleNamespace(as_display=lambda **_: "1"))
     assert query.await_args.kwargs["title"] == "Target?oldid=42#Old_section"
     return True
@@ -342,7 +340,7 @@ async def _test_url_render_modes():
                 "modules.wiki.inline.generate_screenshot", new=AsyncMock(return_value=["/tmp/preview.png"])
             ) as auto_render,
             patch(
-                "modules.wiki.wiki.generate_screenshot", new=AsyncMock(return_value=["/tmp/preview.png"])
+                "modules.wiki.service.callbacks.generate_screenshot", new=AsyncMock(return_value=["/tmp/preview.png"])
             ) as button_render,
             patch.object(Bot.Info, "web_render_status", True),
             patch.object(MessageSession, "send_message", new=send),
@@ -409,7 +407,7 @@ async def _test_card_style_query_output():
 
         with (
             patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-            patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
+            patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
             patch.object(WikiLib, "parse_page_info", new=AsyncMock(return_value=page)),
             patch.object(MessageSession, "hold", new=AsyncMock()),
             patch.object(MessageSession, "release", new=AsyncMock()),
@@ -451,14 +449,14 @@ async def _test_card_style_query_output():
 
     with (
         patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
         patch.object(WikiLib, "parse_page_info", new=AsyncMock(return_value=page)),
         patch.object(MessageSession, "hold", new=AsyncMock()),
         patch.object(MessageSession, "release", new=AsyncMock()),
         patch.object(MessageSession, "send_message", new=send),
-        patch("modules.wiki.wiki._start_background_with_release", new=background),
+        patch("modules.wiki.service.lifecycle._start_background_with_release", new=background),
         patch(
-            "modules.wiki.wiki.file_preview",
+            "modules.wiki.service.background.file_preview",
             new=AsyncMock(return_value=MessageChain.assign(AudioElement.assign("preview.mp3"))),
         ),
     ):
@@ -513,7 +511,7 @@ async def _test_card_page_images():
 
         with (
             patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-            patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
+            patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
             patch.object(WikiLib, "parse_page_info", new=AsyncMock(return_value=page)),
             patch.object(WikiLib, "get_json", new=get_json),
             patch.object(MessageSession, "hold", new=AsyncMock()),
@@ -594,7 +592,7 @@ async def _test_partial_query_failure_keeps_success():
 
     with (
         patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
         patch.object(WikiLib, "parse_page_info", new=parse),
         patch.object(MessageSession, "hold", new=AsyncMock()),
         patch.object(MessageSession, "release", new=AsyncMock()),
@@ -653,7 +651,7 @@ async def _test_query_cancellation_propagates():
     target = SimpleNamespace(api_link=API, interwikis={}, headers={}, prefix=None)
     with (
         patch("modules.wiki.wiki.WikiTargetInfo.get_by_target_id", new=AsyncMock(return_value=target)),
-        patch("modules.wiki.wiki.finish_if_wiki_blocked", new=AsyncMock()),
+        patch("modules.wiki.service.availability.finish_if_wiki_blocked", new=AsyncMock()),
         patch.object(WikiLib, "parse_page_info", new=AsyncMock(side_effect=asyncio.CancelledError)),
         patch.object(MessageSession, "hold", new=AsyncMock()),
         patch.object(MessageSession, "release", new=AsyncMock()) as release,

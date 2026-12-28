@@ -48,7 +48,7 @@ async def test_wiki_diff_entries(tester: Tester):
                 )
             ),
         ),
-        patch("modules.wiki.wiki._start_background_with_release", new=background),
+        patch("modules.wiki.service.lifecycle._start_background_with_release", new=background),
         patch("modules.wiki.inline._start_background_with_release", new=background),
         patch.object(Bot.Info, "web_render_status", False),
     ):
