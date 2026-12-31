@@ -530,6 +530,31 @@ def _test_publish_order_places_s3_smtp_before_core():
     )
 
 
+def _test_publish_workflows_avoid_same_step_outputs():
+    import yaml
+
+    workflows = (
+        "publish-packages-batch.yml",
+        "publish-testpypi.yml",
+        "publish-packages.yml",
+    )
+    checked = 0
+    for filename in workflows:
+        data = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / filename).read_text(encoding="utf-8"))
+        for job in data.get("jobs", {}).values():
+            for step in job.get("steps", []):
+                step_id = step.get("id")
+                if not step_id:
+                    continue
+                marker = f"steps.{step_id}.outputs."
+                for field in ("if", "run", "env", "with"):
+                    value = step.get(field)
+                    if value is not None and marker in json.dumps(value, ensure_ascii=False):
+                        return False
+        checked += 1
+    return checked == len(workflows)
+
+
 @func_case
 async def test_publish_registry(tester: Tester):
     """发布产物校验、增量账本与渠道隔离测试。"""
@@ -550,6 +575,7 @@ async def test_publish_registry(tester: Tester):
         (_test_metadata_authors_and_homepage_extracted, "从 wheel 元数据提取作者与主页地址"),
         (_test_batch_verify_and_merge, "批量校验跳过 404 并单次合并全部发布记录"),
         (_test_publish_order_places_s3_smtp_before_core, "批量发布顺序将 s3 与 smtp 排在 core 之前"),
+        (_test_publish_workflows_avoid_same_step_outputs, "发布工作流步骤不得引用同一步骤的输出"),
         (_test_dependency_version_mismatch_delays_module, "内部依赖版本满足后才提供模块"),
         (_test_merge_uses_verified_record_without_network, "并发重试复用校验记录并合并当前账本"),
         (_test_unready_core_upgrade_keeps_available_version, "core 升级依赖未齐备时保留可安装版本"),

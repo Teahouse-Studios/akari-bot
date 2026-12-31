@@ -197,7 +197,7 @@ jobs:
         env:
           RELEASE_DIST: ${{ matrix.dist }}
         run: |
-          python - <<'PY'
+          RELEASE_VERSION=$(python - <<'PY'
           import json, os, shutil
           from pathlib import Path
 
@@ -208,11 +208,13 @@ jobs:
           for name in entry["files"]:
               shutil.copy2(Path("dist") / name, staged / name)
           Path("one-expected.json").write_text(json.dumps({"dist": dist, **entry}), encoding="utf-8")
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
-              handle.write(f"version={entry['version']}\n")
+          print(entry["version"])
           PY
+          )
+          test -n "$RELEASE_VERSION"
+          echo "version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
           uv run --no-project --with packaging python .github/scripts/publish_registry.py prepare-upload \
-            --dist "$RELEASE_DIST" --version "${{ steps.stage.outputs.version }}" \
+            --dist "$RELEASE_DIST" --version "$RELEASE_VERSION" \
             --dist-dir one-dist --manifest one-expected.json \
             --index-url "$TESTPYPI_INDEX" --output upload-dist
           echo "count=$(python -c 'from pathlib import Path; print(len(list(Path("upload-dist").iterdir())))')" >> "$GITHUB_OUTPUT"
