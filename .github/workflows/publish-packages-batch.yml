@@ -1,0 +1,275 @@
+name: Publish packages (batch)
+
+# 整批发布工作流按依赖顺序构建并上传全部工作区成员包至 PyPI，
+# 完成后通过单次提交更新 gh-pages 中的发布账本与在线索引。
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 操作模式。dry-run 仅构建清单，publish 上传产物并更新索引，registry-only 校验 PyPI 并修复索引
+        type: choice
+        options: [dry-run, publish, registry-only]
+        default: dry-run
+        required: true
+      auth:
+        description: 上传认证方式。正式批量发布选择 trusted-publishing，受限续传可选择 token
+        type: choice
+        options: [trusted-publishing, token]
+        default: trusted-publishing
+        required: true
+      batch_id:
+        description: 批次标识，写入发行清单。为空时按 run 编号生成
+        required: false
+      max_new_projects:
+        description: token 模式下单次最多创建的新项目数，设为 0 表示不限制
+        required: false
+        default: "18"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-publish-batch
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: inputs.confirm != 'registry-only'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      dists: ${{ steps.release.outputs.dists }}
+      batch_id: ${{ steps.release.outputs.batch_id }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      - name: Build all workspace distributions
+        run: |
+          rm -rf dist
+          uv build --all-packages --out-dir dist
+          test "$(ls dist | wc -l)" -ge 120
+
+      - name: Record batch manifest
+        id: release
+        env:
+          BATCH_INPUT: ${{ inputs.batch_id }}
+        run: |
+          BATCH_ID="${BATCH_INPUT:-run-$GITHUB_RUN_NUMBER}"
+          uv run --no-project --with packaging python .github/scripts/publish_registry.py batch-manifest \
+            --dist-dir dist --output release-batch.json \
+            --git-sha "$GITHUB_SHA" --batch-id "$BATCH_ID"
+          echo "batch_id=$BATCH_ID" >> "$GITHUB_OUTPUT"
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          from pathlib import Path
+          sys.path.insert(0, ".github/scripts")
+          from testpypi_publish import publish_order
+          dists = publish_order(list(json.loads(Path("release-batch.json").read_text())["dists"]))
+          print(f"dists={json.dumps(dists)}")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-batch
+          path: release-batch.json
+          if-no-files-found: error
+          retention-days: 90
+
+  publish:
+    # token 模式下在单个 job 中按依赖顺序串行上传，避免大量 matrix job 重复触发审批。
+    needs: build
+    if: inputs.confirm == 'publish' && inputs.auth == 'token'
+    runs-on: ubuntu-latest
+    environment: pypi
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-batch
+          path: .
+
+      - name: Install release tools
+        run: python -m pip install --disable-pip-version-check packaging twine
+
+      - name: Publish in dependency order
+        env:
+          PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
+          MAX_NEW_PROJECTS: ${{ inputs.max_new_projects }}
+        run: |
+          python .github/scripts/testpypi_publish.py \
+            --manifest release-batch.json --dist-dir dist \
+            --index-url https://pypi.org --repository-url https://upload.pypi.org/legacy/ \
+            --token "$PYPI_TOKEN" --delay 3 --max-new-projects "$MAX_NEW_PROJECTS" \
+            --summary publish-summary.json
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          summary = json.loads(Path("publish-summary.json").read_text())
+          print("### PyPI 批量上传结果")
+          print(f"- 已上传 {len(summary['uploaded'])} 个包")
+          print(f"- 已存在并跳过 {len(summary['skipped'])} 个包")
+          print(f"- 剩余待上传 {len(summary['remaining'])} 个：{'、'.join(summary['remaining'][:8]) or '无'}")
+          if summary.get("rate_limited_after"):
+              print(f"- 触发速率限制，建议 {summary['rate_limited_after']} 秒后重新运行")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: publish-summary
+          path: publish-summary.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+  publish-trusted:
+    # Trusted Publishing 按依赖顺序逐包签发 OIDC 令牌并仅补充缺失文件。
+    needs: build
+    if: inputs.confirm == 'publish' && inputs.auth == 'trusted-publishing'
+    runs-on: ubuntu-latest
+    environment: pypi
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        dist: ${{ fromJSON(needs.build.outputs.dists) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-batch
+          path: .
+
+      - name: Stage this distribution
+        id: stage
+        env:
+          RELEASE_DIST: ${{ matrix.dist }}
+        run: |
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+
+          dist = os.environ["RELEASE_DIST"]
+          entry = json.loads(Path("release-batch.json").read_text())["dists"][dist]
+          staged = Path("one-dist")
+          staged.mkdir(exist_ok=True)
+          for name in entry["files"]:
+              shutil.copy2(Path("dist") / name, staged / name)
+          Path("one-expected.json").write_text(json.dumps({"dist": dist, **entry}), encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"version={entry['version']}\n")
+          PY
+          uv run --no-project --with packaging python .github/scripts/publish_registry.py prepare-upload \
+            --dist "$RELEASE_DIST" --version "${{ steps.stage.outputs.version }}" \
+            --dist-dir one-dist --manifest one-expected.json --output upload-dist
+          echo "count=$(python -c 'from pathlib import Path; print(len(list(Path("upload-dist").iterdir())))')" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to PyPI (Trusted Publishing)
+        if: steps.stage.outputs.count != '0'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: upload-dist/
+
+  registry:
+    needs: [build, publish, publish-trusted]
+    if: >-
+      always() && (
+        inputs.confirm == 'registry-only' ||
+        (needs.build.result == 'success' && (needs.publish.result == 'success' || needs.publish-trusted.result == 'success'))
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: actions/download-artifact@v4
+        if: inputs.confirm == 'publish'
+        with:
+          name: release-batch
+          path: ${{ runner.temp }}/release-batch
+
+      - name: Verify published batch
+        env:
+          RELEASE_MODE: ${{ inputs.confirm }}
+        run: |
+          if [ "$RELEASE_MODE" = "publish" ]; then
+            TARGET_ARGS=(--manifest "$RUNNER_TEMP/release-batch/release-batch.json")
+          else
+            TARGET_ARGS=(--workspace)
+          fi
+          uv run --no-project --with packaging python .github/scripts/publish_registry.py batch-verify \
+            "${TARGET_ARGS[@]}" --allow-missing --output "$RUNNER_TEMP/verified-batch.json"
+
+      - name: Merge and push published batch
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/published" HEAD
+          git -C "$RUNNER_TEMP/published" config user.name "github-actions[bot]"
+          git -C "$RUNNER_TEMP/published" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for ATTEMPT in $(seq 1 15); do
+            PAGES_REF=$(git ls-remote --heads origin gh-pages)
+            if [ -n "$PAGES_REF" ]; then
+              git fetch origin gh-pages --depth=1
+              git -C "$RUNNER_TEMP/published" reset --hard origin/gh-pages
+            elif [ "$ATTEMPT" = "1" ]; then
+              git -C "$RUNNER_TEMP/published" checkout --orphan "registry-$GITHUB_RUN_ID"
+              git -C "$RUNNER_TEMP/published" rm -rf .
+            fi
+            uv run --no-project --with packaging python .github/scripts/publish_registry.py batch-merge \
+              --record "$RUNNER_TEMP/verified-batch.json" --output "$RUNNER_TEMP/published"
+            git -C "$RUNNER_TEMP/published" add releases.json registry.json registry-prerelease.json
+            if git -C "$RUNNER_TEMP/published" diff --cached --quiet; then
+              exit 0
+            fi
+            git -C "$RUNNER_TEMP/published" commit -m "批量更新发布索引"
+            if git -C "$RUNNER_TEMP/published" push origin HEAD:gh-pages; then
+              exit 0
+            fi
+            sleep $(( (RANDOM % 4) + 1 ))
+          done
+          echo "批量索引写入失败。请排查问题后重新运行 registry-only 模式。" >&2
+          exit 1
