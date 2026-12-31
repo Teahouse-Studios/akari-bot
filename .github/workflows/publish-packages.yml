@@ -34,7 +34,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment: pypi
+    environment: ${{ github.event_name == 'workflow_dispatch' && format('pypi-{0}', inputs.dist) || 'pypi' }}
     permissions:
       contents: read
       id-token: write
