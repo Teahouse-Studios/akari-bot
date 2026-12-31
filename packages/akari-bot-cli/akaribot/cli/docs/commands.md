@@ -283,6 +283,12 @@ akaribot init ./bot --locale zh_cn --adapter telegram --adapter discord
 
 <CliCommandOptions command="db tables" />
 
+### `db status`
+
+查看各成员包的数据库迁移进度与待应用迁移记录。
+
+<CliCommandOptions command="db status" />
+
 ### `db rows`
 
 分页读取记录，每页最多 200 条。指定 `-f` 时按 `<列><运算符><值>` 格式过滤记录，`null` 表示空值，支持以下运算符：

@@ -142,6 +142,52 @@ def _test_human_output_reports_missing_tables():
     return "已删除 1 张数据表" in text and "b" in text
 
 
+async def _test_status_without_schema_migrations_table():
+    from akaribot.core.database.migration import MigrationModule
+
+    dummy_migration = MigrationModule(
+        package="core",
+        revision="0001_initial",
+        path=Path("."),
+        checksum="abc",
+        depends_on=None,
+        upgrade=AsyncMock(),
+    )
+
+    class _Context:
+        def __init__(self, conn, db_type=None) -> None:
+            self.conn = conn
+
+        async def has_table(self, table: str) -> bool:
+            return False
+
+    pending_mock = AsyncMock(side_effect=AssertionError("should not query missing table"))
+    with (
+        patch("akaribot.core.database.init_db", AsyncMock()),
+        patch("akaribot.core.database.close_db", AsyncMock()),
+        patch("akaribot.core.database.migration.MigrationContext", _Context),
+        patch(
+            "akaribot.core.database.migration.MigrationRunner.discover",
+            AsyncMock(return_value={"core": [dummy_migration]}),
+        ),
+        patch("akaribot.core.database.migration.MigrationRunner.pending", pending_mock),
+        patch("tortoise.Tortoise.get_connection", return_value=object()),
+    ):
+        result = await db._status()
+    return (
+        result == {"packages": {"core": {"discovered": 1, "applied": 0, "pending": ["0001_initial"]}}}
+        and not pending_mock.called
+    )
+
+
+async def _test_status_json_error_has_no_package_attribute_error():
+    stdout = io.StringIO()
+    with patch.object(db, "_status", AsyncMock(side_effect=RuntimeError("boom"))), redirect_stdout(stdout):
+        code = await asyncio.to_thread(db.main, ["status", "--json"])
+    payload = json.loads(stdout.getvalue())
+    return code == 1 and payload == {"error": "boom"}
+
+
 @func_case
 async def test_entrypoint_db_purge(tester: Tester):
     """core.entrypoints.db 卸载清理入口测试"""
@@ -152,4 +198,6 @@ async def test_entrypoint_db_purge(tester: Tester):
     await tester.test(_test_missing_tables_are_idempotent_success, "表已不存在时幂等成功")
     await tester.test(_test_failure_still_emits_structured_reason_on_stdout, "失败原因输出至 stdout")
     await tester.test(_test_human_output_reports_missing_tables, "常规文本输出说明缺失表")
+    await tester.test(_test_status_without_schema_migrations_table, "缺少 schema_migrations 表时保持只读并返回待应用项")
+    await tester.test(_test_status_json_error_has_no_package_attribute_error, "status --json 异常时输出结构化错误 JSON")
     return tester

@@ -51,15 +51,24 @@ def _owned_tables(dist: str) -> tuple[str, ...]:
 
 
 async def _status() -> dict:
+    from tortoise import Tortoise
+
     from akaribot.core.database import close_db, init_db
-    from akaribot.core.database.migration import MigrationRunner
+    from akaribot.core.database.migration import MigrationContext, MigrationRunner
     from akaribot.core.database.models import SchemaMigration
 
     await init_db(generate_schemas=False)
     try:
         discovered = await MigrationRunner.discover()
-        pending = await MigrationRunner.pending()
-        rows = await SchemaMigration.all()
+        has_table = await MigrationContext(Tortoise.get_connection("default")).has_table("schema_migrations")
+        if has_table:
+            pending = await MigrationRunner.pending()
+            rows = await SchemaMigration.all()
+        else:
+            pending = {
+                package: [module.revision for module in modules] for package, modules in discovered.items() if modules
+            }
+            rows = []
     finally:
         await close_db()
 
@@ -227,9 +236,16 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except Exception as exc:  # noqa: BLE001 - 入口层统一捕获异常，错误信息面向调用方展示。
         if getattr(args, "json", False):
-            json.dump(
-                {"dist": args.package, "error": str(exc), "dropped": [], "missing": []}, sys.stdout, ensure_ascii=False
-            )
+            if hasattr(args, "package"):
+                error_payload: dict[str, object] = {
+                    "dist": args.package,
+                    "error": str(exc),
+                    "dropped": [],
+                    "missing": [],
+                }
+            else:
+                error_payload = {"error": str(exc)}
+            json.dump(error_payload, sys.stdout, ensure_ascii=False)
             sys.stdout.write("\n")
         print(t_core("entrypoint.db.error.migration_failed", error=exc), file=sys.stderr)
         return 1

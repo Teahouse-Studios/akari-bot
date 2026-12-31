@@ -141,6 +141,63 @@ def _test_rows_core_error_is_reported():
     return result.exit_code == 2 and "nosuch" in result.output
 
 
+def _status_payload() -> dict[str, object]:
+    return {
+        "packages": {
+            "core": {"discovered": 5, "applied": 4, "pending": ["0006_push_priority"]},
+            "akari-bot-module-wiki": {"discovered": 2, "applied": 2, "pending": []},
+        }
+    }
+
+
+def _test_status_renders_table_and_calls_db_entrypoint():
+    instance = _FakeInstance(_status_payload())
+    result, text = _invoke(instance, ["status"])
+    entrypoint, args = instance.calls[0]
+    title = i18n.t("cli.db.status.table_title", count=2, pending=1)
+    return (
+        result.exit_code == 0
+        and entrypoint == "db"
+        and args == ("status", "--json")
+        and title in text
+        and "4/5" in text
+        and "0006_push_priority" in text
+        and "2/2" in text
+    )
+
+
+def _test_status_empty_prints_hint():
+    instance = _FakeInstance({"packages": {}})
+    result, text = _invoke(instance, ["status"])
+    return result.exit_code == 0 and i18n.t("cli.db.status.empty") in text
+
+
+def _test_status_json_is_single_line_passthrough():
+    expected = _status_payload()
+    instance = _FakeInstance(expected)
+    result, text = _invoke(instance, ["status", "--json"])
+    lines = [line for line in result.stdout.splitlines() if line.strip()]
+    return result.exit_code == 0 and text == "" and len(lines) == 1 and json.loads(lines[-1]) == expected
+
+
+def _test_status_extracts_json_with_log_prefix():
+    class _NoisyInstance(_FakeInstance):
+        def run_core_capture(self, entrypoint: str, *args: str, timeout: float | None = 120.0, **env: str):
+            self.calls.append((entrypoint, tuple(args)))
+            noisy = "2026-12-31 | DEBUG | log line\n" + json.dumps(self.payload, ensure_ascii=False)
+            return subprocess.CompletedProcess(list(args), self.returncode, noisy, "")
+
+    instance = _NoisyInstance(_status_payload())
+    result, text = _invoke(instance, ["status"])
+    return result.exit_code == 0 and "0006_push_priority" in text
+
+
+def _test_status_propagates_core_error_code():
+    instance = _FakeInstance({"error": "database unavailable"}, returncode=2)
+    result, _text = _invoke(instance, ["status"])
+    return result.exit_code == 2 and "database unavailable" in result.output
+
+
 @func_case
 async def test_db_rows(tester: Tester):
     """cli.db.rows 筛选、搜索、排序与分页展示测试"""
@@ -150,5 +207,10 @@ async def test_db_rows(tester: Tester):
     await tester.test(_test_rows_json_is_single_line, "指定 --json 时输出单行 JSON 且包含条件字段")
     await tester.test(_test_rows_without_conditions, "未指定筛选条件时省略对应参数")
     await tester.test(_test_rows_core_error_is_reported, "core 返回输入参数错误时保持退出码 2")
+    await tester.test(_test_status_renders_table_and_calls_db_entrypoint, "status 调用 db 入口并渲染迁移表格")
+    await tester.test(_test_status_empty_prints_hint, "status 无迁移记录时输出提示")
+    await tester.test(_test_status_json_is_single_line_passthrough, "status --json 输出单行原始 JSON")
+    await tester.test(_test_status_extracts_json_with_log_prefix, "stdout 混入 core 日志时 status 仍能提取 JSON")
+    await tester.test(_test_status_propagates_core_error_code, "status 原样传递 core 失败退出码与原因")
 
     return tester

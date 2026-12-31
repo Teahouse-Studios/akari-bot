@@ -1,8 +1,9 @@
-"""数据库浏览与按主键写入。
+"""数据库浏览、迁移状态查看与按主键写入。
 
 数据读取与写入一律通过子进程调用 ``python -m akaribot.core.entrypoints.data`` 完成，表名与列名仅由 core
-中已注册的模型判定。终端删除前会提示确认，传入 ``--yes`` 可跳过确认。TUI 完成弹窗确认后同样传入
-``--yes`` 调用此命令。
+中已注册的模型判定。迁移状态查询通过子进程调用 ``python -m akaribot.core.entrypoints.db`` 完成。
+
+终端删除前会提示确认，传入 ``--yes`` 可跳过确认。TUI 完成弹窗确认后同样传入 ``--yes`` 调用此命令。
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import typer
 from rich.table import Table
 
 from akaribot.cli import i18n
-from akaribot.cli.instance import CliError, CoreInvocationError, Instance
+from akaribot.cli.instance import CliError, CoreInvocationError, Instance, extract_json
 from akaribot.cli.ui import InstancePathOption, console, emit_json, fail, ok, require_instance
 
 app = typer.Typer(help=i18n.t("cli.db.help"))
@@ -27,9 +28,9 @@ TableArgument = Annotated[str, typer.Argument(metavar="TABLE", help=i18n.t("cli.
 DEFAULT_LIMIT = 20
 
 
-def _call(instance: Instance, *args: str) -> Any:
+def _call_entrypoint(instance: Instance, entrypoint: str, *args: str) -> Any:
     # core 也会将失败原因写入 stdout 的 JSON，因此先解析输出再按退出码判定，无法解析时将原始输出作为错误信息。
-    completed = instance.run_core_capture("data", *args, "--json")
+    completed = instance.run_core_capture(entrypoint, *args, "--json")
     payload = _parse(completed.stdout)
     if completed.returncode == 0:
         if payload is None:
@@ -45,6 +46,10 @@ def _call(instance: Instance, *args: str) -> Any:
     )
 
 
+def _call(instance: Instance, *args: str) -> Any:
+    return _call_entrypoint(instance, "data", *args)
+
+
 def _parse(stdout: str | None) -> Any:
     text = (stdout or "").strip()
     if not text:
@@ -52,7 +57,10 @@ def _parse(stdout: str | None) -> Any:
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        return None
+        try:
+            return extract_json(text)
+        except CoreInvocationError:
+            return None
 
 
 def _tail(text: str | None, limit: int = 400) -> str:
@@ -104,6 +112,37 @@ def list_tables(
             str(len(item.get("columns") or ())),
             str(item.get("package") or i18n.t("cli.db.unknown_package")),
         )
+    console.print(table)
+
+
+@app.command("status", help=i18n.t("cli.db.status.help"))
+def migration_status(
+    instance_path: InstancePathOption = None,
+    as_json: JsonOption = False,
+) -> None:
+    """查看各成员包的数据库迁移进度与待应用迁移记录。"""
+    instance = require_instance(instance_path)
+    payload = _guard(lambda: _call_entrypoint(instance, "db", "status"))
+    if as_json:
+        _emit_json(payload)
+        return
+    packages = payload.get("packages") if isinstance(payload, dict) else None
+    if not isinstance(packages, dict) or not packages:
+        console.print(i18n.t("cli.db.status.empty"))
+        return
+    pending_total = sum(len(info.get("pending") or ()) for info in packages.values() if isinstance(info, dict))
+    table = Table(title=i18n.t("cli.db.status.table_title", count=len(packages), pending=pending_total))
+    table.add_column(i18n.t("cli.db.status.column_package"))
+    table.add_column(i18n.t("cli.db.status.column_applied"))
+    table.add_column(i18n.t("cli.db.status.column_pending"))
+    separator = i18n.t("cli.common.list_separator")
+    for package in sorted(packages):
+        info = packages[package] if isinstance(packages[package], dict) else {}
+        applied = info.get("applied", 0)
+        discovered = info.get("discovered", 0)
+        pending = info.get("pending") or ()
+        pending_text = separator.join(str(item) for item in pending) if pending else "-"
+        table.add_row(package, f"{applied}/{discovered}", pending_text)
     console.print(table)
 
 

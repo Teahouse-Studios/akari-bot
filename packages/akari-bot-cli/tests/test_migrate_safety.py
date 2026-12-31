@@ -434,6 +434,190 @@ def _test_dry_run_report_skips_missing_adapter_and_uses_planned_label():
         )
 
 
+def _test_install_packages_batches_and_deduplicates_specs():
+    from akaribot.cli import venv as venv_engine
+
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        instance = _instance(Path(temporary) / "new")
+        log = migrate.MigrationLog()
+        resolved = {
+            "akari-bot-core": venv_engine.InstallTarget(
+                dist="akari-bot-core", specs=("--editable=/ws/core",), source="workspace"
+            ),
+            "akari-bot-module-dice": venv_engine.InstallTarget(
+                dist="akari-bot-module-dice",
+                specs=("--editable=/ws/core", "--editable=/ws/dice"),
+                source="workspace",
+            ),
+        }
+        install_calls: list[list[str]] = []
+        sync_calls: list[list[str]] = []
+
+        class _Runner:
+            def __init__(self, **_kwargs):
+                pass
+
+            def run_checked(self, argv, **_kwargs):
+                install_calls.append(list(argv))
+
+        with (
+            patch.object(instance, "installed", return_value={}),
+            patch.object(migrate, "_resolve_target", side_effect=lambda name, **_kw: resolved[name]),
+            patch.object(venv_engine, "CommandRunner", _Runner),
+            patch.object(
+                venv_engine, "config_sync_many", side_effect=lambda _inst, dists: sync_calls.append(list(dists))
+            ),
+            patch.object(migrate, "install_package") as single_install,
+        ):
+            migrate._install_packages(
+                instance,
+                [("core", "akari-bot-core"), ("module", "akari-bot-module-dice")],
+                workspace_root=Path("/ws"),
+                force=False,
+                dry_run=False,
+                verbose=False,
+                log=log,
+            )
+        return (
+            len(install_calls) == 1
+            and install_calls[0][-2:] == ["--editable=/ws/core", "--editable=/ws/dice"]
+            and sync_calls == [["akari-bot-core", "akari-bot-module-dice"]]
+            and not single_install.called
+            and log.installed == ["akari-bot-core", "akari-bot-module-dice"]
+            and log.install_failed == []
+        )
+
+
+def _test_install_packages_batch_install_failure_falls_back():
+    from akaribot.cli import venv as venv_engine
+
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        instance = _instance(Path(temporary) / "new")
+        log = migrate.MigrationLog()
+        resolved = {
+            "akari-bot-module-a": venv_engine.InstallTarget(dist="akari-bot-module-a", specs=("a",), source="registry"),
+            "akari-bot-module-b": venv_engine.InstallTarget(dist="akari-bot-module-b", specs=("b",), source="registry"),
+        }
+        attempted: list[str] = []
+
+        class _FailingRunner:
+            def __init__(self, **_kwargs):
+                pass
+
+            def run_checked(self, argv, **_kwargs):
+                raise CliError("batch failed")
+
+        def fake_single(_inst, target, **_kwargs):
+            attempted.append(target.dist)
+            if target.dist == "akari-bot-module-b":
+                raise migrate.typer.Exit(1)
+
+        with (
+            patch.object(instance, "installed", return_value={}),
+            patch.object(migrate, "_resolve_target", side_effect=lambda name, **_kw: resolved[name]),
+            patch.object(venv_engine, "CommandRunner", _FailingRunner),
+            patch.object(migrate, "install_package", side_effect=fake_single),
+        ):
+            migrate._install_packages(
+                instance,
+                [("module", "akari-bot-module-a"), ("module", "akari-bot-module-b")],
+                workspace_root=None,
+                force=False,
+                dry_run=False,
+                verbose=False,
+                log=log,
+            )
+        return (
+            attempted == ["akari-bot-module-a", "akari-bot-module-b"]
+            and log.installed == ["akari-bot-module-a"]
+            and [dist for dist, _ in log.install_failed] == ["akari-bot-module-b"]
+        )
+
+
+def _test_install_packages_batch_config_sync_failure_falls_back_only_sync():
+    from akaribot.cli import venv as venv_engine
+
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        instance = _instance(Path(temporary) / "new")
+        log = migrate.MigrationLog()
+        resolved = {
+            "akari-bot-module-a": venv_engine.InstallTarget(dist="akari-bot-module-a", specs=("a",), source="registry"),
+            "akari-bot-module-b": venv_engine.InstallTarget(dist="akari-bot-module-b", specs=("b",), source="registry"),
+        }
+        install_calls = 0
+        synced: list[str] = []
+
+        class _OkRunner:
+            def __init__(self, **_kwargs):
+                pass
+
+            def run_checked(self, argv, **_kwargs):
+                nonlocal install_calls
+                install_calls += 1
+
+        def fake_sync(_inst, dist):
+            synced.append(dist)
+            if dist == "akari-bot-module-b":
+                raise CliError("bad template")
+
+        with (
+            patch.object(instance, "installed", return_value={}),
+            patch.object(migrate, "_resolve_target", side_effect=lambda name, **_kw: resolved[name]),
+            patch.object(venv_engine, "CommandRunner", _OkRunner),
+            patch.object(venv_engine, "config_sync_many", side_effect=CliError("sync failed")),
+            patch.object(venv_engine, "config_sync", side_effect=fake_sync),
+            patch.object(migrate, "install_package") as single_install,
+        ):
+            migrate._install_packages(
+                instance,
+                [("module", "akari-bot-module-a"), ("module", "akari-bot-module-b")],
+                workspace_root=None,
+                force=False,
+                dry_run=False,
+                verbose=False,
+                log=log,
+            )
+        return (
+            install_calls == 1
+            and not single_install.called
+            and synced == ["akari-bot-module-a", "akari-bot-module-b"]
+            and log.installed == ["akari-bot-module-a"]
+            and log.install_failed == [("akari-bot-module-b", "bad template")]
+        )
+
+
+def _test_convert_database_runs_full_upgrade():
+    import subprocess
+
+    with tempfile.TemporaryDirectory(prefix="akari-migrate-") as temporary:
+        instance = _instance(Path(temporary) / "new")
+        legacy = migrate.LegacyProject(root=Path(temporary) / "old", db_path="sqlite://database/save.db")
+        log = migrate.MigrationLog()
+        calls: list[tuple[str, ...]] = []
+
+        def fake_capture(entrypoint, *args, **_kwargs):
+            calls.append((entrypoint, *args))
+            return subprocess.CompletedProcess(
+                [entrypoint, *args],
+                0,
+                json.dumps(
+                    {"applied": [["core", "0006_push_priority"], ["akari-bot-module-captcha", "0001_reminder_stage"]]}
+                ),
+                "",
+            )
+
+        with (
+            patch.object(Instance, "python_exists", True),
+            patch.object(instance, "run_core_capture", side_effect=fake_capture),
+        ):
+            migrate._convert_database(instance, legacy, log=log)
+        return (
+            calls == [("db", "upgrade", "--json")]
+            and log.db_status == "done"
+            and log.db_result == i18n.t("cli.migrate.db.done", applied=2)
+        )
+
+
 @func_case
 async def test_migrate_safety(tester: Tester):
     i18n.build_locale_snapshot(list(i18n.SUPPORTED_LOCALES), [i18n.locales_dir()], "akaribot-cli")
@@ -469,4 +653,14 @@ async def test_migrate_safety(tester: Tester):
     await tester.test(
         _test_dry_run_report_skips_missing_adapter_and_uses_planned_label, "试运行报告展示计划安装标签且跳过缺失适配器"
     )
+    await tester.test(
+        _test_install_packages_batches_and_deduplicates_specs, "批量安装时合并并去重安装参数，仅执行 1 次配置同步"
+    )
+    await tester.test(
+        _test_install_packages_batch_install_failure_falls_back, "批量安装失败时回退至逐包安装并单独记录失败项"
+    )
+    await tester.test(
+        _test_install_packages_batch_config_sync_failure_falls_back_only_sync, "批量配置同步失败时仅回退至逐包同步"
+    )
+    await tester.test(_test_convert_database_runs_full_upgrade, "数据库转换执行全量 upgrade 并统计已应用迁移")
     return tester

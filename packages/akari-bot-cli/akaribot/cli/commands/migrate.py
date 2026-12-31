@@ -19,6 +19,7 @@ from typing import Annotated, Any, Mapping
 
 import tomlkit
 import typer
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from rich.markdown import Markdown
 from rich.table import Table
 
@@ -735,6 +736,89 @@ def _resolve_target(name: str, *, kind: str, workspace_root: Path | None) -> eng
         raise CliError(i18n.t("cli.migrate.error.resolve", name=name, error=exc)) from exc
 
 
+def _batch_api_compatible(
+    instance: Instance, targets: list[engine.InstallTarget], installed: Mapping[str, Any]
+) -> bool:
+    # 待安装集合包含 core 时，安装完成后 core 会切换至新版本，因此跳过安装前的 API 兼容性检查。
+    if engine.CORE_DIST not in installed or any(engine.canonical(t.dist) == engine.CORE_DIST for t in targets):
+        return True
+    api_version = instance.api_version()
+    if api_version is None:
+        return True
+    for target in targets:
+        if not target.requires_core_api:
+            continue
+        try:
+            specifier = SpecifierSet(target.requires_core_api)
+        except InvalidSpecifier:
+            continue
+        if not specifier.contains(str(api_version)):
+            return False
+    return True
+
+
+def _install_individually(
+    instance: Instance,
+    pending: list[engine.InstallTarget],
+    *,
+    force: bool,
+    dry_run: bool,
+    verbose: bool,
+    log: MigrationLog,
+) -> None:
+    for target in pending:
+        try:
+            install_package(instance, target, force=force, dry_run=dry_run, verbose=verbose)
+            log.installed.append(target.dist)
+        except typer.Exit as exc:
+            # 安装流程失败时会自行回滚并以非零退出码退出，迁移流程继续执行。失败项记录至报告，便于人工重试。
+            log.install_failed.append((target.dist, i18n.t("cli.migrate.report.install_exit_code", code=exc.exit_code)))
+            warn(i18n.t("cli.migrate.install_failed", dist=target.dist))
+
+
+def _install_batch(
+    instance: Instance,
+    pending: list[engine.InstallTarget],
+    *,
+    installed: Mapping[str, Any],
+    force: bool,
+    verbose: bool,
+    log: MigrationLog,
+) -> bool:
+    if not force and not _batch_api_compatible(instance, pending, installed):
+        return False
+    specs = list(dict.fromkeys(spec for target in pending for spec in target.specs))
+    runner = engine.CommandRunner(dry_run=False, verbose=verbose)
+    try:
+        runner.run_checked(
+            engine.install_argv(instance.python, specs),
+            what=i18n.t("cli.migrate.what_install_batch", count=len(pending)),
+            env=engine.uv_environment(instance),
+            stream=True,
+        )
+    except CliError as exc:
+        warn(i18n.t("cli.migrate.batch_install_fallback", error=exc))
+        return False
+    instance.invalidate()
+    dists = [target.dist for target in pending]
+    failed: set[str] = set()
+    try:
+        engine.config_sync_many(instance, dists)
+    except CliError as exc:
+        warn(i18n.t("cli.migrate.batch_config_sync_fallback", error=exc))
+        for target in pending:
+            try:
+                engine.config_sync(instance, target.dist)
+            except CliError as item_exc:
+                failed.add(target.dist)
+                log.install_failed.append((target.dist, str(item_exc)))
+                warn(str(item_exc))
+    for target in pending:
+        if target.dist not in failed:
+            log.installed.append(target.dist)
+    return True
+
+
 def _install_packages(
     instance: Instance,
     targets: list[tuple[str, str]],
@@ -745,6 +829,13 @@ def _install_packages(
     verbose: bool,
     log: MigrationLog,
 ) -> None:
+    installed: Mapping[str, Any] = {}
+    if not force:
+        try:
+            installed = instance.installed()
+        except CliError:
+            installed = {}
+    pending: list[engine.InstallTarget] = []
     for kind, dist in targets:
         try:
             target = _resolve_target(dist, kind=kind, workspace_root=workspace_root)
@@ -752,21 +843,21 @@ def _install_packages(
             log.install_failed.append((dist, str(exc)))
             warn(i18n.t("cli.migrate.resolve_failed", dist=dist, error=exc))
             continue
-        try:
-            if not force and instance.find_package(target.dist) is not None:
-                # install_skipped 条目会直接写入迁移报告，此处附带状态说明。
-                log.install_skipped.append(i18n.t("cli.migrate.report.already_installed_item", dist=target.dist))
-                ok(i18n.t("cli.migrate.already_installed", dist=target.dist))
-                continue
-        except CliError:
-            pass
-        try:
-            install_package(instance, target, force=force, dry_run=dry_run, verbose=verbose)
-            log.installed.append(target.dist)
-        except typer.Exit as exc:
-            # 安装流程失败时自行回滚并以非零退出码终止，迁移流程继续执行，失败项记录至报告以便人工重试。
-            log.install_failed.append((target.dist, i18n.t("cli.migrate.report.install_exit_code", code=exc.exit_code)))
-            warn(i18n.t("cli.migrate.install_failed", dist=target.dist))
+        if not force and engine.canonical(target.dist) in installed:
+            # `install_skipped` 条目会直接写入迁移报告，此处附带状态说明。
+            log.install_skipped.append(i18n.t("cli.migrate.report.already_installed_item", dist=target.dist))
+            ok(i18n.t("cli.migrate.already_installed", dist=target.dist))
+            continue
+        pending.append(target)
+    if not pending:
+        return
+    if (
+        not dry_run
+        and len(pending) > 1
+        and _install_batch(instance, pending, installed=installed, force=force, verbose=verbose, log=log)
+    ):
+        return
+    _install_individually(instance, pending, force=force, dry_run=dry_run, verbose=verbose, log=log)
 
 
 def _convert_database(instance: Instance, legacy: LegacyProject, *, log: MigrationLog) -> None:
@@ -779,7 +870,7 @@ def _convert_database(instance: Instance, legacy: LegacyProject, *, log: Migrati
         log.db_status = "skipped"
         return
     try:
-        proc = instance.run_core_capture("db", "upgrade", "--package", "akari-bot-core", "--json", timeout=None)
+        proc = instance.run_core_capture("db", "upgrade", "--json", timeout=None)
     except CliError as exc:
         log.db_result = i18n.t("cli.migrate.db.skipped", error=exc)
         log.db_status = "skipped"

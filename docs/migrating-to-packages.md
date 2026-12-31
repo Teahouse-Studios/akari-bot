@@ -174,6 +174,7 @@ akaribot module update --all
 akaribot doctor                       # 环境检查
 akaribot venv status                  # 实例 venv 的托管模式与已安装包数量
 akaribot module list                  # 已安装清单
+akaribot db status                    # 数据库迁移状态
 akaribot config schema --table <表名>  # 该表的全部键与注释
 ```
 
