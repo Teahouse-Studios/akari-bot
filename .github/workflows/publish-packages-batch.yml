@@ -151,7 +151,7 @@ jobs:
     needs: build
     if: inputs.confirm == 'publish' && inputs.auth == 'trusted-publishing'
     runs-on: ubuntu-latest
-    environment: pypi
+    environment: pypi-${{ matrix.dist }}
     timeout-minutes: 180
     permissions:
       contents: read
