@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "channels": {
+    "stable": {
+      "akari-bot-module-bugtracker": {
+        "dist": "akari-bot-module-bugtracker",
+        "version": "0.1.0",
+        "published_at": "2027-01-01T15:23:24.432372Z",
+        "files": {
+          "akari_bot_module_bugtracker-0.1.0-py3-none-any.whl": "8a9a44c7dfb6c13490c23cd7f06c857561e76e3ca106000b132eb53553aada3d",
+          "akari_bot_module_bugtracker-0.1.0.tar.gz": "359801a005d3217bc157832eef9aa29e40c997f79803fc005942ae48c5633519"
+        },
+        "wheel_url": "https://files.pythonhosted.org/packages/71/26/22cc60ef7fb7ed65a75bac7826907633057e08382a76a622383cb8bb6b9e/akari_bot_module_bugtracker-0.1.0-py3-none-any.whl",
+        "wheel_sha256": "8a9a44c7dfb6c13490c23cd7f06c857561e76e3ca106000b132eb53553aada3d",
+        "dependencies": [
+          "akari-bot-core<1.0,>=0.1.0",
+          "orjson<4.0.0,>=3.10.9"
+        ],
+        "section": "modules",
+        "entry": {
+          "name": "bugtracker",
+          "dist": "akari-bot-module-bugtracker",
+          "latest": "0.1.0",
+          "summary": {
+            "zh_cn": "按漏洞编号查询 Mojira 上的问题记录。",
+            "en_us": "Query the corresponding ticket on Mojira.",
+            "zh_tw": "查詢 Mojira 上的錯誤編號內容。"
+          },
+          "categories": [],
+          "requires_core_api": ">=1,<2",
+          "source": {
+            "type": "pypi"
+          },
+          "homepage": "https://github.com/Teahouse-Studios/akari-bot",
+          "authors": [
+            "OasisAkari"
+          ],
+          "available_for": [],
+          "exclude_from": [],
+          "url": "https://files.pythonhosted.org/packages/71/26/22cc60ef7fb7ed65a75bac7826907633057e08382a76a622383cb8bb6b9e/akari_bot_module_bugtracker-0.1.0-py3-none-any.whl",
+          "sha256": "8a9a44c7dfb6c13490c23cd7f06c857561e76e3ca106000b132eb53553aada3d",
+          "provides_modules": [
+            "bugtracker"
+          ],
+          "legacy_module_map": [
+            "bugtracker"
+          ]
+        }
+      }
+    }
+  },
+  "history": {
+    "stable": {
+      "akari-bot-module-bugtracker": {
+        "0.1.0": {
+          "dist": "akari-bot-module-bugtracker",
+          "version": "0.1.0",
+          "published_at": "2027-01-01T15:23:24.432372Z",
+          "files": {
+            "akari_bot_module_bugtracker-0.1.0-py3-none-any.whl": "8a9a44c7dfb6c13490c23cd7f06c857561e76e3ca106000b132eb53553aada3d",
+            "akari_bot_module_bugtracker-0.1.0.tar.gz": "359801a005d3217bc157832eef9aa29e40c997f79803fc005942ae48c5633519"
+          },
+          "wheel_url": "https://files.pythonhosted.org/packages/71/26/22cc60ef7fb7ed65a75bac7826907633057e08382a76a622383cb8bb6b9e/akari_bot_module_bugtracker-0.1.0-py3-none-any.whl",
+          "wheel_sha256": "8a9a44c7dfb6c13490c23cd7f06c857561e76e3ca106000b132eb53553aada3d",
+          "dependencies": [
+            "akari-bot-core<1.0,>=0.1.0",
+            "orjson<4.0.0,>=3.10.9"
+          ],
+          "section": "modules",
+          "entry": {
+            "name": "bugtracker",
+            "dist": "akari-bot-module-bugtracker",
+            "latest": "0.1.0",
+            "summary": {
+              "zh_cn": "按漏洞编号查询 Mojira 上的问题记录。",
+              "en_us": "Query the corresponding ticket on Mojira.",
+              "zh_tw": "查詢 Mojira 上的錯誤編號內容。"
+            },
+            "categories": [],
+            "requires_core_api": ">=1,<2",
+            "source": {
+              "type": "pypi"
+            },
+            "homepage": "https://github.com/Teahouse-Studios/akari-bot",
+            "authors": [
+              "OasisAkari"
+            ],
+            "available_for": [],
+            "exclude_from": [],
+            "url": "https://files.pythonhosted.org/packages/71/26/22cc60ef7fb7ed65a75bac7826907633057e08382a76a622383cb8bb6b9e/akari_bot_module_bugtracker-0.1.0-py3-none-any.whl",
+            "sha256": "8a9a44c7dfb6c13490c23cd7f06c857561e76e3ca106000b132eb53553aada3d",
+            "provides_modules": [
+              "bugtracker"
+            ],
+            "legacy_module_map": [
+              "bugtracker"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
